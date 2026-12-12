@@ -45,6 +45,8 @@ Fora da fronteira:
 
 `minSdk` é 26. O `targetSdk` acompanha o estável mais recente na altura de implementar. As versões das bibliotecas vivem no version catalog, nunca em prosa.
 
+O build começa como um único módulo Gradle (`:app`); os módulos abaixo são pacotes com as fronteiras deste documento. O [ADR 0010](./adr/0010-module-layout.md) registra a decisão e o gatilho para dividir em mais módulos Gradle.
+
 ## Módulos
 
 Os módulos são profundos: uma interface pequena que esconde muito. O nome de um módulo é um identificador inglês estável, curto e sem sufixos genéricos; quando corresponde a um termo do `CONTEXT.md`, usa o identificador desse termo. O pacote pode ser a forma plural ou curta (`items` para `Item`, `recurrence` para `RecurrenceRule`). Nomes técnicos de módulos (`capture`, `share`, `schedule`, `preferences`, `ui`) estão na estrutura do repositório e não são termos do domínio; `notification` corresponde ao termo `Notification`. Nunca `utils`, `common`, `helpers`, `manager` ou `service`.

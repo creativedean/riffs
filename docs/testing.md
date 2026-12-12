@@ -31,6 +31,8 @@ Instrumented tests need a device or emulator. CI runs unit tests, lint, docs and
 
 For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
 
+Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. `fallbackToDestructiveMigration` is not a substitute for a migration test.
+
 ## 3. Fixtures
 
 Small, representative and **anonymised**. Real data never enters the repository.

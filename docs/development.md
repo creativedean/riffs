@@ -13,9 +13,10 @@ How to run, build, test and debug Riffs on a clean machine.
 - A device or emulator with API 26 or newer.
 - `adb` on the path.
 - Python 3 with `jsonschema` to validate the backup contract: `python3 -m pip install -r scripts/requirements.txt`.
+- `gitleaks` on the path for `make secrets`.
 - No environment variables and no secrets.
 
-The Gradle wrapper, the Android project and the pinned library versions are created in 0.1.0. The commands below are the contract that milestone must fulfil.
+The Gradle wrapper, the Android project and the pinned library versions are created in 0.1.0. The wrapper is versioned and pins Gradle; AGP, Kotlin and library versions live in `gradle/libs.versions.toml`. The commands below are the contract that milestone must fulfil.
 
 ## First run
 
@@ -37,10 +38,19 @@ If the SDK is not found, create `local.properties` with `sdk.dir=/path/to/Androi
 | `make check` | Docs, backup schema, format check, lint and unit tests; run before every commit |
 | `make test` | Unit and integration tests |
 | `make lint` | Format check, detekt and Android lint |
+| `make secrets` | Scan the working tree with gitleaks |
 | `make fmt` | Apply formatting |
 | `make run` | Build and install the debug app on the connected device |
 | `make build` | Build the debug APK |
 | `./gradlew connectedDebugAndroidTest` | Instrumented tests on a device |
+
+## Release and supply chain
+
+- `./gradlew assembleRelease` builds the minified release with resource shrinking. Keep rules for Room and `kotlinx.serialization` live in `proguard-rules.pro`.
+- The signing key never enters the repository. The maintainer keeps `keystore.properties` locally (ignored) and guards the mapping file outside the tree; a release archives the `mapping.txt` privately so stack traces stay readable.
+- `versionName` is SemVer and `versionCode` is `major × 10000 + minor × 100 + patch`; the release checklist verifies both.
+- Dependency verification uses the committed `gradle/verification-metadata.xml`. After a reviewed dependency change, refresh it with `./gradlew --write-verification-metadata sha256 help`.
+- `./gradlew cyclonedxBom` produces the release SBOM once the CycloneDX plugin is added in 0.1.0. The SBOM is attached to the release, not committed.
 
 ## Debugging
 

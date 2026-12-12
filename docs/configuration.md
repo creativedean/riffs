@@ -15,6 +15,13 @@ Every setting, with its default value and its validation. A setting that is not 
 | `targetSdk` | Build | Latest stable | Integer | Target Android API |
 | `backupSchemaVersion` | Build | `1` | Integer | Written in every backup |
 | `logLevel` | Build | `debug` in debug, `warn` in release | `debug`, `info`, `warn`, `error` | Log verbosity |
+| `compileSdk` | Build | Latest stable | Integer | Android API used to compile |
+| `versionName` | Build | `0.1.0` | SemVer | Human-readable version |
+| `versionCode` | Build | Derived | Integer | `major × 10000 + minor × 100 + patch` |
+| `allowBackup` | Build | `false` | Boolean | Android auto-backup; the JSON export is the recovery path |
+| `dataExtractionRules` | Build | Cloud backup and device transfer disabled | XML resource | Explicit extraction policy on API 31+ |
+| `minify` / `shrinkResources` | Build | `true` in release | Boolean | R8 and resource shrinking |
+| `sbom` | Build | Release only | Boolean | CycloneDX document generated for the release |
 
 ## Precedence
 

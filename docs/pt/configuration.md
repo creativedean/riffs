@@ -15,6 +15,13 @@ Todas as definições, com o valor por omissão e a validação. Uma definição
 | `targetSdk` | Build | Estável mais recente | Inteiro | API alvo do Android |
 | `backupSchemaVersion` | Build | `1` | Inteiro | Escrito em todos os backups |
 | `logLevel` | Build | `debug` em debug, `warn` em release | `debug`, `info`, `warn`, `error` | Verbosidade dos logs |
+| `compileSdk` | Build | Estável mais recente | Inteiro | API Android usada para compilar |
+| `versionName` | Build | `0.1.0` | SemVer | Versão legível |
+| `versionCode` | Build | Derivado | Inteiro | `major × 10000 + minor × 100 + patch` |
+| `allowBackup` | Build | `false` | Booleano | Auto-backup do Android; a exportação JSON é o caminho de recuperação |
+| `dataExtractionRules` | Build | Cloud backup e transferência entre dispositivos desativados | Recurso XML | Política de extração explícita na API 31+ |
+| `minify` / `shrinkResources` | Build | `true` em release | Booleano | R8 e redução de recursos |
+| `sbom` | Build | Apenas release | Booleano | Documento CycloneDX gerado para a release |
 
 ## Precedência
 

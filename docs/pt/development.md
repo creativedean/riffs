@@ -13,9 +13,10 @@ Como correr, construir, testar e depurar o Riffs numa máquina limpa.
 - Um dispositivo ou emulador com API 26 ou mais recente.
 - `adb` no path.
 - Python 3 com `jsonschema` para validar o contrato do backup: `python3 -m pip install -r scripts/requirements.txt`.
+- `gitleaks` no path para `make secrets`.
 - Sem variáveis de ambiente e sem segredos.
 
-O Gradle wrapper, o projeto Android e as versões fixas das bibliotecas são criados em 0.1.0. Os comandos abaixo são o contrato que esse marco tem de cumprir.
+O Gradle wrapper, o projeto Android e as versões fixas das bibliotecas são criados em 0.1.0. O wrapper é versionado e fixa o Gradle; as versões de AGP, Kotlin e bibliotecas vivem em `gradle/libs.versions.toml`. Os comandos abaixo são o contrato que esse marco tem de cumprir.
 
 ## Primeira execução
 
@@ -37,10 +38,19 @@ Se o SDK não for encontrado, criar `local.properties` com `sdk.dir=/caminho/par
 | `make check` | Docs, schema do backup, verificação de formato, lint e testes unitários; correr antes de cada commit |
 | `make test` | Testes unitários e de integração |
 | `make lint` | Verificação de formato, detekt e Android lint |
+| `make secrets` | Verificar a árvore de trabalho com gitleaks |
 | `make fmt` | Aplicar formatação |
 | `make run` | Construir e instalar a aplicação de debug no dispositivo ligado |
 | `make build` | Construir o APK de debug |
 | `./gradlew connectedDebugAndroidTest` | Testes instrumentados num dispositivo |
+
+## Release e cadeia de fornecimento
+
+- `./gradlew assembleRelease` constrói a release com minificação e redução de recursos. As keep rules do Room e do `kotlinx.serialization` vivem em `proguard-rules.pro`.
+- A chave de assinatura nunca entra no repositório. O mantenedor guarda `keystore.properties` localmente (ignorado) e o ficheiro de mapping fora da árvore; uma release arquiva o `mapping.txt` em privado para manter as stack traces legíveis.
+- `versionName` é SemVer e `versionCode` é `major × 10000 + minor × 100 + patch`; o checklist de release verifica ambos.
+- A verificação de dependências usa o `gradle/verification-metadata.xml` versionado. Depois de uma alteração de dependência revista, atualiza-se com `./gradlew --write-verification-metadata sha256 help`.
+- `./gradlew cyclonedxBom` produz o SBOM da release quando o plugin CycloneDX for adicionado no 0.1.0. O SBOM é anexado à release, não é commitado.
 
 ## Depuração
 

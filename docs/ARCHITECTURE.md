@@ -45,6 +45,8 @@ Outside the boundary:
 
 `minSdk` is 26. The `targetSdk` follows the latest stable at the time of implementation. Library versions live in the version catalog, never in prose.
 
+The build starts as one Gradle module (`:app`); the modules below are packages with the boundaries in this document. [ADR 0010](./adr/0010-module-layout.md) records the decision and the trigger for splitting into more Gradle modules.
+
 ## Modules
 
 Modules are deep: a small interface that hides a lot. A module name is a stable English identifier, short and without generic suffixes; when it corresponds to a term in `CONTEXT.md`, it uses that term's identifier. The package may be the plural or short form (`items` for `Item`, `recurrence` for `RecurrenceRule`). Technical module names (`capture`, `share`, `schedule`, `preferences`, `ui`) are in the repository structure and are not domain terms; `notification` corresponds to the term `Notification`. Never `utils`, `common`, `helpers`, `manager` or `service`.

@@ -151,6 +151,54 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** review, the security checklist and the release licence audit.
 
+**Rule.** Dependencies are updated by Dependabot for Gradle and GitHub Actions, and a dependency change is reviewed like code. A pull request runs `dependency-review` against a licence allow-list compatible with `AGPL-3.0-or-later`. Gradle dependency verification is enabled with committed checksums, and CodeQL scans Kotlin. Major-version updates are never auto-merged.
+
+**Why.** An update is a code change with a supply-chain risk; automating the proposal while keeping the review is safer than either freezing versions or accepting them unreviewed.
+
+**Example.** Dependabot opens a `build(deps): bump androidx.room` pull request; CI blocks it if the new version is vulnerable or its licence leaves the allow-list.
+
+**Check.** CI (`dependency-review`, CodeQL and the verification metadata) and review.
+
+### 1.7 Build and toolchain
+
+**Rule.** The Gradle wrapper is versioned and pins Gradle. AGP, Kotlin, KSP and library versions are declared in the version catalog (`gradle/libs.versions.toml`); build files reference the catalog, never a literal version. The JDK toolchain is 17 or newer and matches CI. `compileSdk` is explicit, `targetSdk` follows the latest stable and `minSdk` is 26. `gradle.properties` enables the build cache, the configuration cache and parallel execution once the build supports them.
+
+**Why.** A pinned wrapper and one catalog make the build reproducible and upgradeable; a floating version is an unreviewed change.
+
+**Example.** The catalog declares `androidx-room = "..."`; the module uses `implementation(libs.androidx.room)`.
+
+**Check.** `./gradlew --version`, `make build` on a clean clone and review.
+
+**Rule.** `versionName` is SemVer (`MAJOR.MINOR.PATCH`, still `0.x` until the MVP) and `versionCode` is `major × 10000 + minor × 100 + patch`, monotonically increasing and never edited after a release.
+
+**Why.** Android requires a monotonic integer; a formula keeps it derivable from the human version.
+
+**Example.** `0.1.0` → `100`; `1.2.3` → `10203`.
+
+**Check.** release checklist and review.
+
+**Rule.** The application is one Gradle module (`:app`) until the split trigger in [ADR 0010](./adr/0010-module-layout.md) is met; logical modules are packages with the boundaries in [`ARCHITECTURE.md`](./ARCHITECTURE.md). A package that owns domain rules does not import `android.*`.
+
+**Why.** One module is the cheapest build that still enforces the documented boundaries by review; splitting before the seams are stable adds cost without a boundary to protect.
+
+**Check.** review and, once there is more than one module, the Gradle dependency graph.
+
+### 1.8 Quality gates
+
+**Rule.** Kotlin compiles with `allWarningsAsErrors`. Android Lint runs with `warningsAsErrors`, `abortOnError` and `checkReleaseBuilds`. Detekt uses a versioned configuration and runs without a baseline; Spotless enforces ktlint and the SPDX header. A violation fails `make lint`; it is fixed, not baselined.
+
+**Why.** A gate that only warns is a suggestion; a baseline hides the debt it was meant to expose.
+
+**Example.** A new `!!` or a hard-coded string fails `make lint` before review.
+
+**Check.** `make lint` and CI.
+
+**Rule.** `explicitApi()` is required only for a module that is a public library boundary. In the single `:app` module the `internal`-by-default rule and detekt stand in for it; the first split that creates a domain module enables `explicitApi()` in that module.
+
+**Why.** Explicit API protects a published surface; an application's surface is its UI, not every Kotlin declaration.
+
+**Check.** review and build configuration.
+
 ## 2. Data and migrations
 
 **Rule.** Room on SQLite; one table per entity; each table has one owning module. UUID v4 strings are the keys and never change. Instants are UTC; wall-clock values are `LocalDateTime` plus an IANA `zoneId`. Never store a wall-clock time without its zone.
@@ -170,6 +218,12 @@ fun get(id: ItemId): Result<Item>
 **Why.** A released migration is history; editing it corrupts every installed copy.
 
 **Check.** migration tests and review.
+
+**Rule.** Room exports its schema (`exportSchema = true`) to a versioned `schemas/` directory. Every migration is tested with `room-testing` against an anonymised database. `fallbackToDestructiveMigration` is forbidden; a destructive migration follows the export-and-confirm flow in [`data-model.md`](./data-model.md) §5.
+
+**Why.** A schema reviewed as code is a contract; a silent destructive fallback destroys the data the product exists to keep.
+
+**Check.** `make test` (migration tests) and review.
 
 ## 3. Public interfaces
 
@@ -268,6 +322,12 @@ fun get(id: ItemId): Result<Item>
 | Licence header | SPDX AGPL in every Kotlin file | `make lint` (Spotless) | Yes |
 | ADR required | Hard-to-reverse decision | Review | No |
 | Dependency audit | Version catalog, licences | Release checklist | No |
+| Dependency updates | Dependabot, `dependency-review`, checksums, CodeQL | CI | Yes |
+| Build | Wrapper, toolchain, version catalog, `versionCode` | `make build` + review | Partial |
+| Quality gates | Kotlin warnings, Android Lint, detekt, Spotless | `make lint` | Yes |
+| Room schema | `exportSchema`, `schemas/` and migration tests | `make test` + review | Yes |
+| Auto-backup | `allowBackup` and extraction rules | Manifest test + review | Partial |
+| Release build | R8, mapping, signing, SBOM | Release checklist | No |
 | Secrets | No secret in the tree or history | `make secrets` (gitleaks) and CI | Yes |
 | Translation meaning | PT mirror says the same | Review | No |
 

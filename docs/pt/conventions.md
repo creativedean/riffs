@@ -151,6 +151,54 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** revisão, checklist de segurança e auditoria de licenças da release.
 
+**Regra.** As dependências são atualizadas pelo Dependabot para Gradle e GitHub Actions, e uma alteração de dependência é revista como código. Um pull request corre `dependency-review` contra uma allow-list de licenças compatíveis com `AGPL-3.0-or-later`. A verificação de dependências do Gradle está ativa com checksums versionados, e o CodeQL analisa Kotlin. Atualizações de versão major nunca são integradas automaticamente.
+
+**Porquê.** Uma atualização é uma alteração de código com risco de cadeia de fornecimento; automatizar a proposta mantendo a revisão é mais seguro do que congelar versões ou aceitá-las sem revisão.
+
+**Exemplo.** O Dependabot abre um pull request `build(deps): bump androidx.room`; o CI bloqueia-o se a nova versão for vulnerável ou a licença sair da allow-list.
+
+**Verificação.** CI (`dependency-review`, CodeQL e metadados de verificação) e revisão.
+
+### 1.7 Build e toolchain
+
+**Regra.** O wrapper do Gradle é versionado e fixa o Gradle. As versões de AGP, Kotlin, KSP e bibliotecas são declaradas no version catalog (`gradle/libs.versions.toml`); os build files referenciam o catálogo, nunca uma versão literal. O toolchain JDK é 17 ou mais recente e coincide com o CI. `compileSdk` é explícito, `targetSdk` segue o estável mais recente e `minSdk` é 26. O `gradle.properties` ativa a build cache, a configuration cache e a execução paralela quando o build as suportar.
+
+**Porquê.** Um wrapper fixo e um único catálogo tornam o build reprodutível e atualizável; uma versão flutuante é uma alteração sem revisão.
+
+**Exemplo.** O catálogo declara `androidx-room = "..."`; o módulo usa `implementation(libs.androidx.room)`.
+
+**Verificação.** `./gradlew --version`, `make build` num clone limpo e revisão.
+
+**Regra.** `versionName` é SemVer (`MAJOR.MINOR.PATCH`, ainda `0.x` até ao MVP) e `versionCode` é `major × 10000 + minor × 100 + patch`, monotonicamente crescente e nunca editado depois de uma release.
+
+**Porquê.** O Android exige um inteiro monotónico; uma fórmula mantém-no derivável da versão humana.
+
+**Exemplo.** `0.1.0` → `100`; `1.2.3` → `10203`.
+
+**Verificação.** checklist de release e revisão.
+
+**Regra.** A aplicação é um único módulo Gradle (`:app`) até ao gatilho de divisão do [ADR 0010](./adr/0010-module-layout.md); os módulos lógicos são pacotes com as fronteiras do [`ARCHITECTURE.md`](./ARCHITECTURE.md). Um pacote que detém regras de domínio não importa `android.*`.
+
+**Porquê.** Um módulo é o build mais barato que ainda impõe as fronteiras documentadas por revisão; dividir antes de as costuras estabilizarem acrescenta custo sem uma fronteira a proteger.
+
+**Verificação.** revisão e, quando houver mais de um módulo, o grafo de dependências do Gradle.
+
+### 1.8 Portões de qualidade
+
+**Regra.** O Kotlin compila com `allWarningsAsErrors`. O Android Lint corre com `warningsAsErrors`, `abortOnError` e `checkReleaseBuilds`. O detekt usa uma configuração versionada e corre sem baseline; o Spotless impõe o ktlint e o cabeçalho SPDX. Uma violação falha `make lint`; corrige-se, não se coloca na baseline.
+
+**Porquê.** Um portão que só avisa é uma sugestão; uma baseline esconde a dívida que devia expor.
+
+**Exemplo.** Um novo `!!` ou uma string fixa falha `make lint` antes da revisão.
+
+**Verificação.** `make lint` e CI.
+
+**Regra.** `explicitApi()` só é exigido num módulo que seja uma fronteira de biblioteca pública. No módulo único `:app`, a regra `internal` por omissão e o detekt substituem-no; a primeira divisão que criar um módulo de domínio ativa `explicitApi()` nesse módulo.
+
+**Porquê.** A API explícita protege uma superfície publicada; a superfície de uma aplicação é a sua UI, não todas as declarações Kotlin.
+
+**Verificação.** revisão e configuração do build.
+
 ## 2. Dados e migrações
 
 **Regra.** Room sobre SQLite; uma tabela por entidade; cada tabela tem um módulo dono. As chaves são strings UUID v4 e nunca mudam. Os instantes são UTC; os valores de hora de parede são `LocalDateTime` mais um `zoneId` IANA. Nunca guardar uma hora de parede sem o seu fuso.
@@ -170,6 +218,12 @@ fun get(id: ItemId): Result<Item>
 **Porquê.** Uma migração publicada é história; editá-la corrompe todas as cópias instaladas.
 
 **Verificação.** testes de migração e revisão.
+
+**Regra.** O Room exporta o schema (`exportSchema = true`) para um diretório `schemas/` versionado. Cada migração é testada com `room-testing` contra uma base anonimizada. `fallbackToDestructiveMigration` é proibido; uma migração destrutiva segue o fluxo de exportação e confirmação do [`data-model.md`](./data-model.md) §5.
+
+**Porquê.** Um schema revisto como código é um contrato; um fallback destrutivo silencioso destrói os dados que o produto existe para guardar.
+
+**Verificação.** `make test` (testes de migração) e revisão.
 
 ## 3. Interfaces públicas
 
@@ -268,6 +322,12 @@ fun get(id: ItemId): Result<Item>
 | Cabeçalho de licença | SPDX AGPL em todos os ficheiros Kotlin | `make lint` (Spotless) | Sim |
 | ADR necessário | Decisão difícil de reverter | Revisão | Não |
 | Auditoria de dependências | Version catalog, licenças | Checklist de release | Não |
+| Atualização de dependências | Dependabot, `dependency-review`, checksums, CodeQL | CI | Sim |
+| Build | Wrapper, toolchain, version catalog, `versionCode` | `make build` + revisão | Parcial |
+| Portões de qualidade | Avisos Kotlin, Android Lint, detekt, Spotless | `make lint` | Sim |
+| Schema Room | `exportSchema`, `schemas/` e testes de migração | `make test` + revisão | Sim |
+| Auto-backup | `allowBackup` e regras de extração | Teste do manifesto + revisão | Parcial |
+| Build de release | R8, mapping, assinatura, SBOM | Checklist de release | Não |
 | Segredos | Nenhum segredo na árvore ou no histórico | `make secrets` (gitleaks) e CI | Sim |
 | Significado da tradução | O espelho PT diz o mesmo | Revisão | Não |
 

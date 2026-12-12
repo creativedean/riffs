@@ -31,6 +31,8 @@ Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unit
 
 Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
 
+Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. `fallbackToDestructiveMigration` não substitui um teste de migração.
+
 ## 3. Fixtures
 
 Pequenas, representativas e **anonimizadas**. Dados reais nunca entram no repositório.
