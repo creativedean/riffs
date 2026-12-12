@@ -1,0 +1,39 @@
+# Versioned detekt configuration: builds upon the detekt defaults and only states what the
+# project conventions add (docs/conventions.md §1.8, §1.16). No baseline: a finding is fixed.
+complexity:
+  LongMethod:
+    active: true
+    allowedLines: 60
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 15
+
+style:
+  MagicNumber:
+    active: true
+    excludes:
+      - "**/test/**"
+      - "**/androidTest/**"
+    ignoreNamedArgument: true
+    ignoreEnums: true
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreConstantDeclaration: true
+  ForbiddenImport:
+    active: true
+    forbiddenImports:
+      - value: "android.util.Log"
+        reason: "Log through the Logger seam (conventions.md §1.16)."
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: "kotlin.io.println"
+        reason: "Log through the Logger seam (conventions.md §1.16)."
+      - value: "kotlin.io.print"
+        reason: "Log through the Logger seam (conventions.md §1.16)."
+      - value: "java.io.PrintStream.println"
+        reason: "System.out is forbidden (conventions.md §1.16)."
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true

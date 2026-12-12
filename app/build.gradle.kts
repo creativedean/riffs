@@ -3,13 +3,15 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.detekt)
 }
 
 // SemVer; versionCode = major * 10000 + minor * 100 + patch (0.1.0 -> 100).
 val appVersion = "0.1.0"
-val appVersionCode = appVersion.split(".").map { it.toInt() }.let { (major, minor, patch) ->
-    major * 10_000 + minor * 100 + patch
-}
+val appVersionCode =
+    appVersion.split(".").map { it.toInt() }.let { (major, minor, patch) ->
+        major * 10_000 + minor * 100 + patch
+    }
 
 kotlin {
     jvmToolchain(17)
@@ -43,6 +45,18 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Gates fail the build; there is no baseline and none may be added (conventions.md §1.8).
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        checkReleaseBuilds = true
+    }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
 }
 
 dependencies {
