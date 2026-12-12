@@ -11,6 +11,7 @@ How Riffs is contributed to, versioned, built, released and supported. See also 
 - **Sign-off:** none. The maintainer writes and approves the changes.
 - **Project files:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, issue and pull request templates. `PRIVACY.md` is added before the first public distribution.
 - **ADRs** record decisions that are hard to reverse, surprising without context and carry a real trade-off.
+- **Dependencies** are declared only in the version catalog and follow [`conventions.md`](./conventions.md) §1.6; a release runs the licence audit.
 
 ## 2. Versions, commits and changelog
 
@@ -36,7 +37,8 @@ How Riffs is contributed to, versioned, built, released and supported. See also 
 
 - `main` is always publishable and protected: CI must pass.
 - Short branches, integrated by pull request with squash.
-- One issue, one branch, one agent.
+- One issue, one branch, one agent, one pull request.
+- Keep the diff at or below roughly 400 changed lines; split a larger change or justify it in the pull request body.
 - Review is blind: the reviewer sees the diff, the issue and the tests.
 - Each pull request fills in the checklist.
 
@@ -47,9 +49,10 @@ GitHub Actions runs on every pull request and on every push to `main`:
 1. Checkout the repository.
 2. The JDK required by the Gradle toolchain (17 or newer).
 3. Gradle cache.
-4. `make check` (docs, backup schema, format, lint and unit tests).
+4. The `secrets` job scans for secrets with gitleaks in `.github/workflows/ci.yml`.
+5. `make check` (docs, backup schema, secret scan, format, lint and unit tests).
 
-On a `v*` tag, the workflow runs the same `make check`. The signed APK is built locally by the maintainer, because the signing key never enters CI. The workflow fails if `make check` fails. Before the Gradle wrapper exists, the executable steps are `make docs-check schema-check`.
+On a `v*` tag, the workflow runs the same `make check`. The signed APK is built locally by the maintainer, because the signing key never enters CI. The workflow fails if `make check` or the secret scan fails. Before the Gradle wrapper exists, the executable steps are `make docs-check schema-check`, plus the gitleaks job.
 
 ## 5. Releases
 

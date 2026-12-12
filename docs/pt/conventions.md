@@ -141,6 +141,16 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** revisão e `make test`/`make connected-test`.
 
+### 1.6 Dependências
+
+**Regra.** Todas as dependências são declaradas no version catalog do Gradle (`gradle/libs.versions.toml`); nenhuma dependência é adicionada diretamente no build de um módulo. Uma dependência nova exige uso real, manutenção ativa, licença compatível com `AGPL-3.0-or-later` e um tamanho e impacto que a justifiquem.
+
+**Porquê.** Um único catálogo mantém as versões consistentes e auditáveis; uma dependência não declarada ou sem manutenção é um risco de cadeia de fornecimento que sobrevive ao seu autor.
+
+**Exemplo.** Declarar `androidx.room` no catálogo e referenciá-la como `implementation(libs.androidx.room)`.
+
+**Verificação.** revisão, checklist de segurança e auditoria de licenças da release.
+
 ## 2. Dados e migrações
 
 **Regra.** Room sobre SQLite; uma tabela por entidade; cada tabela tem um módulo dono. As chaves são strings UUID v4 e nunca mudam. Os instantes são UTC; os valores de hora de parede são `LocalDateTime` mais um `zoneId` IANA. Nunca guardar uma hora de parede sem o seu fuso.
@@ -203,6 +213,18 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** verificação do título no CI, template de PR e revisão.
 
+**Regra.** Uma issue é um ramo curto e um pull request, limitado ao módulo ou à issue em causa. Manter o diff em cerca de **400 linhas alteradas** ou menos; um pull request maior é dividido ou justificado no corpo e exige o checklist completo.
+
+**Porquê.** Uma revisão cega de um diff pequeno apanha defeitos que um diff grande esconde.
+
+**Verificação.** revisão e template do pull request.
+
+**Regra.** Os fins de linha e os diffs binários são declarados no `.gitattributes` na raiz do repositório (`* text=auto eol=lf`, tipos de texto explícitos e tipos binários). Não depender do `core.autocrlf` local de cada programador.
+
+**Porquê.** Uma única regra de normalização mantém os diffs honestos entre máquinas e ferramentas.
+
+**Verificação.** `git check-attr` e revisão.
+
 **Regra.** A revisão é cega: quem revê vê o diff, a issue e os testes, não o raciocínio do autor. No máximo duas issues ativas ao mesmo tempo. Nenhum segredo, dado pessoal, exportação real ou ficheiro gerado entra no repositório.
 
 **Porquê.** A revisão cega apanha o que o autor racionalizou.
@@ -246,16 +268,33 @@ fun get(id: ItemId): Result<Item>
 | Cabeçalho de licença | SPDX AGPL em todos os ficheiros Kotlin | `make lint` (Spotless) | Sim |
 | ADR necessário | Decisão difícil de reverter | Revisão | Não |
 | Auditoria de dependências | Version catalog, licenças | Checklist de release | Não |
+| Segredos | Nenhum segredo na árvore ou no histórico | `make secrets` (gitleaks) e CI | Sim |
 | Significado da tradução | O espelho PT diz o mesmo | Revisão | Não |
 
-## 8. Antes de abrir um pull request
+## 8. Definição de pronto e cobertura
 
-- `make check` passa.
-- Cada linha «Done when» tem um teste ou um registo.
-- O documento dono da alteração está atualizado, incluindo o espelho português.
-- Uma decisão difícil de reverter tem um ADR; caso contrário, o pull request diz porquê.
-- Nenhum segredo, dado pessoal ou exportação real está incluído.
-- O template do pull request está preenchido.
+### 8.1 Definição de pronto
+
+Uma alteração está pronta quando:
+
+- cada linha «Done when» do PRD é verificada por um teste ou um registo;
+- `make check` passa;
+- o documento dono da alteração está atualizado, incluindo o espelho português;
+- uma decisão difícil de reverter tem um ADR; caso contrário, o pull request diz porquê;
+- nenhum segredo, dado pessoal ou exportação real está incluído;
+- o pull request lista a evidência de cada critério e preenche o template.
+
+**Porquê.** «Pronto» é uma afirmação com prova, não uma opinião; o checklist torna a afirmação verificável.
+
+**Verificação.** revisão e `make check`.
+
+### 8.2 Cobertura
+
+**Regra.** A cobertura de linhas é de pelo menos **80% nos módulos de domínio**. A UI Compose, o código gerado e os adaptadores ficam excluídos. Enquanto o Gradle wrapper não existir (marco 0.1.0), a regra fica declarada aqui e a verificação automática entra com `make test`; a partir daí, `make test` falha abaixo do limiar.
+
+**Porquê.** O domínio guarda as regras de recorrência e de backup, onde uma regressão silenciosa custa mais.
+
+**Verificação.** o relatório de cobertura do `make test` assim que o Gradle wrapper existir, e revisão até lá.
 
 ## 9. Alterar estas regras
 

@@ -11,7 +11,7 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 - **Armazenamento real, sem falsos do que é nosso.** Usar Room contra uma base SQLite real, descartável, em ficheiro ou em memória, com as migrações aplicadas.
 - **Falsos só nas costuras** nomeadas em `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
 - **Determinístico.** Sem esperas, sem rede real, relógio e fuso controlados, IDs fixos.
-- **A percentagem de cobertura não é um alvo.** O comportamento que importa é coberto de propósito (secção 6).
+- **A cobertura apoia o comportamento, não o substitui.** O alvo de cobertura de linhas é 80% nos módulos de domínio (secção 7); a UI Compose, o código gerado e os adaptadores ficam excluídos. O comportamento que importa continua a ser coberto de propósito (secção 6).
 - **Vermelho, verde, refactor.** O teste que falha vem primeiro.
 - **Aceitação com prova.** Cada linha de aceitação é um teste automatizado ou um registo com ecrã, passo e resultado. Critérios qualitativos de UX são verificações registadas, não linhas de aceitação.
 
@@ -47,7 +47,7 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 
 ## 5. Execução
 
-`make test` corre os testes unitários e de integração. `make check` corre docs, validação do schema do backup, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+`make test` corre os testes unitários e de integração. Assim que o Gradle wrapper existir, `make test` também aplica o alvo de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
 
 ## 6. O que tem de ser coberto de propósito
 
@@ -120,3 +120,9 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 - Adiar mostra uma só data efetiva e mantém a regra.
 - Concluir mostra a próxima data regular ou o item concluído.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.
+
+## 7. Definição de pronto e cobertura
+
+Uma alteração está pronta quando cada linha «Done when» é verificada por um teste ou um registo, `make check` passa, o documento dono e o seu espelho português estão atualizados e nenhum dado real está incluído; o checklist completo está em [`conventions.md`](./conventions.md) §8.
+
+A cobertura de linhas é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. Enquanto o Gradle wrapper não existir (marco 0.1.0), a regra fica declarada e a verificação automática entra com `make test`; a partir daí, `make test` falha abaixo do limiar.

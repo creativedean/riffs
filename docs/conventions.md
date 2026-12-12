@@ -141,6 +141,16 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** review and `make test`/`make connected-test`.
 
+### 1.6 Dependencies
+
+**Rule.** Every dependency is declared in the Gradle version catalog (`gradle/libs.versions.toml`); no dependency is added inline in a module build file. A new dependency needs a real use, active maintenance, a licence compatible with `AGPL-3.0-or-later`, and a size and impact that justify it.
+
+**Why.** One catalog keeps versions consistent and auditable; an undeclared or unmaintained dependency is a supply-chain risk that outlives its author.
+
+**Example.** Declare `androidx.room` in the catalog and reference it as `implementation(libs.androidx.room)`.
+
+**Check.** review, the security checklist and the release licence audit.
+
 ## 2. Data and migrations
 
 **Rule.** Room on SQLite; one table per entity; each table has one owning module. UUID v4 strings are the keys and never change. Instants are UTC; wall-clock values are `LocalDateTime` plus an IANA `zoneId`. Never store a wall-clock time without its zone.
@@ -203,6 +213,18 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** CI title check, PR template and review.
 
+**Rule.** One issue is one short branch and one pull request, limited to the module or issue in scope. Keep the diff at or below roughly **400 changed lines**; a larger pull request is split or justified in the body and needs the full checklist.
+
+**Why.** A blind review of a small diff catches defects that a large one hides.
+
+**Check.** review and the pull request template.
+
+**Rule.** Line endings and binary diffs are declared in `.gitattributes` at the repository root (`* text=auto eol=lf`, explicit text types and binary types). Do not rely on a developer's local `core.autocrlf`.
+
+**Why.** One normalisation rule keeps diffs honest across machines and tools.
+
+**Check.** `git check-attr` and review.
+
 **Rule.** Review is blind: the reviewer sees the diff, the issue and the tests, not the reasoning of the author. At most two issues are active at once. No secrets, personal data, real exports or generated files enter the repository.
 
 **Why.** Blind review catches what the author rationalised away.
@@ -246,16 +268,33 @@ fun get(id: ItemId): Result<Item>
 | Licence header | SPDX AGPL in every Kotlin file | `make lint` (Spotless) | Yes |
 | ADR required | Hard-to-reverse decision | Review | No |
 | Dependency audit | Version catalog, licences | Release checklist | No |
+| Secrets | No secret in the tree or history | `make secrets` (gitleaks) and CI | Yes |
 | Translation meaning | PT mirror says the same | Review | No |
 
-## 8. Before opening a pull request
+## 8. Definition of Done and coverage
 
-- `make check` passes.
-- Each "Done when" line has a test or a recorded check.
-- The document that owns the change is updated, including the Portuguese mirror.
-- A hard-to-reverse decision has an ADR; otherwise the pull request says why not.
-- No secret, personal data or real export is included.
-- The pull request template is filled in.
+### 8.1 Definition of Done
+
+A change is done when:
+
+- every "Done when" line of the PRD is verified by a test or a recorded check;
+- `make check` passes;
+- the document that owns the change is updated, including the Portuguese mirror;
+- a hard-to-reverse decision has an ADR; otherwise the pull request says why not;
+- no secret, personal data or real export is included;
+- the pull request lists the evidence for each criterion and fills in the template.
+
+**Why.** "Done" is a claim with proof, not an opinion; the checklist makes the claim checkable.
+
+**Check.** review and `make check`.
+
+### 8.2 Coverage
+
+**Rule.** Line coverage is at least **80% in the domain modules**. Compose UI, generated code and adapters are excluded. Until the Gradle wrapper exists (milestone 0.1.0), the rule is declared here and the automatic check is added with `make test`; after that, `make test` fails below the threshold.
+
+**Why.** The domain holds the recurrence and backup rules where a quiet regression costs the most.
+
+**Check.** the `make test` coverage report once the Gradle wrapper exists, and review before that.
 
 ## 9. Changing these rules
 

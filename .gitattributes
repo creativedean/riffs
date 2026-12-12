@@ -1,0 +1,21 @@
+# Normalise line endings in the repository; the working tree keeps LF.
+* text=auto eol=lf
+
+# Explicit text files.
+*.kt text
+*.kts text
+*.md text
+*.json text
+*.yml text
+*.yaml text
+*.sh text
+
+# Binary files: never diff, merge or convert.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ttf binary
+*.jar binary
+*.apk binary
+*.keystore binary

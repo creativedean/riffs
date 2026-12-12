@@ -11,6 +11,7 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 - **Sign-off:** nenhum. O mantenedor escreve e aprova as alterações.
 - **Ficheiros do projeto:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, templates de issue e de pull request. O `PRIVACY.md` é acrescentado antes da primeira distribuição pública.
 - **ADRs** registam decisões difíceis de reverter, surpreendentes sem contexto e com um trade-off real.
+- **Dependências** são declaradas apenas no version catalog e seguem a [`conventions.md`](./conventions.md) §1.6; uma release corre a auditoria de licenças.
 
 ## 2. Versões, commits e changelog
 
@@ -36,7 +37,8 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 
 - `main` está sempre publicável e protegido: o CI tem de passar.
 - Ramos curtos, integrados por pull request com squash.
-- Uma issue, um ramo, um agente.
+- Uma issue, um ramo, um agente, um pull request.
+- Manter o diff em cerca de 400 linhas alteradas ou menos; dividir alterações maiores ou justificá-las no corpo do pull request.
 - A revisão é cega: quem revê vê o diff, a issue e os testes.
 - Cada pull request preenche o checklist.
 
@@ -47,9 +49,10 @@ O GitHub Actions corre em cada pull request e em cada push para `main`:
 1. Checkout do repositório.
 2. JDK exigido pelo toolchain Gradle (17 ou mais recente).
 3. Cache do Gradle.
-4. `make check` (docs, schema do backup, formato, lint e testes unitários).
+4. O job `secrets` verifica segredos com gitleaks em `.github/workflows/ci.yml`.
+5. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
 
-Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check`.
+Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check`, mais o job de gitleaks.
 
 ## 5. Releases
 

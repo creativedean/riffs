@@ -59,6 +59,7 @@ Read before writing code that touches the network, files, credentials, logs, coo
 - **Notifications:** the rationale is shown when the user creates the first reminder, before the system prompt; `POST_NOTIFICATIONS` is requested at that moment; `RECEIVE_BOOT_COMPLETED` is a normal permission used only to rebuild alarms; no exact-alarm permission is requested. The channel is `reminders` at default importance. Notifications are private on the lock screen; the public version says a reminder exists without revealing the title.
 - **Exported components:** only the share activity is exported. Everything else stays internal.
 - **Dependencies:** fixed in the version catalog and reviewed; audit and licence check before a release. The project licence is `AGPL-3.0-or-later`; dependency licences must remain compatible.
+- **Secret scanning:** `make secrets` runs gitleaks on the working tree; CI runs the same scan on every pull request and push to `main`. A detected secret blocks the merge.
 - **Retention and deletion:** data stays local until the user deletes it or uninstalls. Deleting an item cascades to the reminder and the rule. Recovery deletion removes the database and the preferences, returning the application to first launch.
 - **Backup:** explicit action, explicit destination, clear warning that the JSON is not encrypted. Import accepts `application/json` and `text/plain` and validates the parsed content, not the declared MIME type. P2 may add an optional password-protected export; the password is never stored and cannot be recovered.
 - **No WebView, no analytics, no advertising SDK.**
@@ -77,5 +78,6 @@ If Spotify or Google Drive are added, this section is reviewed before the first 
 - [ ] All new external input is validated and has a size limit.
 - [ ] All new external calls are in the list in section 2 and have a timeout.
 - [ ] New dependencies are justified and their licences are compatible.
+- [ ] The secret scan (`make secrets`) passes.
 - [ ] Error messages reveal nothing internal.
 - [ ] Exported Android components are intentional and documented.

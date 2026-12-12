@@ -59,6 +59,7 @@ Ler antes de escrever código que toque na rede, em ficheiros, credenciais, logs
 - **Notificações:** o racional é mostrado quando o utilizador cria o primeiro lembrete, antes do pedido do sistema; `POST_NOTIFICATIONS` é pedida nesse momento; `RECEIVE_BOOT_COMPLETED` é uma permissão normal usada apenas para reconstruir alarmes; não é pedida permissão de alarmes exatos. O canal é `reminders` com importância predefinida. As notificações são privadas no ecrã bloqueado; a versão pública diz que existe um lembrete sem revelar o título.
 - **Componentes exportados:** só a atividade de partilha é exportada. Tudo o resto fica interno.
 - **Dependências:** fixas no version catalog e revistas; auditoria e verificação de licenças antes de uma release. A licença do projeto é `AGPL-3.0-or-later`; as licenças das dependências têm de continuar compatíveis.
+- **Verificação de segredos:** `make secrets` corre o gitleaks na árvore de trabalho; o CI corre a mesma verificação em cada pull request e push para `main`. Um segredo detetado bloqueia o merge.
 - **Retenção e eliminação:** os dados ficam locais até o utilizador os apagar ou desinstalar. Eliminar um item faz cascata para o lembrete e a regra. A eliminação de recuperação remove a base de dados e as preferências, devolvendo a aplicação ao primeiro arranque.
 - **Backup:** ação explícita, destino explícito, aviso claro de que o JSON não está encriptado. A importação aceita `application/json` e `text/plain` e valida o conteúdo analisado, não o tipo MIME declarado. O P2 pode acrescentar uma exportação opcional protegida por password; a password nunca é guardada e não pode ser recuperada.
 - **Sem WebView, sem analytics, sem SDK de publicidade.**
@@ -77,5 +78,6 @@ Se o Spotify ou o Google Drive forem adicionados, esta secção é revista antes
 - [ ] Toda a nova entrada externa é validada e tem limite de tamanho.
 - [ ] Toda a nova chamada externa está na lista da secção 2 e tem timeout.
 - [ ] As dependências novas são justificadas e as licenças são compatíveis.
+- [ ] A verificação de segredos (`make secrets`) passa.
 - [ ] As mensagens de erro não revelam nada interno.
 - [ ] Os componentes Android exportados são intencionais e documentados.

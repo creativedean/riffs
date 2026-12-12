@@ -11,7 +11,7 @@ The naming and organisation rules live in [`conventions.md`](./conventions.md). 
 - **Real storage, no fakes of what is ours.** Use Room against a real, disposable SQLite database, in a file or in memory, with the migrations applied.
 - **Fakes only at the seams** named in `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
 - **Deterministic.** No waits, no real network, controlled clock and time zone, fixed IDs.
-- **The coverage percentage is not a target.** The behaviour that matters is covered on purpose (section 6).
+- **Coverage supports the behaviour, it does not replace it.** The line-coverage target is 80% in the domain modules (section 7); Compose UI, generated code and adapters are excluded. The behaviour that matters is still covered on purpose (section 6).
 - **Red, green, refactor.** The failing test comes first.
 - **Acceptance with proof.** Each acceptance line is an automated test or a record with screen, step and result. Qualitative UX criteria are recorded checks, not acceptance lines.
 
@@ -47,7 +47,7 @@ The golden JSON will live in `app/src/test/resources/golden/` once the first gol
 
 ## 5. Running
 
-`make test` runs the unit and integration tests. `make check` runs docs, backup schema validation, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
+`make test` runs the unit and integration tests. Once the Gradle wrapper exists, `make test` also enforces the domain line-coverage target in section 7. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
 
 ## 6. What must be covered on purpose
 
@@ -117,3 +117,9 @@ The golden JSON will live in `app/src/test/resources/golden/` once the first gol
 - Postpone shows a single effective date and keeps the rule.
 - Complete shows the next regular date or the completed item.
 - Accessibility: TalkBack labels, text at 200%, contrast, 48 dp targets.
+
+## 7. Definition of Done and coverage
+
+A change is done when every "Done when" line is verified by a test or a recorded check, `make check` passes, the owning document and its Portuguese mirror are updated, and no real data is included; the full checklist is in [`conventions.md`](./conventions.md) §8.
+
+Line coverage is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. Until the Gradle wrapper exists (milestone 0.1.0), the rule is declared and the automatic check is added with `make test`; after that, `make test` fails below the threshold.
