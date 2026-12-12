@@ -26,12 +26,15 @@ The naming and organisation rules live in [`conventions.md`](./conventions.md). 
 | Migration | A Room migration preserves the data; a destructive one requires export and confirmation | `app/src/androidTest/` against an anonymised database |
 | End to end | Capture, schedule, notify, postpone and complete as the user sees it | `app/src/androidTest/` on a device |
 | Benchmark | Startup and list scroll within the NFR budgets | Macrobenchmark, before a release |
+| Architecture | A domain package does not import `android.*` and no package depends on one it does not own | `app/src/test/` (Konsist) |
 
 Instrumented tests need a device or emulator. CI runs unit tests, lint, docs and backup schema validation; device tests run before a release and on request.
 
 For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
 
 Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. `fallbackToDestructiveMigration` is not a substitute for a migration test.
+
+The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 
 ## 3. Fixtures
 

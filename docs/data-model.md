@@ -139,6 +139,7 @@ This section describes the technical derivation; the product behaviour is in the
 - Import is atomic before commit: validate, open a transaction, delete the current operational data and preferences, insert the backup and commit. A failure before commit rolls back; after commit, the restored data is kept and the schedule rebuild is retried.
 - The export includes `schemaVersion`, `exportedAt`, `Item`, `Reminder`, `RecurrenceRule` and `Preferences`, with stable IDs and local wall-clock times. It does not include the notification schedule or occurrence history.
 - A database that cannot be opened or migrated, or a query that returns `SQLITE_CORRUPT`/`SQLITE_NOTADB`, is never deleted or recreated silently. An ordinary query error is an operation error, not corruption. The recovery screen offers retry and a confirmed destructive delete; the corrupt file is kept until the confirmation, deletion removes the database and the preferences, and backup restore is the P1 recovery path.
+- Enumerations are stored as a stable string value, never as `ordinal`; the type converter is explicit and tested. An ordinal is positional and breaks when the enum is reordered, and changing a stored value is a migration.
 
 ## 6. Retention, export and deletion
 

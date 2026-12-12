@@ -26,12 +26,15 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 | Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/androidTest/` contra uma base anonimizada |
 | Ponta a ponta | Capturar, agendar, notificar, adiar e concluir como o utilizador vê | `app/src/androidTest/` num dispositivo |
 | Benchmark | Arranque e scroll da lista dentro dos orçamentos NFR | Macrobenchmark, antes de uma release |
+| Arquitetura | Um pacote de domínio não importa `android.*` e nenhum pacote depende de outro que não possui | `app/src/test/` (Konsist) |
 
 Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unitários, lint, docs e validação do schema do backup; os testes de dispositivo correm antes de uma release e a pedido.
 
 Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
 
 Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. `fallbackToDestructiveMigration` não substitui um teste de migração.
+
+O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 
 ## 3. Fixtures
 

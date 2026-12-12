@@ -64,6 +64,14 @@ Each rule states **what** to do, **why** it matters, a short **example**, and **
 
 **Check.** ktlint, detekt and review.
 
+**Rule.** Formatting is not a matter of taste: indentation, line length, trailing commas and import order come from `.editorconfig` and are enforced by ktlint through Spotless. A literal whose meaning is not obvious — a timeout, a limit, a delay — is a named constant, not a magic number inside an expression.
+
+**Why.** One formatter ends the style debate; a named constant states the decision that a bare number hides.
+
+**Example.** `private const val SUBSCRIBE_TIMEOUT_MS = 5_000L`, not `5_000` inline.
+
+**Check.** ktlint/Spotless and detekt (`MagicNumber`).
+
 ### 1.2 Errors and results
 
 **Rule.** A module returns `Result<T>` with a sealed `DomainError`; it does not throw across its boundary. An adapter catches platform exceptions, translates them and rethrows `CancellationException`.
@@ -199,6 +207,152 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** review and build configuration.
 
+**Rule.** Detekt also fails on `LongMethod`, `ComplexMethod` and `MagicNumber` outside tests; a function that needs a suppression is split rather than annotated. Named constants replace the limits, delays and sizes that would otherwise be bare literals.
+
+**Why.** Complexity grows one line at a time; a suppression turns a design smell into invisible debt.
+
+**Example.** Split a long composable into smaller composables instead of `@Suppress("LongMethod")`.
+
+**Check.** `make lint` (detekt) and review.
+
+### 1.9 Types and immutability
+
+**Rule.** Identifiers and value objects are `@JvmInline value class` (`ItemId`, `ReminderId`) from the first code, never a raw `String` or `UUID`; a raw identifier does not cross a module boundary. Values are `val` by default; a collection that crosses a boundary is copied defensively or exposed as an immutable type. `lateinit` is forbidden outside tests and framework callbacks that require it.
+
+**Why.** A typed identifier turns an accidental argument swap into a compile error, and immutability removes a class of shared-state bugs.
+
+**Example.** `@JvmInline value class ItemId(val value: String)`; `fun postpone(itemId: ItemId, until: LocalDateTime)`.
+
+**Check.** review and, from 0.1.0, detekt.
+
+**Rule.** `data class` is for value objects, not for an entity with identity that changes over time; an entity exposes state through its owner instead of a generated `copy` that bypasses its invariants.
+
+**Why.** A generated copy invites updates that skip the rules the entity exists to protect.
+
+**Check.** review.
+
+### 1.10 Coroutines and Flow
+
+**Rule.** The UI collects state with `collectAsStateWithLifecycle()`, never `collectAsState()`; a ViewModel exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)`.
+
+**Why.** Collection stops when the screen is not visible and restarts on return, without leaking the upstream.
+
+**Example.** `val uiState by viewModel.uiState.collectAsStateWithLifecycle()`.
+
+**Check.** review and Compose lint from 0.1.0.
+
+**Rule.** Scopes are only `viewModelScope`, `lifecycleScope` and `repeatOnLifecycle`; there is no ad-hoc `CoroutineScope(...)`. Upstream work moves to another dispatcher with `flowOn(...)`, not with a `withContext` inside the flow builder.
+
+**Why.** A scope tied to the owner is cancelled with it; an ad-hoc scope outlives the screen and leaks work.
+
+**Example.** `repository.observe().flowOn(Dispatchers.IO)`.
+
+**Check.** detekt and review.
+
+**Rule.** A `CancellationException` is always rethrown; a `runCatching` that swallows it is forbidden, and a coroutine failure propagates to its structured parent.
+
+**Why.** Swallowing cancellation leaves work running after its owner is gone and hides the failure.
+
+**Check.** review.
+
+### 1.11 Compose API, state and performance
+
+**Rule.** `Modifier` is the first optional parameter (`modifier: Modifier = Modifier`) on every composable that emits layout; the caller's modifier is applied once, at the outermost element.
+
+**Why.** A component the caller cannot style is unusable in a design system.
+
+**Check.** review and Compose lint from 0.1.0.
+
+**Rule.** `rememberSaveable` holds state that must survive process death; `remember` holds derived or transient state. List items have a stable `key`. `@Immutable`/`@Stable` mark a type whose reads Compose can trust; an unstable type in `UiState` is a recomposition cost to remove, not to ignore.
+
+**Why.** State is restored only when it was declared restorable, and a stable key is what lets a list keep identity across updates.
+
+**Example.** `@Immutable data class ReminderUiState(...)`; `items(reminders, key = { it.id.value })`.
+
+**Check.** review and Compose lint from 0.1.0.
+
+**Rule.** Effects declare the right keys: `LaunchedEffect(key)` restarts only when the key changes and `DisposableEffect(key)` releases its resource on leave. One-off events use a `Channel`/`SharedFlow`, never a `StateFlow`, so a re-collection does not replay an old event. There are no backward writes: a composable does not write state it received from above, it emits an event and the owner changes the state.
+
+**Why.** A wrong key repeats work or misses a change; a replayed event fires twice, and a backward write makes state flow two ways.
+
+**Check.** review and Compose lint from 0.1.0.
+
+### 1.12 Room and DAO
+
+**Rule.** DAOs declare `suspend` for one-shot reads and writes and `Flow` for observation. A multi-table read runs under `@Transaction`; a composed write uses `withTransaction`. `allowMainThreadQueries` is forbidden.
+
+**Why.** A main-thread query drops frames; a multi-statement operation without a transaction can leave half the state written.
+
+**Check.** Android lint (main thread), tests and review.
+
+**Rule.** An enum is persisted as a stable `String` value, never as `ordinal`, and its type converter is explicit and tested. Changing a stored value is a migration.
+
+**Why.** `ordinal` is positional and breaks when the enum is reordered; the converter is where the mapping is reviewed.
+
+**Example.** `@TypeConverter fun toStatus(value: String): Status` with a `when` that rejects an unknown value.
+
+**Check.** migration tests and review.
+
+### 1.13 Serialization
+
+**Rule.** JSON DTOs are `@Serializable` types separate from the domain, with an explicit mapping in both directions; no domain type carries `@Serializable`. The `Json` instance is configured explicitly (`ignoreUnknownKeys`, etc.), never the default singleton.
+
+**Why.** The wire format is a contract; a domain annotation couples the model to a library and lets a field rename silently change the file format.
+
+**Example.** `@Serializable data class ItemDto(...)` mapped to `Item`.
+
+**Check.** contract tests and review.
+
+**Rule.** Validation after decode is mandatory: schema first, then semantic validation (`invalid_state`), before anything is replaced. A document that decodes but is semantically invalid is rejected, not repaired silently.
+
+**Why.** A schema only proves shape; the domain rules are what make the state usable.
+
+**Check.** round-trip and invalid-file tests.
+
+### 1.14 Android component security
+
+**Rule.** `android:exported` is declared explicitly on every component and is `true` only for the share activity; everything else is `false`. A `PendingIntent` uses `FLAG_IMMUTABLE`, or `FLAG_MUTABLE` only when a platform API requires it and the call site documents why. Permissions are the minimum (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); there is no `usesCleartextTraffic`, since there is no network. Intent extras are validated like any other input.
+
+**Why.** An exported component or a mutable `PendingIntent` is an entry point another app can drive.
+
+**Example.** `<activity android:name=".share.ShareActivity" android:exported="true">`; `PendingIntent.getActivity(..., PendingIntent.FLAG_IMMUTABLE)`.
+
+**Check.** Android lint manifest checks and review.
+
+### 1.15 ViewModel and injection
+
+**Rule.** A ViewModel is created by a `viewModelFactory` bound to the `AppContainer`; navigation arguments and restorable state come through `SavedStateHandle`. A ViewModel never holds a `Context`, `Activity`, `View` or `Fragment`.
+
+**Why.** A factory keeps the graph in one place; a platform reference in a ViewModel outlives the screen and leaks.
+
+**Check.** review and module tests.
+
+**Rule.** `UiState` is a sealed type with explicit `Loading`, `Content` and `Error` states and a defined initial value; the screen renders every state.
+
+**Why.** A sealed state forces the screen to handle the empty and error cases instead of assuming content.
+
+**Check.** Compose previews, tests and review.
+
+### 1.16 Logging
+
+**Rule.** Code logs through the injected `Logger` seam. `println`, `android.util.Log` and `System.out` are forbidden, especially in the domain. Levels and the structured format are defined once in the seam, and the content rule from §1.2 (IDs and codes only) applies.
+
+**Why.** One seam makes redaction, filtering and testing possible; a direct `Log` bypasses it and can leak personal data.
+
+**Example.** `logger.warn("postpone", code = "storage", itemId = itemId.value)`.
+
+**Check.** detekt `ForbiddenMethodCall` and review.
+
+### 1.17 Verifiable architecture
+
+**Rule.** Package boundaries are checked by an architecture test (Konsist on the JVM) that fails the build when a domain package imports `android.*` or when a package depends on one it does not own. If the Konsist dependency is rejected, an equivalent detekt import rule runs in `make lint`. The rule is declared now and wired when the 0.1.0 build exists.
+
+**Why.** A boundary enforced only by review drifts; a failing test is a boundary that holds.
+
+**Example.** A test asserting that classes in the `recurrence` package do not import `android.*`.
+
+**Check.** `make test` (architecture test) or `make lint` (detekt fallback).
+
 ## 2. Data and migrations
 
 **Rule.** Room on SQLite; one table per entity; each table has one owning module. UUID v4 strings are the keys and never change. Instants are UTC; wall-clock values are `LocalDateTime` plus an IANA `zoneId`. Never store a wall-clock time without its zone.
@@ -329,6 +483,8 @@ fun get(id: ItemId): Result<Item>
 | Auto-backup | `allowBackup` and extraction rules | Manifest test + review | Partial |
 | Release build | R8, mapping, signing, SBOM | Release checklist | No |
 | Secrets | No secret in the tree or history | `make secrets` (gitleaks) and CI | Yes |
+| Logging seam | `Logger` only; no `println`/`Log` | detekt `ForbiddenMethodCall` | Yes |
+| Architecture boundaries | No `android.*` in the domain; no undeclared package dependency | Architecture test (Konsist) or detekt import rule | Yes |
 | Translation meaning | PT mirror says the same | Review | No |
 
 ## 8. Definition of Done and coverage

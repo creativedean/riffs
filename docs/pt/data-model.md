@@ -142,6 +142,7 @@ Esta secção descreve a derivação técnica; o comportamento de produto está 
 - A importação é atómica até ao commit: validar, abrir uma transação, apagar os dados operacionais e as preferências atuais, inserir o backup e fazer commit. Uma falha antes do commit volta atrás; depois do commit, os dados restaurados mantêm-se e a reconstrução do agendamento é tentada novamente.
 - A exportação inclui `schemaVersion`, `exportedAt`, `Item`, `Lembrete`, `Recorrência` e `Preferências`, com IDs estáveis e horas de parede locais. Não inclui o agendamento das notificações nem histórico de ocorrências.
 - Uma base de dados que não abre ou não migra, ou uma consulta que devolve `SQLITE_CORRUPT`/`SQLITE_NOTADB`, nunca é apagada ou recriada em silêncio. Um erro de consulta normal é um erro de operação, não corrupção. O ecrã de recuperação oferece nova tentativa e uma eliminação destrutiva confirmada; o ficheiro corrompido é mantido até à confirmação, a eliminação remove a base de dados e as preferências, e restaurar um backup é o caminho de recuperação P1.
+- Os enums são guardados como um valor de string estável, nunca como `ordinal`; o type converter é explícito e testado. O `ordinal` é posicional e quebra quando o enum é reordenado, e mudar um valor guardado é uma migração.
 
 ## 6. Retenção, exportação e eliminação
 

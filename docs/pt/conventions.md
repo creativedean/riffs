@@ -64,6 +64,14 @@ Cada regra diz **o quê** fazer, **porquê** importa, um **exemplo** curto e **q
 
 **Verificação.** ktlint, detekt e revisão.
 
+**Regra.** A formatação não é uma questão de gosto: a indentação, o comprimento de linha, as vírgulas finais e a ordem dos imports vêm do `.editorconfig` e são impostas pelo ktlint através do Spotless. Um literal cujo significado não é óbvio — um timeout, um limite, um atraso — é uma constante nomeada, não um número mágico no meio de uma expressão.
+
+**Porquê.** Um formatador termina o debate de estilo; uma constante nomeada declara a decisão que um número solto esconde.
+
+**Exemplo.** `private const val SUBSCRIBE_TIMEOUT_MS = 5_000L`, não `5_000` inline.
+
+**Verificação.** ktlint/Spotless e detekt (`MagicNumber`).
+
 ### 1.2 Erros e resultados
 
 **Regra.** Um módulo devolve `Result<T>` com um `DomainError` selado; não lança exceções através da sua fronteira. Um adaptador apanha exceções da plataforma, traduz e relança `CancellationException`.
@@ -199,6 +207,152 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** revisão e configuração do build.
 
+**Regra.** O detekt também falha em `LongMethod`, `ComplexMethod` e `MagicNumber` fora dos testes; uma função que precisa de uma supressão é dividida, não anotada. Constantes nomeadas substituem os limites, atrasos e tamanhos que de outro modo seriam literais soltos.
+
+**Porquê.** A complexidade cresce uma linha de cada vez; uma supressão transforma um aroma de design em dívida invisível.
+
+**Exemplo.** Dividir um composable longo em composables mais pequenos em vez de `@Suppress("LongMethod")`.
+
+**Verificação.** `make lint` (detekt) e revisão.
+
+### 1.9 Tipos e imutabilidade
+
+**Regra.** Os identificadores e value objects são `@JvmInline value class` (`ItemId`, `ReminderId`) desde o primeiro código, nunca um `String` ou `UUID` cru; um identificador cru não atravessa a fronteira de um módulo. Os valores são `val` por omissão; uma coleção que atravessa uma fronteira é copiada defensivamente ou exposta como um tipo imutável. `lateinit` é proibido fora dos testes e de callbacks de framework que o exijam.
+
+**Porquê.** Um identificador tipado transforma uma troca acidental de argumentos num erro de compilação, e a imutabilidade remove uma classe de bugs de estado partilhado.
+
+**Exemplo.** `@JvmInline value class ItemId(val value: String)`; `fun postpone(itemId: ItemId, until: LocalDateTime)`.
+
+**Verificação.** revisão e, a partir do 0.1.0, detekt.
+
+**Regra.** `data class` é para value objects, não para uma entidade com identidade que muda ao longo do tempo; uma entidade expõe o estado através do seu dono em vez de um `copy` gerado que contorna os seus invariantes.
+
+**Porquê.** Um copy gerado convida a atualizações que saltam as regras que a entidade existe para proteger.
+
+**Verificação.** revisão.
+
+### 1.10 Corrotinas e Flow
+
+**Regra.** A UI recolhe o estado com `collectAsStateWithLifecycle()`, nunca `collectAsState()`; um ViewModel expõe-no com `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)`.
+
+**Porquê.** A recolha para quando o ecrã não está visível e recomeça no regresso, sem deixar escapar o upstream.
+
+**Exemplo.** `val uiState by viewModel.uiState.collectAsStateWithLifecycle()`.
+
+**Verificação.** revisão e lint de Compose a partir do 0.1.0.
+
+**Regra.** Os escopos são apenas `viewModelScope`, `lifecycleScope` e `repeatOnLifecycle`; não há `CoroutineScope(...)` ad-hoc. O trabalho a montante passa para outro dispatcher com `flowOn(...)`, não com um `withContext` dentro do construtor do flow.
+
+**Porquê.** Um escopo ligado ao dono é cancelado com ele; um escopo ad-hoc sobrevive ao ecrã e deixa trabalho pendente.
+
+**Exemplo.** `repository.observe().flowOn(Dispatchers.IO)`.
+
+**Verificação.** detekt e revisão.
+
+**Regra.** Uma `CancellationException` é sempre relançada; um `runCatching` que a engole é proibido, e uma falha de corrotina propaga-se ao seu pai estruturado.
+
+**Porquê.** Engolir o cancelamento deixa trabalho a correr depois de o dono desaparecer e esconde a falha.
+
+**Verificação.** revisão.
+
+### 1.11 API, estado e performance de Compose
+
+**Regra.** `Modifier` é o primeiro parâmetro opcional (`modifier: Modifier = Modifier`) em todos os composables que emitem layout; o modifier do chamador é aplicado uma vez, no elemento mais exterior.
+
+**Porquê.** Um componente que o chamador não consegue estilizar é inutilizável num design system.
+
+**Verificação.** revisão e lint de Compose a partir do 0.1.0.
+
+**Regra.** `rememberSaveable` guarda o estado que tem de sobreviver à morte do processo; `remember` guarda o resto, derivado ou transitório. Os itens de lista têm uma `key` estável. `@Immutable`/`@Stable` marcam um tipo cujas leituras o Compose pode confiar; um tipo instável no `UiState` é um custo de recomposição a remover, não a ignorar.
+
+**Porquê.** O estado só é restaurado quando foi declarado restaurável, e uma key estável é o que permite a uma lista manter a identidade entre atualizações.
+
+**Exemplo.** `@Immutable data class ReminderUiState(...)`; `items(reminders, key = { it.id.value })`.
+
+**Verificação.** revisão e lint de Compose a partir do 0.1.0.
+
+**Regra.** Os efeitos declaram as keys certas: `LaunchedEffect(key)` recomeça só quando a key muda e `DisposableEffect(key)` liberta o recurso ao sair. Os eventos pontuais usam um `Channel`/`SharedFlow`, nunca um `StateFlow`, para que uma nova recolha não repita um evento antigo. Não há backward writes: um composable não escreve estado que recebeu de cima, emite um evento e o dono muda o estado.
+
+**Porquê.** Uma key errada repete trabalho ou perde uma mudança; um evento repetido dispara duas vezes, e um backward write faz o estado fluir em dois sentidos.
+
+**Verificação.** revisão e lint de Compose a partir do 0.1.0.
+
+### 1.12 Room e DAO
+
+**Regra.** Os DAOs declaram `suspend` para leituras e escritas pontuais e `Flow` para observação. Uma leitura de várias tabelas corre sob `@Transaction`; uma escrita composta usa `withTransaction`. `allowMainThreadQueries` é proibido.
+
+**Porquê.** Uma consulta na main thread perde frames; uma operação de várias instruções sem transação pode deixar metade do estado escrito.
+
+**Verificação.** Android lint (main thread), testes e revisão.
+
+**Regra.** Um enum é persistido como um valor `String` estável, nunca como `ordinal`, e o seu type converter é explícito e testado. Mudar um valor guardado é uma migração.
+
+**Porquê.** O `ordinal` é posicional e quebra quando o enum é reordenado; o converter é onde o mapeamento é revisto.
+
+**Exemplo.** `@TypeConverter fun toStatus(value: String): Status` com um `when` que rejeita um valor desconhecido.
+
+**Verificação.** testes de migração e revisão.
+
+### 1.13 Serialização
+
+**Regra.** Os DTOs JSON são tipos `@Serializable` separados do domínio, com um mapeamento explícito nos dois sentidos; nenhum tipo de domínio leva `@Serializable`. A instância de `Json` é configurada explicitamente (`ignoreUnknownKeys`, etc.), nunca o singleton por omissão.
+
+**Porquê.** O formato de fio é um contrato; uma anotação no domínio acopla o modelo a uma biblioteca e deixa que renomear um campo mude o formato do ficheiro em silêncio.
+
+**Exemplo.** `@Serializable data class ItemDto(...)` mapeado para `Item`.
+
+**Verificação.** testes de contrato e revisão.
+
+**Regra.** A validação depois do decode é obrigatória: primeiro o schema, depois a validação semântica (`invalid_state`), antes de substituir o que quer que seja. Um documento que descodifica mas é semanticamente inválido é rejeitado, não reparado em silêncio.
+
+**Porquê.** Um schema só prova a forma; as regras de domínio são o que torna o estado utilizável.
+
+**Verificação.** testes de round-trip e de ficheiros inválidos.
+
+### 1.14 Segurança de componentes Android
+
+**Regra.** `android:exported` é declarado explicitamente em todos os componentes e é `true` apenas para a atividade de partilha; tudo o resto é `false`. Um `PendingIntent` usa `FLAG_IMMUTABLE`, ou `FLAG_MUTABLE` apenas quando uma API da plataforma o exige e o local da chamada documenta porquê. As permissões são o mínimo (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); não há `usesCleartextTraffic`, porque não há rede. Os extras de intents são validados como qualquer outra entrada.
+
+**Porquê.** Um componente exportado ou um `PendingIntent` mutável é um ponto de entrada que outra aplicação pode conduzir.
+
+**Exemplo.** `<activity android:name=".share.ShareActivity" android:exported="true">`; `PendingIntent.getActivity(..., PendingIntent.FLAG_IMMUTABLE)`.
+
+**Verificação.** verificações de manifesto do Android lint e revisão.
+
+### 1.15 ViewModel e injeção
+
+**Regra.** Um ViewModel é criado por um `viewModelFactory` ligado ao `AppContainer`; os argumentos de navegação e o estado restaurável chegam pelo `SavedStateHandle`. Um ViewModel nunca guarda um `Context`, `Activity`, `View` ou `Fragment`.
+
+**Porquê.** Uma factory mantém o grafo num só sítio; uma referência de plataforma num ViewModel sobrevive ao ecrã e fica em fuga.
+
+**Verificação.** revisão e testes do módulo.
+
+**Regra.** `UiState` é um tipo selado com os estados explícitos `Loading`, `Content` e `Error` e um valor inicial definido; o ecrã renderiza todos os estados.
+
+**Porquê.** Um estado selado obriga o ecrã a tratar os casos vazio e de erro em vez de assumir conteúdo.
+
+**Verificação.** previews de Compose, testes e revisão.
+
+### 1.16 Logging
+
+**Regra.** O código regista através da costura `Logger` injetada. `println`, `android.util.Log` e `System.out` são proibidos, sobretudo no domínio. Os níveis e o formato estruturado são definidos uma vez na costura, e a regra de conteúdo da §1.2 (apenas IDs e códigos) aplica-se.
+
+**Porquê.** Uma costura torna possível a redação, o filtro e o teste; um `Log` direto contorna-a e pode expor dados pessoais.
+
+**Exemplo.** `logger.warn("postpone", code = "storage", itemId = itemId.value)`.
+
+**Verificação.** detekt `ForbiddenMethodCall` e revisão.
+
+### 1.17 Arquitetura verificável
+
+**Regra.** As fronteiras de pacote são verificadas por um teste de arquitetura (Konsist na JVM) que falha o build quando um pacote de domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se a dependência Konsist for rejeitada, uma regra de import equivalente do detekt corre em `make lint`. A regra é declarada agora e ligada quando o build do 0.1.0 existir.
+
+**Porquê.** Uma fronteira imposta só por revisão desvia-se; um teste que falha é uma fronteira que se mantém.
+
+**Exemplo.** Um teste que garante que as classes do pacote `recurrence` não importam `android.*`.
+
+**Verificação.** `make test` (teste de arquitetura) ou `make lint` (alternativa detekt).
+
 ## 2. Dados e migrações
 
 **Regra.** Room sobre SQLite; uma tabela por entidade; cada tabela tem um módulo dono. As chaves são strings UUID v4 e nunca mudam. Os instantes são UTC; os valores de hora de parede são `LocalDateTime` mais um `zoneId` IANA. Nunca guardar uma hora de parede sem o seu fuso.
@@ -329,6 +483,8 @@ fun get(id: ItemId): Result<Item>
 | Auto-backup | `allowBackup` e regras de extração | Teste do manifesto + revisão | Parcial |
 | Build de release | R8, mapping, assinatura, SBOM | Checklist de release | Não |
 | Segredos | Nenhum segredo na árvore ou no histórico | `make secrets` (gitleaks) e CI | Sim |
+| Costura de logging | Só `Logger`; sem `println`/`Log` | detekt `ForbiddenMethodCall` | Sim |
+| Fronteiras de arquitetura | Sem `android.*` no domínio; sem dependência de pacote não declarada | Teste de arquitetura (Konsist) ou regra de import do detekt | Sim |
 | Significado da tradução | O espelho PT diz o mesmo | Revisão | Não |
 
 ## 8. Definição de pronto e cobertura
