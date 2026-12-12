@@ -45,6 +45,8 @@ Fora da fronteira:
 
 `minSdk` é 26. O `targetSdk` acompanha o estável mais recente na altura de implementar. As versões das bibliotecas vivem no version catalog, nunca em prosa.
 
+A pilha de testes mantém-se em JUnit 4 com Truth, Turbine e Robolectric até ao 0.5.0; o JUnit 5/6 é reavaliado na consolidação do MVP ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
+
 O build começa como um único módulo Gradle (`:app`); os módulos abaixo são pacotes com as fronteiras deste documento. O [ADR 0010](./adr/0010-module-layout.md) registra a decisão e o gatilho para dividir em mais módulos Gradle.
 
 ## Módulos

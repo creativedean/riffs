@@ -11,7 +11,7 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 - **Sign-off:** nenhum. O mantenedor escreve e aprova as alterações.
 - **Ficheiros do projeto:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, templates de issue e de pull request. O [`PRIVACY.md`](../../PRIVACY.md) é acrescentado antes da primeira distribuição pública.
 - **ADRs** registam decisões difíceis de reverter, surpreendentes sem contexto e com um trade-off real.
-- **Dependências** são declaradas apenas no version catalog e seguem a [`conventions.md`](./conventions.md) §1.6; o Dependabot propõe atualizações e o `dependency-review` verifica a allow-list de licenças. Uma release corre a auditoria de licenças.
+- **Dependências** são declaradas apenas no version catalog e seguem a [`conventions.md`](./conventions.md) §1.6; o Dependabot propõe atualizações e o `dependency-review` aplica a allow-list de licenças quando está ativo. Uma release corre a auditoria de licenças.
 
 ## 2. Versões, commits e changelog
 
@@ -21,23 +21,23 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 | Versão | Marco | Pronto quando |
 |---|---|---|
 | `0.1.0` | Esqueleto | A aplicação compila, testa e instala; o CI está verde |
-| `0.2.0` | Captura e persistência | Guardar manualmente, listar, detalhar, editar, eliminar e avisar duplicados funcionam e persistem |
+| `0.2.0` | Captura, persistência e backup | Guardar manualmente, listar, detalhar, editar, eliminar e avisar duplicados funcionam e persistem; a exportação JSON e a importação (substituir) funcionam |
 | `0.3.0` | Tempo e notificações | Recorrência diária/semanal, adiar, concluir e entrega aproximada funcionam |
-| `0.4.0` | Partilha e exportação | Intent de partilha e exportação JSON funcionam |
+| `0.4.0` | Partilha | O intent de partilha funciona |
 | `0.5.0` | Consolidação do MVP | Todos os critérios P0 e os testes em dispositivo passam |
-| `0.6.0` | Consolidação P1 | Importação (substituir), pesquisa, arquivo, suspensão, recorrência mensal e personalizada, e ações na notificação |
+| `0.6.0` | Consolidação P1 | Pesquisa, arquivo, suspensão, recorrência mensal e personalizada, e ações na notificação |
 | `1.0.0` | MVP e P1 cumpridos | Os critérios do MVP, a consolidação P1 e o gate de prontidão estão assinados; P2 e P3 seguem depois de 1.0.0 |
 
 - **Commits convencionais**, validados no CI pelo título do pull request, que se torna o commit do squash.
 - **`CHANGELOG.md`** segue Keep a Changelog e é atualizado a partir dos commits convencionais na altura da release.
 - **Promessa de compatibilidade:** `0.x` não tem promessa de compatibilidade. O JSON de backup mantém o seu `schemaVersion`; uma alteração disruptiva exige uma versão nova e um caminho de importação.
-- **Migrações antes da importação:** até a importação chegar em 0.6.0, as migrações Room são apenas aditivas. Uma migração destrutiva bloqueia a release; exportar não é uma via de recuperação antes de a importação existir.
+- **Migrações e recuperação:** no 0.1.0, as migrações Room são apenas aditivas e uma migração destrutiva bloqueia a release. A partir do 0.2.0, a exportação JSON e a importação (substituir) são o caminho de recuperação suportado.
 
 ## 3. Ramos e revisão
 
 - `main` está sempre publicável e protegido: o CI tem de passar.
 - Ramos curtos com o nome `<tipo>/<issue>-<slug>` em minúsculas e com hífenes (por exemplo `feat/pao-123-naming-rules`), integrados por pull request com squash.
-- Uma issue, um ramo, um agente, um pull request.
+- Uma issue, um ramo, um pull request.
 - Manter o diff em cerca de 400 linhas alteradas ou menos; dividir alterações maiores ou justificá-las no corpo do pull request.
 - A revisão é cega: quem revê vê o diff, a issue e os testes.
 - Cada pull request preenche o checklist.
@@ -50,11 +50,11 @@ O GitHub Actions corre em cada pull request e em cada push para `main`:
 2. JDK exigido pelo toolchain Gradle (17 ou mais recente).
 3. Cache do Gradle.
 4. O job `secrets` verifica segredos com gitleaks em `.github/workflows/ci.yml`.
-5. O `dependency-review` verifica as dependências novas contra a allow-list de licenças em cada pull request.
-6. O CodeQL analisa Kotlin.
-7. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
+5. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
 
-Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check`, mais os jobs `secrets` e `dependency-review`; o CodeQL começa com o wrapper.
+Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check` mais o job `secrets`.
+
+O CodeQL e o `dependency-review` ficam adiados enquanto o repositório for privado sem GitHub Code Security; regressam quando o repositório for público ou a funcionalidade estiver disponível. O Dependabot continua a propor atualizações do Gradle e das Actions.
 
 ## 5. Releases
 
@@ -62,19 +62,12 @@ Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é constru�
 - O APK é assinado com a chave pessoal do mantenedor; a chave nunca é commitada. `versionName` é SemVer e `versionCode` segue `major × 10000 + minor × 100 + patch`.
 - O R8 minifica e reduz a release; as keep rules do Room e do `kotlinx.serialization` são revistas. O `mapping.txt` é arquivado em privado para manter as stack traces legíveis.
 - O SBOM é gerado com CycloneDX e anexado à release, não é commitado. O checklist registra a auditoria de licenças, o hash do APK assinado e a política de privacidade.
-- O manifesto da release mantém o auto-backup do Android desativado; a exportação JSON explícita continua a ser o caminho de recuperação.
+- O manifesto da release mantém o auto-backup do Android desativado; a exportação e a importação JSON explícitas continuam a ser o caminho de recuperação a partir do 0.2.0.
 - As notas de release vêm do `CHANGELOG.md`.
 - O artefacto é instalado diretamente; não há loja no MVP.
 - **Distribuição pública, quando acontecer:** GitHub Releases no repositório público, com o APK assinado e a tag `vX.Y.Z` a apontar para o código-fonte correspondente. O `PRIVACY.md` é publicado antes; F-Droid ou Google Play exigem uma nova decisão.
-- O rollback é reinstalar o APK anterior e, se o esquema mudou, restaurar o backup exportado antes da atualização quando a importação existir; antes da importação, os dados são reintroduzidos a partir desse backup.
+- O rollback é reinstalar o APK anterior e, se o esquema mudou, restaurar o backup exportado antes da atualização através da importação JSON (disponível a partir do 0.2.0).
 
 ## 6. Suporte
 
 Dúvidas e defeitos vão para as issues do GitHub do repositório público. O suporte é best effort para a última release. Versões `0.x` antigas não são suportadas.
-
-## 7. Trabalhar com agentes
-
-- Um agente por issue, um ramo curto. No máximo 2 issues ativas.
-- Um agente revisor vê apenas o diff, a issue e os testes.
-- A aprovação dos critérios «Done when» e do merge fica com o mantenedor.
-- Os pull requests declaram se uma ferramenta de IA ajudou.

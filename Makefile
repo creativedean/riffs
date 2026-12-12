@@ -1,5 +1,5 @@
 # Stack entry points. The Gradle wrapper lands with 0.1.0;
-# until then only docs-check and schema-check work. Keep the names: agents and CI call them.
+# until then only docs-check and schema-check work. Keep the target names stable.
 
 .PHONY: help docs-check schema-check secrets check test lint fmt build run connected-test
 

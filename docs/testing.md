@@ -11,7 +11,7 @@ The naming and organisation rules live in [`conventions.md`](./conventions.md). 
 - **Real storage, no fakes of what is ours.** Use Room against a real, disposable SQLite database, in a file or in memory, with the migrations applied.
 - **Fakes only at the seams** named in `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
 - **Deterministic.** No waits, no real network, controlled clock and time zone, fixed IDs.
-- **Coverage supports the behaviour, it does not replace it.** The line-coverage target is 80% in the domain modules (section 7); Compose UI, generated code and adapters are excluded. The behaviour that matters is still covered on purpose (section 6).
+- **Coverage supports the behaviour, it does not replace it.** The line-coverage target is 80% in the domain modules (section 7), measured with Kover; Compose UI, generated code and adapters are excluded. The behaviour that matters is still covered on purpose (section 6).
 - **Red, green, refactor.** The failing test comes first.
 - **Acceptance with proof.** Each acceptance line is an automated test or a record with screen, step and result. Qualitative UX criteria are recorded checks, not acceptance lines.
 
@@ -29,6 +29,8 @@ The naming and organisation rules live in [`conventions.md`](./conventions.md). 
 | Architecture | A domain package does not import `android.*` and no package depends on one it does not own | `app/src/test/` (Konsist) |
 
 Instrumented tests need a device or emulator. CI runs unit tests, lint, docs and backup schema validation; device tests run before a release and on request.
+
+The unit stack stays on JUnit 4 with Truth, Turbine and Robolectric until 0.5.0; JUnit 5/6 is re-evaluated at MVP consolidation ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
 
 For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
 
@@ -54,7 +56,7 @@ The golden JSON will live in `app/src/test/resources/golden/` once the first gol
 
 ## 5. Running
 
-`make test` runs the unit and integration tests. Once the Gradle wrapper exists, `make test` also enforces the domain line-coverage target in section 7. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
+`make test` runs the unit and integration tests. From 0.1.0 the Gradle wrapper adds the Kover report; the domain line-coverage target in section 7 only fails the build from 0.2.0. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
 
 ## 6. What must be covered on purpose
 
@@ -129,4 +131,4 @@ The golden JSON will live in `app/src/test/resources/golden/` once the first gol
 
 A change is done when every "Done when" line is verified by a test or a recorded check, `make check` passes, the owning document and its Portuguese mirror are updated, and no real data is included; the full checklist is in [`conventions.md`](./conventions.md) §8.
 
-Line coverage is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. Until the Gradle wrapper exists (milestone 0.1.0), the rule is declared and the automatic check is added with `make test`; after that, `make test` fails below the threshold.
+Line coverage is measured with **Kover** and is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. The Gradle wrapper lands in 0.1.0 and wires the report into `make test`; the threshold only fails the build from **0.2.0**. Before that, the report runs without failing.

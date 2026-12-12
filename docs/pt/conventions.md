@@ -538,11 +538,11 @@ Uma alteração está pronta quando:
 
 ### 8.2 Cobertura
 
-**Regra.** A cobertura de linhas é de pelo menos **80% nos módulos de domínio**. A UI Compose, o código gerado e os adaptadores ficam excluídos. Enquanto o Gradle wrapper não existir (marco 0.1.0), a regra fica declarada aqui e a verificação automática entra com `make test`; a partir daí, `make test` falha abaixo do limiar.
+**Regra.** A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**. A UI Compose, o código gerado e os adaptadores ficam excluídos. O Gradle wrapper chega no 0.1.0 e liga o relatório ao `make test`; o limiar de 80% só falha o build a partir do **0.2.0**, quando o código de domínio existir. Até lá, o relatório corre sem falhar.
 
 **Porquê.** O domínio guarda as regras de recorrência e de backup, onde uma regressão silenciosa custa mais.
 
-**Verificação.** o relatório de cobertura do `make test` assim que o Gradle wrapper existir, e revisão até lá.
+**Verificação.** o relatório Kover do `make test`; a partir do 0.2.0, um resultado abaixo do limiar falha o build.
 
 ## 9. Alterar estas regras
 

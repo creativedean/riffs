@@ -11,7 +11,7 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 - **Armazenamento real, sem falsos do que é nosso.** Usar Room contra uma base SQLite real, descartável, em ficheiro ou em memória, com as migrações aplicadas.
 - **Falsos só nas costuras** nomeadas em `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
 - **Determinístico.** Sem esperas, sem rede real, relógio e fuso controlados, IDs fixos.
-- **A cobertura apoia o comportamento, não o substitui.** O alvo de cobertura de linhas é 80% nos módulos de domínio (secção 7); a UI Compose, o código gerado e os adaptadores ficam excluídos. O comportamento que importa continua a ser coberto de propósito (secção 6).
+- **A cobertura apoia o comportamento, não o substitui.** O alvo de cobertura de linhas é 80% nos módulos de domínio (secção 7), medido com Kover; a UI Compose, o código gerado e os adaptadores ficam excluídos. O comportamento que importa continua a ser coberto de propósito (secção 6).
 - **Vermelho, verde, refactor.** O teste que falha vem primeiro.
 - **Aceitação com prova.** Cada linha de aceitação é um teste automatizado ou um registo com ecrã, passo e resultado. Critérios qualitativos de UX são verificações registadas, não linhas de aceitação.
 
@@ -29,6 +29,8 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 | Arquitetura | Um pacote de domínio não importa `android.*` e nenhum pacote depende de outro que não possui | `app/src/test/` (Konsist) |
 
 Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unitários, lint, docs e validação do schema do backup; os testes de dispositivo correm antes de uma release e a pedido.
+
+A pilha de testes unitários mantém-se em JUnit 4 com Truth, Turbine e Robolectric até ao 0.5.0; o JUnit 5/6 é reavaliado na consolidação do MVP ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
 
 Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
 
@@ -54,7 +56,7 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 
 ## 5. Execução
 
-`make test` corre os testes unitários e de integração. Assim que o Gradle wrapper existir, `make test` também aplica o alvo de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+`make test` corre os testes unitários e de integração. A partir do 0.1.0 o Gradle wrapper acrescenta o relatório Kover; o alvo de cobertura de linhas do domínio da secção 7 só falha o build a partir do 0.2.0. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
 
 ## 6. O que tem de ser coberto de propósito
 
@@ -132,4 +134,4 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 
 Uma alteração está pronta quando cada linha «Done when» é verificada por um teste ou um registo, `make check` passa, o documento dono e o seu espelho português estão atualizados e nenhum dado real está incluído; o checklist completo está em [`conventions.md`](./conventions.md) §8.
 
-A cobertura de linhas é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. Enquanto o Gradle wrapper não existir (marco 0.1.0), a regra fica declarada e a verificação automática entra com `make test`; a partir daí, `make test` falha abaixo do limiar.
+A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. O Gradle wrapper chega no 0.1.0 e liga o relatório ao `make test`; o limiar só falha o build a partir do **0.2.0**. Até lá, o relatório corre sem falhar.

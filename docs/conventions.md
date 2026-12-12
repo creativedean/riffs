@@ -538,11 +538,11 @@ A change is done when:
 
 ### 8.2 Coverage
 
-**Rule.** Line coverage is at least **80% in the domain modules**. Compose UI, generated code and adapters are excluded. Until the Gradle wrapper exists (milestone 0.1.0), the rule is declared here and the automatic check is added with `make test`; after that, `make test` fails below the threshold.
+**Rule.** Line coverage is measured with **Kover** and is at least **80% in the domain modules**. Compose UI, generated code and adapters are excluded. The Gradle wrapper lands in 0.1.0 and wires the report into `make test`; the 80% threshold only fails the build from **0.2.0**, once the domain code exists. Before that, the report runs without failing.
 
 **Why.** The domain holds the recurrence and backup rules where a quiet regression costs the most.
 
-**Check.** the `make test` coverage report once the Gradle wrapper exists, and review before that.
+**Check.** the Kover report from `make test`; from 0.2.0 a result below the threshold fails the build.
 
 ## 9. Changing these rules
 

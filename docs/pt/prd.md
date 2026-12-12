@@ -1276,7 +1276,7 @@ O PRD fixa o que não pode deixar de ser testado: cálculo de recorrências e do
 
 A fonte das fases, marcos, issues e critérios de entrega é [`process.md`](./process.md) e o issue tracker. O PRD não fixa a ordem de implementação nem a stack.
 
-O backlog corta fatias verticais por risco: primeiro a fundação que compila, testa e instala; depois a captura e persistência; depois o tempo e as notificações; depois partilha e backup; por fim a consolidação do MVP. Pesquisa, arquivo, mensal e personalizado não bloqueiam o MVP.
+O backlog corta fatias verticais por risco: primeiro a fundação que compila, testa e instala; depois a captura, persistência e backup; depois o tempo e as notificações; depois a partilha; por fim a consolidação do MVP. Pesquisa, arquivo, mensal e personalizado não bloqueiam o MVP.
 
 ---
 
@@ -1359,7 +1359,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-033 | A exportação declara `application/json`; a importação aceita `application/json` e `text/plain`, validando o conteúdo independentemente do MIME. | FR-BKP-002, FR-BKP-003 |
 | D-034 | A importação aceita qualquer URL absoluto `http(s)`; a allow-list de captura não é aplicada ao conteúdo do backup. | FR-BKP-006 |
 | D-035 | O MVP não envia notificação de recuperação quando a entrega é atrasada ou falhada; a ocorrência fica atrasada na abertura seguinte. Um resumo de recuperação é P1. | FR-NOT-001 |
-| D-036 | Até a importação chegar em 0.6.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
+| D-036 | Até a importação chegar em 0.2.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
 | D-037 | A importação rejeita um URL acima de 64 KiB com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
 | D-038 | Um item pontual concluído não tem ação «Rever» no MVP; o utilizador cria um novo item. «Rever» é P1. | FR-OCC-002, SCR-005 |
 | D-039 | A recuperação é acionada por falha de abertura ou migração e por `SQLITE_CORRUPT`/`SQLITE_NOTADB`; sem `quick_check` em cada arranque. | FR-BKP-007 |

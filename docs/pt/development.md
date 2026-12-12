@@ -16,7 +16,7 @@ Como correr, construir, testar e depurar o Riffs numa máquina limpa.
 - `gitleaks` no path para `make secrets`.
 - Sem variáveis de ambiente e sem segredos.
 
-O Gradle wrapper, o projeto Android e as versões fixas das bibliotecas são criados em 0.1.0. O wrapper é versionado e fixa o Gradle; as versões de AGP, Kotlin e bibliotecas vivem em `gradle/libs.versions.toml`. Os comandos abaixo são o contrato que esse marco tem de cumprir.
+O Gradle wrapper e o projeto Android são criados em 0.1.0. O wrapper é versionado e fixa o Gradle; as versões de AGP, Kotlin e bibliotecas são fixadas quando o projeto é criado, em `gradle/libs.versions.toml`. Usar as últimas versões estáveis compatíveis, JDK 17, `minSdk` 26, o `compileSdk` estável mais recente suportado e `targetSdk = compileSdk`. Os comandos abaixo são o contrato que esse marco tem de cumprir.
 
 ## Primeira execução
 
@@ -46,11 +46,13 @@ Se o SDK não for encontrado, criar `local.properties` com `sdk.dir=/caminho/par
 
 ## Release e cadeia de fornecimento
 
+O endurecimento da release — R8, mapping, assinatura, SBOM e verificação de dependências — passa para o 0.4.0 com a primeira release. O marco 0.1.0 entrega apenas o build, os quality gates e o Room.
+
 - `./gradlew assembleRelease` constrói a release com minificação e redução de recursos. As keep rules do Room e do `kotlinx.serialization` vivem em `proguard-rules.pro`.
 - A chave de assinatura nunca entra no repositório. O mantenedor guarda `keystore.properties` localmente (ignorado) e o ficheiro de mapping fora da árvore; uma release arquiva o `mapping.txt` em privado para manter as stack traces legíveis.
 - `versionName` é SemVer e `versionCode` é `major × 10000 + minor × 100 + patch`; o checklist de release verifica ambos.
 - A verificação de dependências usa o `gradle/verification-metadata.xml` versionado. Depois de uma alteração de dependência revista, atualiza-se com `./gradlew --write-verification-metadata sha256 help`.
-- `./gradlew cyclonedxBom` produz o SBOM da release quando o plugin CycloneDX for adicionado no 0.1.0. O SBOM é anexado à release, não é commitado.
+- `./gradlew cyclonedxBom` produz o SBOM da release quando o plugin CycloneDX for adicionado com o trabalho de release no 0.4.0. O SBOM é anexado à release, não é commitado.
 
 ## Depuração
 

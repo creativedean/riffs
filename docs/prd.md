@@ -1276,7 +1276,7 @@ The PRD fixes what cannot go untested: recurrence and anchor day calculation; lo
 
 The source of the phases, milestones, issues and delivery criteria is [`process.md`](./process.md) and the issue tracker. The PRD does not fix the order of implementation or the stack.
 
-The backlog cuts vertical slices by risk: first the foundation that compiles, tests and installs; then capture and persistence; then time and notifications; then sharing and backup; finally the consolidation of the MVP. Search, archive, monthly and custom recurrence do not block the MVP.
+The backlog cuts vertical slices by risk: first the foundation that compiles, tests and installs; then capture, persistence and backup; then time and notifications; then sharing; finally the consolidation of the MVP. Search, archive, monthly and custom recurrence do not block the MVP.
 
 ---
 
@@ -1359,7 +1359,7 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-033 | Export declares `application/json`; import accepts `application/json` and `text/plain`, validating the content regardless of MIME type. | FR-BKP-002, FR-BKP-003 |
 | D-034 | Import accepts any absolute `http(s)` URL; the capture allow-list is not applied to backup content. | FR-BKP-006 |
 | D-035 | The MVP sends no catch-up notification when delivery is delayed or missed; the occurrence is overdue on the next open. A summary catch-up is P1. | FR-NOT-001 |
-| D-036 | Until import ships in 0.6.0, Room migrations are additive only; a destructive migration blocks the release. | `data-model.md`, `process.md` |
+| D-036 | Until import ships in 0.2.0, Room migrations are additive only; a destructive migration blocks the release. | `data-model.md`, `process.md` |
 | D-037 | Import rejects a URL above 64 KiB with `invalid_document`, in addition to validating an absolute `http(s)` URL. | FR-BKP-006 |
 | D-038 | A completed one-off item has no "Revisit" action in the MVP; the user creates a new item. "Revisit" is P1. | FR-OCC-002, SCR-005 |
 | D-039 | Recovery triggers on open or migration failure and on `SQLITE_CORRUPT`/`SQLITE_NOTADB`; no `quick_check` on every start. | FR-BKP-007 |

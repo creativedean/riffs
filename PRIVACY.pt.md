@@ -24,9 +24,9 @@ Tudo fica no armazenamento privado da aplicação no dispositivo, numa base de d
 
 ## Backup
 
-O utilizador pode exportar um backup JSON para um destino escolhido através do seletor de ficheiros do Android. O ficheiro contém os mesmos dados pessoais da aplicação e **não está encriptado**. O utilizador é responsável por o guardar em segurança. A importação lê um ficheiro escolhido pelo utilizador; nada é lido sem essa ação.
+O utilizador pode exportar um backup JSON para um destino escolhido através do seletor de ficheiros do Android. O ficheiro contém os mesmos dados pessoais da aplicação e **não está encriptado**. O utilizador é responsável por o guardar em segurança. A importação lê um ficheiro escolhido pelo utilizador e, após confirmação, substitui os dados atuais pelo conteúdo do backup; nada é lido sem essa ação.
 
-O backup automático do Android está desativado. A exportação JSON explícita é o único caminho de recuperação, e desinstalar a aplicação remove os dados locais.
+O backup automático do Android está desativado. A exportação e a importação JSON explícitas (disponíveis a partir do 0.2.0) são o único caminho de recuperação, e desinstalar a aplicação remove os dados locais.
 
 ## Permissões
 

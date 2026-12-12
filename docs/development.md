@@ -16,7 +16,7 @@ How to run, build, test and debug Riffs on a clean machine.
 - `gitleaks` on the path for `make secrets`.
 - No environment variables and no secrets.
 
-The Gradle wrapper, the Android project and the pinned library versions are created in 0.1.0. The wrapper is versioned and pins Gradle; AGP, Kotlin and library versions live in `gradle/libs.versions.toml`. The commands below are the contract that milestone must fulfil.
+The Gradle wrapper and the Android project are created in 0.1.0. The wrapper is versioned and pins Gradle; AGP, Kotlin and library versions are pinned when the project is created, in `gradle/libs.versions.toml`. Use the latest stable compatible versions, JDK 17, `minSdk` 26, the latest stable supported `compileSdk` and `targetSdk = compileSdk`. The commands below are the contract that milestone must fulfil.
 
 ## First run
 
@@ -46,11 +46,13 @@ If the SDK is not found, create `local.properties` with `sdk.dir=/path/to/Androi
 
 ## Release and supply chain
 
+Release hardening — R8, mapping, signing, SBOM and dependency verification — moves to 0.4.0 with the first release. The 0.1.0 milestone delivers the build, the quality gates and Room only.
+
 - `./gradlew assembleRelease` builds the minified release with resource shrinking. Keep rules for Room and `kotlinx.serialization` live in `proguard-rules.pro`.
 - The signing key never enters the repository. The maintainer keeps `keystore.properties` locally (ignored) and guards the mapping file outside the tree; a release archives the `mapping.txt` privately so stack traces stay readable.
 - `versionName` is SemVer and `versionCode` is `major × 10000 + minor × 100 + patch`; the release checklist verifies both.
 - Dependency verification uses the committed `gradle/verification-metadata.xml`. After a reviewed dependency change, refresh it with `./gradlew --write-verification-metadata sha256 help`.
-- `./gradlew cyclonedxBom` produces the release SBOM once the CycloneDX plugin is added in 0.1.0. The SBOM is attached to the release, not committed.
+- `./gradlew cyclonedxBom` produces the release SBOM once the CycloneDX plugin is added with the release work in 0.4.0. The SBOM is attached to the release, not committed.
 
 ## Debugging
 

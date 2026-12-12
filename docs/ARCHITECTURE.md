@@ -45,6 +45,8 @@ Outside the boundary:
 
 `minSdk` is 26. The `targetSdk` follows the latest stable at the time of implementation. Library versions live in the version catalog, never in prose.
 
+The test stack stays on JUnit 4 with Truth, Turbine and Robolectric until 0.5.0; JUnit 5/6 is re-evaluated at MVP consolidation ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
+
 The build starts as one Gradle module (`:app`); the modules below are packages with the boundaries in this document. [ADR 0010](./adr/0010-module-layout.md) records the decision and the trigger for splitting into more Gradle modules.
 
 ## Modules
