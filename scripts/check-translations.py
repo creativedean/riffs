@@ -8,6 +8,7 @@ PAIRS = [
     ("README.md", "README.pt.md"),
     ("CONTEXT.md", "CONTEXT.pt.md"),
     ("PRODUCT.md", "PRODUCT.pt.md"),
+    ("PRIVACY.md", "PRIVACY.pt.md"),
     ("docs/README.md", "docs/pt/README.md"),
     ("docs/prd.md", "docs/pt/prd.md"),
     ("docs/ocd.md", "docs/pt/ocd.md"),
@@ -37,6 +38,8 @@ PAIRS = [
     ("docs/adr/0006-inexact-alarm-scheduling.md", "docs/pt/adr/0006-inexact-alarm-scheduling.md"),
     ("docs/adr/0007-calculation-zone.md", "docs/pt/adr/0007-calculation-zone.md"),
     ("docs/adr/0008-agpl-licence.md", "docs/pt/adr/0008-agpl-licence.md"),
+    ("docs/adr/0009-visual-direction.md", "docs/pt/adr/0009-visual-direction.md"),
+    ("docs/adr/0010-module-layout.md", "docs/pt/adr/0010-module-layout.md"),
 ]
 
 fail = False

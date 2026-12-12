@@ -59,6 +59,8 @@ Read before writing code that touches the network, files, credentials, logs, coo
 - **Notifications:** the rationale is shown when the user creates the first reminder, before the system prompt; `POST_NOTIFICATIONS` is requested at that moment; `RECEIVE_BOOT_COMPLETED` is a normal permission used only to rebuild alarms; no exact-alarm permission is requested. The channel is `reminders` at default importance. Notifications are private on the lock screen; the public version says a reminder exists without revealing the title.
 - **Exported components:** only the share activity is exported. Everything else stays internal.
 - **Dependencies:** fixed in the version catalog and reviewed; audit and licence check before a release. The project licence is `AGPL-3.0-or-later`; dependency licences must remain compatible.
+- **Supply chain:** Dependabot proposes Gradle and Actions updates; `dependency-review` blocks a pull request whose new dependency is vulnerable or leaves the licence allow-list; Gradle dependency verification checks the downloaded artefacts; CodeQL scans Kotlin. A major-version update is never merged automatically. The release SBOM is generated with CycloneDX and attached to the release, not committed.
+- **Android auto-backup:** disabled. `android:allowBackup` is `false`, `fullBackupContent` is `false` and `dataExtractionRules` disable cloud backup and device transfer. The explicit JSON export is the only recovery path; personal data never leaves through an implicit system path.
 - **Secret scanning:** `make secrets` runs gitleaks on the working tree; CI runs the same scan on every pull request and push to `main`. A detected secret blocks the merge.
 - **Retention and deletion:** data stays local until the user deletes it or uninstalls. Deleting an item cascades to the reminder and the rule. Recovery deletion removes the database and the preferences, returning the application to first launch.
 - **Backup:** explicit action, explicit destination, clear warning that the JSON is not encrypted. Import accepts `application/json` and `text/plain` and validates the parsed content, not the declared MIME type. P2 may add an optional password-protected export; the password is never stored and cannot be recovered.
@@ -68,7 +70,7 @@ Read before writing code that touches the network, files, credentials, logs, coo
 
 The MVP handles only data the user writes: links, titles and notes. It has no account, server or third-party recipient. Nothing leaves the device except a backup the user explicitly exports.
 
-There is no analytics, tracking or profiling. The backup is the only export path. Uninstalling removes the local data; the user is responsible for keeping an exported backup. A public privacy policy (`PRIVACY.md`) is published before the first public distribution.
+There is no analytics, tracking or profiling. The backup is the only export path. Uninstalling removes the local data; the user is responsible for keeping an exported backup. A public privacy policy ([`PRIVACY.md`](../PRIVACY.md)) is published before the first public distribution.
 
 If Spotify or Google Drive are added, this section is reviewed before the first network call, with the data sent, the legal basis and the named third parties.
 
@@ -78,6 +80,8 @@ If Spotify or Google Drive are added, this section is reviewed before the first 
 - [ ] All new external input is validated and has a size limit.
 - [ ] All new external calls are in the list in section 2 and have a timeout.
 - [ ] New dependencies are justified and their licences are compatible.
+- [ ] The dependency review and CodeQL checks pass.
+- [ ] The Android auto-backup and extraction rules remain disabled.
 - [ ] The secret scan (`make secrets`) passes.
 - [ ] Error messages reveal nothing internal.
 - [ ] Exported Android components are intentional and documented.

@@ -59,6 +59,8 @@ Ler antes de escrever código que toque na rede, em ficheiros, credenciais, logs
 - **Notificações:** o racional é mostrado quando o utilizador cria o primeiro lembrete, antes do pedido do sistema; `POST_NOTIFICATIONS` é pedida nesse momento; `RECEIVE_BOOT_COMPLETED` é uma permissão normal usada apenas para reconstruir alarmes; não é pedida permissão de alarmes exatos. O canal é `reminders` com importância predefinida. As notificações são privadas no ecrã bloqueado; a versão pública diz que existe um lembrete sem revelar o título.
 - **Componentes exportados:** só a atividade de partilha é exportada. Tudo o resto fica interno.
 - **Dependências:** fixas no version catalog e revistas; auditoria e verificação de licenças antes de uma release. A licença do projeto é `AGPL-3.0-or-later`; as licenças das dependências têm de continuar compatíveis.
+- **Cadeia de fornecimento:** o Dependabot propõe atualizações de Gradle e Actions; o `dependency-review` bloqueia um pull request cuja nova dependência seja vulnerável ou saia da allow-list de licenças; a verificação de dependências do Gradle confere os artefactos descarregados; o CodeQL analisa Kotlin. Uma atualização de versão major nunca é integrada automaticamente. O SBOM da release é gerado com CycloneDX e anexado à release, não é commitado.
+- **Auto-backup do Android:** desativado. `android:allowBackup` é `false`, `fullBackupContent` é `false` e `dataExtractionRules` desativam o cloud backup e a transferência entre dispositivos. A exportação JSON explícita é o único caminho de recuperação; os dados pessoais nunca saem por um caminho implícito do sistema.
 - **Verificação de segredos:** `make secrets` corre o gitleaks na árvore de trabalho; o CI corre a mesma verificação em cada pull request e push para `main`. Um segredo detetado bloqueia o merge.
 - **Retenção e eliminação:** os dados ficam locais até o utilizador os apagar ou desinstalar. Eliminar um item faz cascata para o lembrete e a regra. A eliminação de recuperação remove a base de dados e as preferências, devolvendo a aplicação ao primeiro arranque.
 - **Backup:** ação explícita, destino explícito, aviso claro de que o JSON não está encriptado. A importação aceita `application/json` e `text/plain` e valida o conteúdo analisado, não o tipo MIME declarado. O P2 pode acrescentar uma exportação opcional protegida por password; a password nunca é guardada e não pode ser recuperada.
@@ -68,7 +70,7 @@ Ler antes de escrever código que toque na rede, em ficheiros, credenciais, logs
 
 O MVP trata apenas dados que o utilizador escreve: links, títulos e notas. Não tem conta, servidor nem destinatário terceiro. Nada sai do dispositivo exceto um backup que o utilizador exporta explicitamente.
 
-Não há analytics, rastreamento nem perfilagem. O backup é a única via de exportação. Desinstalar remove os dados locais; o utilizador é responsável por guardar um backup exportado. Uma política de privacidade pública (`PRIVACY.md`) é publicada antes da primeira distribuição pública.
+Não há analytics, rastreamento nem perfilagem. O backup é a única via de exportação. Desinstalar remove os dados locais; o utilizador é responsável por guardar um backup exportado. Uma política de privacidade pública ([`PRIVACY.md`](../../PRIVACY.md)) é publicada antes da primeira distribuição pública.
 
 Se o Spotify ou o Google Drive forem adicionados, esta secção é revista antes da primeira chamada de rede, com os dados enviados, a base legal e os terceiros nomeados.
 
@@ -78,6 +80,8 @@ Se o Spotify ou o Google Drive forem adicionados, esta secção é revista antes
 - [ ] Toda a nova entrada externa é validada e tem limite de tamanho.
 - [ ] Toda a nova chamada externa está na lista da secção 2 e tem timeout.
 - [ ] As dependências novas são justificadas e as licenças são compatíveis.
+- [ ] As verificações de dependency review e CodeQL passam.
+- [ ] As regras de auto-backup e extração do Android continuam desativadas.
 - [ ] A verificação de segredos (`make secrets`) passa.
 - [ ] As mensagens de erro não revelam nada interno.
 - [ ] Os componentes Android exportados são intencionais e documentados.

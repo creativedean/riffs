@@ -6,7 +6,7 @@ set -u
 cd "$(dirname "$0")/.."
 fail=0
 
-public_required="README.md LICENSE CONTEXT.md PRODUCT.md CONTRIBUTING.md SECURITY.md GOVERNANCE.md CHANGELOG.md \
+public_required="README.md LICENSE CONTEXT.md PRODUCT.md CONTRIBUTING.md SECURITY.md PRIVACY.md GOVERNANCE.md CHANGELOG.md \
   docs/README.md docs/prd.md docs/ocd.md docs/ux-specification.md docs/ARCHITECTURE.md \
   docs/data-model.md docs/api.md docs/security.md docs/testing.md docs/conventions.md \
   docs/process.md docs/development.md docs/configuration.md docs/design-brief.md \
@@ -41,7 +41,7 @@ done | tee /tmp/docs-links.$$ >/dev/null
 rm -f /tmp/docs-links.$$
 
 # Public documents must not link to local-only documents.
-public_docs="README.md CONTEXT.md PRODUCT.md CONTRIBUTING.md SECURITY.md GOVERNANCE.md CHANGELOG.md \
+public_docs="README.md CONTEXT.md PRODUCT.md CONTRIBUTING.md SECURITY.md PRIVACY.md GOVERNANCE.md CHANGELOG.md \
   docs/README.md docs/prd.md docs/ocd.md docs/ux-specification.md docs/ARCHITECTURE.md \
   docs/data-model.md docs/api.md docs/security.md docs/testing.md docs/conventions.md \
   docs/process.md docs/development.md docs/configuration.md docs/design-brief.md \
@@ -64,6 +64,7 @@ done
 pairs="README.md:README.pt.md
 CONTEXT.md:CONTEXT.pt.md
 PRODUCT.md:PRODUCT.pt.md
+PRIVACY.md:PRIVACY.pt.md
 docs/README.md:docs/pt/README.md
 docs/prd.md:docs/pt/prd.md
 docs/ocd.md:docs/pt/ocd.md
@@ -92,7 +93,9 @@ docs/adr/0004-approximate-notification-delivery.md:docs/pt/adr/0004-approximate-
 docs/adr/0005-native-kotlin-stack.md:docs/pt/adr/0005-native-kotlin-stack.md
 docs/adr/0006-inexact-alarm-scheduling.md:docs/pt/adr/0006-inexact-alarm-scheduling.md
 docs/adr/0007-calculation-zone.md:docs/pt/adr/0007-calculation-zone.md
-docs/adr/0008-agpl-licence.md:docs/pt/adr/0008-agpl-licence.md"
+docs/adr/0008-agpl-licence.md:docs/pt/adr/0008-agpl-licence.md
+docs/adr/0009-visual-direction.md:docs/pt/adr/0009-visual-direction.md
+docs/adr/0010-module-layout.md:docs/pt/adr/0010-module-layout.md"
 
 printf '%s\n' "$pairs" | while IFS=: read -r en pt; do
   [ -f "$en" ] || echo "missing English document: $en"
@@ -100,6 +103,12 @@ printf '%s\n' "$pairs" | while IFS=: read -r en pt; do
 done | tee /tmp/docs-pairs.$$ >/dev/null
 [ -s /tmp/docs-pairs.$$ ] && { cat /tmp/docs-pairs.$$; fail=1; }
 rm -f /tmp/docs-pairs.$$
+
+for en in docs/adr/*.md; do
+  case "$en" in docs/adr/README.md|docs/adr/0000-template.md) continue;; esac
+  pt="docs/pt/adr/${en##*/}"
+  [ -f "$pt" ] || { echo "missing Portuguese document: $pt"; fail=1; }
+done
 
 python3 scripts/check-translations.py || fail=1
 

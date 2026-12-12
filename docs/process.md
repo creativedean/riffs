@@ -9,9 +9,9 @@ How Riffs is contributed to, versioned, built, released and supported. See also 
 
 - **Licence:** `AGPL-3.0-or-later`; see `LICENSE` and [ADR 0008](./adr/0008-agpl-licence.md). The MVP is personal and is not published.
 - **Sign-off:** none. The maintainer writes and approves the changes.
-- **Project files:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, issue and pull request templates. `PRIVACY.md` is added before the first public distribution.
+- **Project files:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, issue and pull request templates. [`PRIVACY.md`](../PRIVACY.md) is added before the first public distribution.
 - **ADRs** record decisions that are hard to reverse, surprising without context and carry a real trade-off.
-- **Dependencies** are declared only in the version catalog and follow [`conventions.md`](./conventions.md) §1.6; a release runs the licence audit.
+- **Dependencies** are declared only in the version catalog and follow [`conventions.md`](./conventions.md) §1.6; Dependabot proposes updates and `dependency-review` checks the licence allow-list. A release runs the licence audit.
 
 ## 2. Versions, commits and changelog
 
@@ -50,14 +50,19 @@ GitHub Actions runs on every pull request and on every push to `main`:
 2. The JDK required by the Gradle toolchain (17 or newer).
 3. Gradle cache.
 4. The `secrets` job scans for secrets with gitleaks in `.github/workflows/ci.yml`.
-5. `make check` (docs, backup schema, secret scan, format, lint and unit tests).
+5. `dependency-review` checks new dependencies against the licence allow-list on every pull request.
+6. CodeQL scans Kotlin.
+7. `make check` (docs, backup schema, secret scan, format, lint and unit tests).
 
-On a `v*` tag, the workflow runs the same `make check`. The signed APK is built locally by the maintainer, because the signing key never enters CI. The workflow fails if `make check` or the secret scan fails. Before the Gradle wrapper exists, the executable steps are `make docs-check schema-check`, plus the gitleaks job.
+On a `v*` tag, the workflow runs the same `make check`. The signed APK is built locally by the maintainer, because the signing key never enters CI. The workflow fails if `make check` or the secret scan fails. Before the Gradle wrapper exists, the executable steps are `make docs-check schema-check`, plus the `secrets` and `dependency-review` jobs; CodeQL starts with the wrapper.
 
 ## 5. Releases
 
-- A release starts at a `vX.Y.Z` tag on `main`.
-- The APK is signed with the maintainer's personal key; the key is never committed.
+- A release starts at a `vX.Y.Z` tag on `main`, after the release checklist passes.
+- The APK is signed with the maintainer's personal key; the key is never committed. `versionName` is SemVer and `versionCode` follows `major × 10000 + minor × 100 + patch`.
+- R8 minifies and shrinks the release; the keep rules for Room and `kotlinx.serialization` are reviewed. The `mapping.txt` is archived privately so stack traces stay readable.
+- The SBOM is generated with CycloneDX and attached to the release, not committed. The checklist records the licence audit, the signed APK hash and the privacy policy.
+- The release manifest keeps Android auto-backup disabled; the explicit JSON export remains the recovery path.
 - The release notes come from `CHANGELOG.md`.
 - The artefact is installed directly; there is no store in the MVP.
 - **Public distribution, when it happens:** GitHub Releases in the public repository, with the signed APK and the `vX.Y.Z` tag pointing to the corresponding source. `PRIVACY.md` is published before it; F-Droid or Google Play require a new decision.

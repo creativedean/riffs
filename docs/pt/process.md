@@ -9,9 +9,9 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 
 - **Licença:** `AGPL-3.0-or-later`; ver `LICENSE` e o [ADR 0008](./adr/0008-agpl-licence.md). O MVP é pessoal e não é publicado.
 - **Sign-off:** nenhum. O mantenedor escreve e aprova as alterações.
-- **Ficheiros do projeto:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, templates de issue e de pull request. O `PRIVACY.md` é acrescentado antes da primeira distribuição pública.
+- **Ficheiros do projeto:** `README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `GOVERNANCE.md`, `CHANGELOG.md`, templates de issue e de pull request. O [`PRIVACY.md`](../../PRIVACY.md) é acrescentado antes da primeira distribuição pública.
 - **ADRs** registam decisões difíceis de reverter, surpreendentes sem contexto e com um trade-off real.
-- **Dependências** são declaradas apenas no version catalog e seguem a [`conventions.md`](./conventions.md) §1.6; uma release corre a auditoria de licenças.
+- **Dependências** são declaradas apenas no version catalog e seguem a [`conventions.md`](./conventions.md) §1.6; o Dependabot propõe atualizações e o `dependency-review` verifica a allow-list de licenças. Uma release corre a auditoria de licenças.
 
 ## 2. Versões, commits e changelog
 
@@ -50,14 +50,19 @@ O GitHub Actions corre em cada pull request e em cada push para `main`:
 2. JDK exigido pelo toolchain Gradle (17 ou mais recente).
 3. Cache do Gradle.
 4. O job `secrets` verifica segredos com gitleaks em `.github/workflows/ci.yml`.
-5. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
+5. O `dependency-review` verifica as dependências novas contra a allow-list de licenças em cada pull request.
+6. O CodeQL analisa Kotlin.
+7. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
 
-Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check`, mais o job de gitleaks.
+Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check`, mais os jobs `secrets` e `dependency-review`; o CodeQL começa com o wrapper.
 
 ## 5. Releases
 
-- Uma release começa numa tag `vX.Y.Z` em `main`, depois de uma auditoria de dependências e uma verificação de licenças.
-- O APK é assinado com a chave pessoal do mantenedor; a chave nunca é commitada.
+- Uma release começa numa tag `vX.Y.Z` em `main`, depois de o checklist de release passar.
+- O APK é assinado com a chave pessoal do mantenedor; a chave nunca é commitada. `versionName` é SemVer e `versionCode` segue `major × 10000 + minor × 100 + patch`.
+- O R8 minifica e reduz a release; as keep rules do Room e do `kotlinx.serialization` são revistas. O `mapping.txt` é arquivado em privado para manter as stack traces legíveis.
+- O SBOM é gerado com CycloneDX e anexado à release, não é commitado. O checklist registra a auditoria de licenças, o hash do APK assinado e a política de privacidade.
+- O manifesto da release mantém o auto-backup do Android desativado; a exportação JSON explícita continua a ser o caminho de recuperação.
 - As notas de release vêm do `CHANGELOG.md`.
 - O artefacto é instalado diretamente; não há loja no MVP.
 - **Distribuição pública, quando acontecer:** GitHub Releases no repositório público, com o APK assinado e a tag `vX.Y.Z` a apontar para o código-fonte correspondente. O `PRIVACY.md` é publicado antes; F-Droid ou Google Play exigem uma nova decisão.
