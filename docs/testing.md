@@ -1,0 +1,119 @@
+# Testing
+
+> [Português](pt/testing.md)
+
+
+The naming and organisation rules live in [`conventions.md`](./conventions.md). The test surface is each module's interface in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## 1. Principles
+
+- **The interface is the test surface.** A test goes through the same interface the caller uses. If a module cannot be tested this way, it probably has the wrong shape.
+- **Real storage, no fakes of what is ours.** Use Room against a real, disposable SQLite database, in a file or in memory, with the migrations applied.
+- **Fakes only at the seams** named in `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
+- **Deterministic.** No waits, no real network, controlled clock and time zone, fixed IDs.
+- **The coverage percentage is not a target.** The behaviour that matters is covered on purpose (section 6).
+- **Red, green, refactor.** The failing test comes first.
+- **Acceptance with proof.** Each acceptance line is an automated test or a record with screen, step and result. Qualitative UX criteria are recorded checks, not acceptance lines.
+
+## 2. Test types
+
+| Type | What it proves | Where |
+|---|---|---|
+| Unit / table | A rule at its limits, especially recurrence and URLs | `app/src/test/` |
+| Property | A recurrence invariant across many dates and time zones | `app/src/test/` |
+| Contract | Every implementation of a seam behaves the same | Shared suite in `app/src/test/`, instrumented when necessary |
+| Integration | The modules work with real Room | `app/src/test/` with in-memory SQLite |
+| Migration | A Room migration preserves the data; a destructive one requires export and confirmation | `app/src/androidTest/` against an anonymised database |
+| End to end | Capture, schedule, notify, postpone and complete as the user sees it | `app/src/androidTest/` on a device |
+| Benchmark | Startup and list scroll within the NFR budgets | Macrobenchmark, before a release |
+
+Instrumented tests need a device or emulator. CI runs unit tests, lint, docs and backup schema validation; device tests run before a release and on request.
+
+For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
+
+## 3. Fixtures
+
+Small, representative and **anonymised**. Real data never enters the repository.
+
+A fixture is produced by choosing a real record, removing names and identifiers, replacing them without breaking relations, shifting the instants to a fixed date and documenting the case in a README next to the fixture. URLs point to `example.com`.
+
+Fixed clock: `2026-11-15T09:00:00` in `Europe/Lisbon`. Fixed time zones for DST tests: `Europe/Lisbon` and `America/New_York`.
+
+Not verified: the exact reference-device model for the performance budgets. Verify at 0.1.0 and update this paragraph; until then, use a mid-range Android from 2023 or later with API 33+.
+
+## 4. Golden files
+
+The golden JSON will live in `app/src/test/resources/golden/` once the first golden is added. A golden file is regenerated only by an explicit command, and the diff is reviewed as code. The schema in `api/backup.schema.json` validates all golden documents.
+
+## 5. Running
+
+`make test` runs the unit and integration tests. `make check` runs docs, backup schema validation, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
+
+## 6. What must be covered on purpose
+
+**Time and recurrence**
+
+- Daily and weekly dates crossing months and years.
+- A weekly rule keeps the day of the week and the wall-clock time.
+- A time-zone change keeps the local time; the stored `zoneId` is updated and the absolute instant changes.
+- Spring: a non-existent hour (02:30) moves to the first valid hour; no occurrence is lost.
+- Autumn: an ambiguous hour (02:30) uses the first occurrence; there is no duplicate.
+- A single effective occurrence: the postponed one and the regular one never coexist.
+- A regular occurrence that arrives before the postponed one replaces it, and the regular one's alarm is scheduled even if the postponed one is ignored.
+- Completing twice does not create two future occurrences.
+- Completing a one-off reminder leaves no future occurrence.
+- Anchor day 31 (P1): 31 → last day of the short month → 31.
+
+**Capture and data**
+
+- URL validation: valid, invalid, no scheme, surrounding text, very long input, `javascript:` and `mailto:` rejected with `invalid_url`.
+- Share extraction: `EXTRA_TEXT` preferred, decoded `EXTRA_HTML_TEXT` fallback, first `http(s)` URL, trailing punctuation trimmed, 64 KiB cap rejected with `share_too_large`.
+- Supported services: every apex and subdomain in FR-CAP-007 is accepted without a prompt; an unknown host returns `NeedsDomainConfirmation`; cancelling saves nothing and confirming saves; a navigation path returns `navigationWarning` and still saves.
+- Duplicate comparison: spaces and case in the scheme/domain are equivalent; path, query and fragment are not; editing a link to an equivalent URL produces the same warning.
+- Share text without a URL fills the Link field and shows `invalid_url`; text above 64 KiB is rejected with `share_too_large`.
+- Manual Link field above 64 KiB shows `invalid_url` and does not save.
+- Unknown host confirmation is requested on every link, including after a previous confirmation; `itunes.apple.com` is accepted; `amazon.com/music/...` requires confirmation.
+- Create, edit, delete and cascade delete.
+- `reminders.createWithItem` creates item and reminder in a single transaction: a failure halfway leaves no item without a reminder.
+- `reminders.complete` commits or rolls back both tables together.
+- `items.insert` and `items.restoreAll` are internal and are not a test surface outside the owner.
+- A postponed occurrence later than the regular one is replaced when the regular one fires; an alarm for the postponed one never comes to exist, only the regular one's.
+- `Item.status` is written only by `items`; a completed item has `effectiveLocal` null and `lastCompletedAt` filled.
+- Persistence after process death.
+- Identifiers stable between export and import.
+
+**Notifications and recovery**
+
+- Approximate scheduling through the `Scheduler` seam.
+- Startup, clock change and time-zone change rebuild the schedule.
+- A stale notification action, with an effective date that is no longer the current one, does nothing wrong.
+- An alarm that fires during an edit, postponement, deletion or import re-reads the state and does not execute a stale action.
+- Notification permission denied: the application keeps storing and listing.
+- Scheduling failure: the item and the occurrence are preserved.
+- A delayed or missed notification sends no catch-up notification; the occurrence is overdue on the next open.
+- The notification rationale appears before the system prompt when the first reminder is created; the channel is `reminders` at default importance and private on the lock screen.
+- A corrupt database shows the recovery screen; retry reopens the same file; deletion requires explicit confirmation; cancelling keeps the file; confirmed deletion removes the database and the preferences and returns to first launch; the application never claims success after a failed open or delete.
+- `SQLITE_CORRUPT` or `SQLITE_NOTADB` from a query opens the recovery screen; an ordinary query error shows an operation error instead.
+
+**Backup**
+
+- The export meets the schema and the golden document.
+- The suggested file name is `riffs-YYYY-MM-DD-HHmm.json` with the device's local time, and the export declares `application/json`.
+- An export above 5 MiB fails with `export_too_large` and leaves no partial file.
+- A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same, deleting a partial destination file and warning when deletion also fails.
+- The round-trip restores items, reminders, rules and preferences.
+- Invalid JSON, unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
+- The import picker accepts `application/json` and `text/plain`; a valid document is accepted regardless of the declared MIME type.
+- A backup URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL.
+- A backup URL above 64 KiB rejects the file with `invalid_document` and leaves the data intact.
+- Import is atomic: a failure halfway rolls back.
+- Import commits the restored data before rebuilding the schedule; a rebuild failure keeps the restored data, reports `schedule_error` and retries without duplicating alarms.
+- Export and import do not run concurrently with a write that changes the exported set.
+
+**Interface**
+
+- Saving opens the detail of the new reminder.
+- Empty state, no results, validation error and permission notice.
+- Postpone shows a single effective date and keeps the rule.
+- Complete shows the next regular date or the completed item.
+- Accessibility: TalkBack labels, text at 200%, contrast, 48 dp targets.

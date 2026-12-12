@@ -1,0 +1,235 @@
+# Arquitetura
+
+> [English](../ARCHITECTURE.md)
+
+
+O vocabulário vive em [`CONTEXT.pt.md`](../../CONTEXT.pt.md). As decisões difíceis de reverter vivem em [`adr/`](./adr/). Os dados vivem em [`data-model.md`](./data-model.md), o contrato do backup em [`api.md`](./api.md) e os pontos de extensão em [`extending.md`](./extending.md).
+
+## Forma
+
+Riffs é uma aplicação Android de um só processo. Guarda tudo numa base Room local e não tem backend.
+
+Fora da fronteira:
+
+- **O utilizador**, através da interface e da folha de partilha do Android.
+- **O sistema Android**, que entrega intents de partilha, notificações, alarmes, eventos de arranque e de mudança de hora, e o seletor de ficheiros.
+- **Um destino de ficheiro**, escolhido pelo utilizador para exportar e importar o backup.
+- **Spotify e Google Drive**, integrações futuras e opcionais; nenhuma é necessária para o MVP.
+
+```
+┌──────────────┐   intent de partilha   ┌──────────────────────────────┐
+│ Outras apps  │ ─────────────────────> │                              │
+└──────────────┘                        │            Riffs             │
+┌──────────────┐      notificação       │  UI ── módulos ── Room       │
+│ Android OS   │ <───────────────────── │        │                     │
+└──────────────┘                        │        └── AlarmManager      │
+┌──────────────┐      ficheiro JSON     │                              │
+│ Seletor      │ <────────────────────> │                              │
+└──────────────┘                        └──────────────────────────────┘
+```
+
+## Pilha
+
+| Assunto | Escolha | Decisão |
+|---|---|---|
+| Linguagem e runtime | Kotlin sobre a JVM/ART | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Interface | Jetpack Compose com Material 3 | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Armazenamento | Room sobre SQLite | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Apresentação | UDF: `ViewModel` + `UiState` imutável | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Injeção de dependências | Manual por construtor, `AppContainer` | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Build | Gradle, Kotlin DSL, version catalog | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Tempo | `java.time` | [ADR 0003](./adr/0003-wall-clock-recurrence.md) |
+| Agendamento | `AlarmManager.setAndAllowWhileIdle` + recuperação | [ADR 0006](./adr/0006-inexact-alarm-scheduling.md) |
+| Backup | JSON versionado + `kotlinx.serialization` | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Testes | JUnit 4, Truth, Turbine, Compose UI test, Robolectric, testes instrumentados | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+
+`minSdk` é 26. O `targetSdk` acompanha o estável mais recente na altura de implementar. As versões das bibliotecas vivem no version catalog, nunca em prosa.
+
+## Módulos
+
+Os módulos são profundos: uma interface pequena que esconde muito. O nome de um módulo é um identificador inglês estável, curto e sem sufixos genéricos; quando corresponde a um termo do `CONTEXT.md`, usa o identificador desse termo. O pacote pode ser a forma plural ou curta (`items` para `Item`, `recurrence` para `RecurrenceRule`). Nomes técnicos de módulos (`capture`, `share`, `schedule`, `preferences`, `ui`) estão na estrutura do repositório e não são termos do domínio; `notification` corresponde ao termo `Notification`. Nunca `utils`, `common`, `helpers`, `manager` ou `service`.
+
+### `capture`
+
+- **Propósito:** transformar texto partilhado ou escrito num link validado e detetar um link equivalente já guardado, na criação e na edição.
+- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` ou `Rejected(urlError)`.
+- **Possui:** nada persistido.
+- **Depende de:** `items` para procurar duplicados.
+- **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
+
+### `items`
+
+- **Propósito:** ser dono da vida de um `Item`: inserir, ler, editar, concluir e eliminar.
+- **Interface:** `observeAll(): Flow<List<Item>>`, `get(id): Item?`, `update(id, change)`, `complete(id)`, `delete(id)`.
+- **Portas internas:** `insert(draft: ItemDraft): ItemId`, só para `reminders.createWithItem`; `restoreAll(items: List<Item>)`, só para `backup.import`.
+- **Possui:** a tabela `items`, incluindo `Item.status`.
+- **Depende de:** Room, `Clock`, `IdGenerator`.
+- **Esconde:** persistência, mapeamento, transições de estado, regras de cascata.
+
+`insert` e `restoreAll` não são chamados pela UI. A criação passa por `reminders.createWithItem`; o restauro passa por `backup.import`. `restoreAll` substitui a tabela e preserva `id`, `createdAt`, `updatedAt` e `status`. `complete` é o único caminho de domínio que escreve `Item.status = completed`; `restoreAll` repõe o valor exportado numa importação.
+
+### `reminders`
+
+- **Propósito:** ser dono do lembrete, da regra de recorrência e da única ocorrência efetiva; expor a criação, adiar e concluir.
+- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
+- **Porta interna:** `restoreAll(reminders: List<Reminder>, rules: List<RecurrenceRule>)`, só para `backup.import`.
+- **Possui:** as tabelas `reminders` e `recurrence_rules`, incluindo a data local efetiva, a marca de adiada e a última conclusão.
+- **Depende de:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
+- **Esconde:** o invariante de uma só ocorrência efetiva, o avanço em calendário fixo e a regra de que a ocorrência adiada nunca coexiste com a regular.
+
+`createWithItem` é o único caminho de criação do MVP. Abre uma transação Room, chama `items.insert` e escreve o lembrete e a regra; se qualquer parte falhar, tudo volta atrás. Não existe um caminho público que crie um item sem lembrete. `restoreAll` substitui as tabelas e preserva todos os campos exportados, incluindo IDs, `isPostponed`, `zoneId` e `lastCompletedAt`.
+
+`complete` abre uma transação Room, define `lastCompletedAt` como agora e, num lembrete pontual, limpa `effectiveLocal` e chama `items.complete`; num recorrente, define `effectiveLocal` como a primeira ocorrência regular após agora, limpa `isPostponed` e mantém o item ativo. Cancela o alarme atual, remove a notificação e agenda o evento seguinte. As duas tabelas fazem commit ou rollback juntas.
+
+`onAlarm` recebe a **chave local** da ocorrência, não um instante:
+
+- se a chave coincide com `effectiveLocal`:
+  - se `isPostponed` e a regular seguinte já não é posterior à chave e já passou, substitui `effectiveLocal` pela regular, limpa `isPostponed` e devolve a entrada da regular;
+  - caso contrário, devolve a entrada dessa ocorrência; se for uma adiada anterior à regular, `nextEvent` agenda a regular;
+- se a chave coincide com a regular seguinte e a efetiva é diferente da regular, substitui `effectiveLocal` pela regular, limpa `isPostponed` e devolve a entrada da regular. A regular vence sempre que chega, mesmo que a adiada seja posterior; não existe um segundo alarme para a adiada, porque o `Scheduler` guarda sempre um só alarme por item;
+- se não coincide com nenhuma, devolve nulo.
+
+Um alarme antigo que já não corresponda a nenhuma destas chaves é ignorado.
+
+`nextEvent` devolve sempre a data local **futura** mais cedo entre a efetiva e a próxima regular; se a efetiva já passou, devolve a próxima regular futura; se ambas passaram, devolve nulo e `rescheduleAll` normaliza. Nunca devolve uma data no passado, para não reagendar em ciclo.
+
+`rescheduleAll` normaliza cada item antes de agendar: se a efetiva ficou atrás da regular mais recente, substitui-a pela regular mais recente e limpa `isPostponed`; agenda a próxima ocorrência futura. A normalização também corre quando a aplicação abre, para o caso de o dispositivo ter estado desligado durante várias ocorrências.
+
+Tipos de transporte entre módulos: `ItemDraft` (`url`, `title?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) e `AgendaEntry` (`itemId`, `occurrenceLocal`, `state`, `titleOrUrl`).
+
+`capture` prefere `EXTRA_TEXT`; quando falta, usa o `EXTRA_HTML_TEXT` descodificado, retira o primeiro URL `http(s)`, remove a pontuação final `.,;:!?)]}` e rejeita entradas acima de 64 KiB com `share_too_large`. Um host fora da allow-list devolve `NeedsDomainConfirmation`; a UI pergunta e, se confirmar, chama `capture` com `allowUnknownDomain = true`. Quando não encontra um URL, devolve `Rejected(invalid_url)` e a UI preenche o campo Link com o texto recebido para o utilizador o corrigir. O mesmo limite de 64 KiB aplica-se ao campo Link manual, devolvendo `Rejected(invalid_url)` acima dele. A mesma comparação de duplicados corre quando uma edição altera o link. Um caminho de navegação devolve `Accepted` com `navigationWarning = true`; guardar continua permitido.
+
+### `recurrence`
+
+- **Propósito:** calcular datas a partir de uma regra, sem tocar no armazenamento.
+- **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): LocalDateTime`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Possui:** nada persistido.
+- **Depende de:** `java.time`.
+- **Esconde:** aritmética diária e semanal, o dia-âncora mensal (P1), a hora inexistente na primavera e a ambígua no outono, mudanças de fuso.
+
+### `share`
+
+- **Propósito:** receber intents de partilha do Android e entregar o conteúdo a `capture`.
+- **Interface:** uma atividade exportada que aceita `ACTION_SEND` de texto e devolve o ecrã de captura pré-preenchido.
+- **Possui:** nada persistido.
+- **Depende de:** `capture`, APIs de intent do Android.
+- **Esconde:** leitura do intent, MIME, cancelamento e arranque a frio.
+
+### `schedule`
+
+- **Propósito:** traduzir o evento seguinte — a ocorrência efetiva ou a regular, o que vier primeiro — num alarme da plataforma e cancelá-lo quando muda.
+- **Interface:** `Scheduler.schedule(itemId, occurrenceLocal: LocalDateTime)`, `cancel(itemId)`, `rescheduleAll()`; um recetor para alarme, arranque e mudanças de hora.
+- **Possui:** o `PendingIntent` atual de cada item e o registo de alarmes; nenhum dado de domínio.
+- **Depende de:** `AlarmManager`, `WorkManager` (manutenção e tentativas), `reminders`, `notification`.
+- **Esconde:** semântica de alarme inexato, Doze, request codes e recuperação após arranque.
+
+O `Scheduler` guarda no máximo um alarme por item. `schedule` cancela o alarme atual do item e agenda a nova chave local, convertendo-a para instante com `TimeZoneSource.current()`; `cancel(itemId)` cancela o alarme atual. O `PendingIntent` é identificado por item + chave local, para que uma mudança de fuso não invalide a chave.
+
+Quando o alarme dispara, o recetor chama `reminders.onAlarm(itemId, occurrenceLocal)`. Se devolver uma entrada, o recetor pede primeiro `reminders.nextEvent(itemId)` e agenda-o; só depois chama `notification.post(entry)`. Se a apresentação falhar, o evento seguinte já está agendado e a notificação pode ser tentada novamente. `reminders` não depende de `schedule` nem de `notification`.
+
+### `notification`
+
+- **Propósito:** construir e apresentar a notificação de uma ocorrência e validar ações de notificações antigas.
+- **Interface:** `post(entry: AgendaEntry)`, `handleAction(itemId, occurrenceLocal: LocalDateTime, action): Boolean`. A ação leva sempre o item e a chave local da ocorrência; se a chave já não for a atual, não executa.
+- **Possui:** o canal de notificação e as identidades das notificações.
+- **Depende de:** `reminders`, APIs de notificação do Android.
+- **Esconde:** configuração do canal, conteúdo, validação da ação e estado da permissão.
+
+O identificador do canal é `reminders`, com importância predefinida e visibilidade privada no ecrã bloqueado; a versão pública nunca mostra o título. Quando o utilizador cria o primeiro lembrete, a UI mostra o racional e só depois pede `POST_NOTIFICATIONS`. O MVP não pede permissão de alarmes exatos.
+
+### `backup`
+
+- **Propósito:** exportar e importar o backup JSON.
+- **Interface:** `export(destination: Uri): ExportResult`, `import(source: Uri): ImportResult`; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
+- **Possui:** o codec JSON e a versão do esquema.
+- **Depende de:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
+- **Esconde:** validação, integridade referencial, substituição atómica e compatibilidade de esquema.
+
+`export(destination)` serializa e valida o documento inteiro antes de tocar no destino. Delega os bytes no `FileGateway`, que escreve um ficheiro temporário, o copia para o URI escolhido e elimina o temporário; quando não há temporário disponível, escreve diretamente e valida o resultado. Uma cópia falhada é mapeada por `backup` para `export_error` e nunca declara sucesso. Se a escrita direta de recurso falhar, `backup` elimina o ficheiro parcial no destino; quando a eliminação também falha, o erro avisa que pode ter ficado um ficheiro parcial.
+
+`import` abre uma transação Room e chama `items.restoreAll`, `reminders.restoreAll` e `preferences.restore`, que substituem as tabelas e preservam IDs e todos os campos exportados. A transação confirma antes de `schedule.rescheduleAll()` correr, pelo que uma falha no reagendamento mantém os dados restaurados, devolve `schedule_error` e tenta novamente. Os três métodos são internos ao grafo e não são chamados pela UI.
+
+### `preferences`
+
+- **Propósito:** ser dono das preferências: tema, formato de data e hora predefinida.
+- **Interface:** `observe(): Flow<Preferences>`, `update(change)`.
+- **Porta interna:** `restore(preferences: Preferences)`, só para `backup.import`.
+- **Possui:** a tabela `preferences`.
+- **Depende de:** Room.
+- **Esconde:** valores por omissão, validação e fallback.
+
+### `ui`
+
+- **Propósito:** ecrãs Compose, navegação e view models.
+- **Interface:** ecrãs e um `UiState` por ecrã.
+- **Possui:** apenas estado transitório de interface.
+- **Depende de:** todos os módulos de domínio.
+- **Esconde:** layout, semântica de acessibilidade, textos e navegação.
+
+## Costuras
+
+Uma costura é onde o comportamento muda sem editar o chamador: um adaptador para algo fora do processo, ou uma estratégia substituível. Só costuras reais têm interface; os testes só usam falsos nas costuras.
+
+| Costura | Implementações hoje | Falsa nos testes |
+|---|---|---|
+| `Scheduler` | `AlarmManager` do Android | Registo em memória |
+| `Clock` | Relógio UTC do sistema | Relógio fixo |
+| `TimeZoneSource` | Fuso predefinido do sistema | Fuso fixo |
+| `FileGateway` | Storage Access Framework | Ficheiro em memória |
+| `IdGenerator` | UUID v4 | Sequência determinística |
+| `MetadataProvider` | Nenhuma no MVP | Falsa quando o Spotify entrar |
+| `Logger` | Log do Android | Destino em memória |
+
+## Fluxo de dados
+
+1. **Captura:** intent de partilha ou UI → `capture` extrai o URL, verifica o esquema, o serviço suportado e os duplicados → `reminders.createWithItem` cria item e lembrete numa transação → `reminders` calcula a ocorrência efetiva → `schedule` agenda.
+2. **Alarme:** recetor de `schedule` → `reminders.onAlarm(itemId, occurrenceLocal)` devolve a entrada ou nulo → `reminders.nextEvent` calcula a próxima chave futura → `schedule` agenda → `notification.post` apresenta.
+3. **Adiar ou concluir:** UI ou ação da notificação → `reminders` atualiza a data efetiva ou a última conclusão → `schedule` pergunta `reminders.nextEvent(itemId)` e agenda essa chave, substituindo o alarme atual.
+4. **Arranque ou mudança de hora:** recetor de `schedule` → `reminders.rescheduleAll()` → `schedule` reconstrói todos os alarmes a partir do evento mais cedo.
+5. **Backup:** `backup` lê através dos módulos donos → JSON → `FileGateway`; a importação valida → substitui e confirma → `schedule` reconstrói, tentando novamente sem reverter se a reconstrução falhar.
+
+A base de dados é a fonte de verdade. Os alarmes e as notificações são uma representação reconstruível, nunca armazenamento.
+
+### Arranque e recuperação
+
+Ao abrir, uma base de dados que não pode ser lida ou migrada, ou uma consulta que devolve `SQLITE_CORRUPT`/`SQLITE_NOTADB`, nunca é apagada em silêncio nem apresentada como uma lista vazia. A aplicação mostra um ecrã de recuperação com **Tentar novamente**, que reabre o mesmo ficheiro, e **Apagar dados locais**, que é destrutivo e exige uma segunda confirmação explícita. O ficheiro corrompido é mantido até essa confirmação; cancelar volta ao ecrã de recuperação. A eliminação confirmada remove a base de dados e as preferências, pelo que a aplicação volta ao primeiro arranque. Um erro de consulta normal é mostrado como erro de operação, não como corrupção, e o MVP não corre `PRAGMA quick_check` em cada arranque. Restaurar um backup é o caminho de recuperação P1 depois de apagar; o MVP não repara o ficheiro no local.
+
+## Regras transversais
+
+- **Erros:** cada módulo devolve um `Result` com um `DomainError`; exceções não atravessam a fronteira de um módulo. A UI mapeia os erros para [`ui-copy.md`](./ui-copy.md).
+- **Logs:** estruturados, com IDs de item e códigos de erro. Nunca URLs, títulos, notas, conteúdo de backup ou credenciais.
+- **Tempo e aleatoriedade:** `Clock`, `TimeZoneSource` e `IdGenerator` são injetados. `java.time` é a única biblioteca de datas.
+- **Fuso:** a hora local é a fonte e o cálculo usa `TimeZoneSource.current()`. O `zoneId` guardado é a zona da última interpretação; numa mudança de fuso, a hora local mantém-se, o `zoneId` é atualizado e o instante é recalculado antes de reagendar. Decisões: [ADR 0003](./adr/0003-wall-clock-recurrence.md) e [ADR 0007](./adr/0007-calculation-zone.md).
+- **Concorrência:** corrotinas e `Flow`; transações Room para escritas de várias linhas; um escritor por tabela; I/O em `Dispatchers.IO`. Um alarme que dispara durante uma edição, adiamento, eliminação ou importação relê o item e a data efetiva: se o item foi eliminado ou a data mudou, não apresenta notificação; se ainda coincide, apresenta. A importação cancela e reconstrói os alarmes só depois do commit.
+- **Configuração:** [`configuration.md`](./configuration.md).
+- **Segurança:** [`security.md`](./security.md).
+- **Offline:** não há rede no MVP. Os fornecedores de metadados futuros são opcionais e falham sem bloquear as operações locais.
+
+## Estrutura do repositório
+
+```
+app/
+  src/main/kotlin/io/github/creativedean/riffs/
+    capture/          extração, validação e comparação de links
+    items/            ciclo de vida e persistência do Item
+    reminders/        lembrete, regra, ocorrência efetiva, adiar/concluir
+    recurrence/       aritmética de datas e DST
+    share/            adaptador do intent de partilha
+    schedule/         adaptador do AlarmManager e recetores
+    notification/     conteúdo e ações da notificação
+    backup/           codec JSON, exportação e importação
+    preferences/      preferências
+    ui/               ecrãs Compose, navegação e view models
+    AppContainer.kt   grafo de dependências manual
+  src/test/kotlin/io/github/creativedean/riffs/          testes unitários e de integração
+  src/androidTest/kotlin/io/github/creativedean/riffs/   testes instrumentados
+api/
+  backup.schema.json                  contrato do backup
+docs/
+```
+
+`io.github.creativedean.riffs` é o pacote da aplicação. Fica fixo antes da primeira release; mudá-lo mais tarde é uma renomeação, não uma migração de dados.
+
+## Testes na arquitetura
+
+Ver [`testing.md`](./testing.md). A interface de um módulo é a sua superfície de teste. As regras temporais testam-se através de `recurrence` com relógio e fuso fixos; o agendamento através da costura `Scheduler`; o backup através de um round-trip e de uma suite de ficheiros inválidos.

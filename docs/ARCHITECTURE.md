@@ -1,0 +1,235 @@
+# Architecture
+
+> [Português](pt/ARCHITECTURE.md)
+
+
+The vocabulary lives in [`CONTEXT.md`](../CONTEXT.md). The decisions that are hard to reverse live in [`adr/`](./adr/). The data lives in [`data-model.md`](./data-model.md), the backup contract in [`api.md`](./api.md) and the extension points in [`extending.md`](./extending.md).
+
+## Shape
+
+Riffs is a single-process Android application. It stores everything in a local Room database and has no backend.
+
+Outside the boundary:
+
+- **The user**, through the interface and the Android share sheet.
+- **The Android system**, which delivers share intents, notifications, alarms, boot and time-change events, and the file picker.
+- **A file destination**, chosen by the user to export and import the backup.
+- **Spotify and Google Drive**, future and optional integrations; neither is required for the MVP.
+
+```
+┌──────────────┐      share intent      ┌──────────────────────────────┐
+│ Other apps   │ ─────────────────────> │                              │
+└──────────────┘                        │            Riffs             │
+┌──────────────┐      notification      │  UI ── modules ── Room       │
+│ Android OS   │ <───────────────────── │        │                     │
+└──────────────┘                        │        └── AlarmManager      │
+┌──────────────┐       JSON file        │                              │
+│ Picker       │ <────────────────────> │                              │
+└──────────────┘                        └──────────────────────────────┘
+```
+
+## Stack
+
+| Topic | Choice | Decision |
+|---|---|---|
+| Language and runtime | Kotlin on the JVM/ART | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Interface | Jetpack Compose with Material 3 | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Storage | Room on SQLite | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Presentation | UDF: `ViewModel` + immutable `UiState` | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Dependency injection | Manual by constructor, `AppContainer` | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Build | Gradle, Kotlin DSL, version catalog | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Time | `java.time` | [ADR 0003](./adr/0003-wall-clock-recurrence.md) |
+| Scheduling | `AlarmManager.setAndAllowWhileIdle` + recovery | [ADR 0006](./adr/0006-inexact-alarm-scheduling.md) |
+| Backup | Versioned JSON + `kotlinx.serialization` | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+| Tests | JUnit 4, Truth, Turbine, Compose UI test, Robolectric, instrumented tests | [ADR 0005](./adr/0005-native-kotlin-stack.md) |
+
+`minSdk` is 26. The `targetSdk` follows the latest stable at the time of implementation. Library versions live in the version catalog, never in prose.
+
+## Modules
+
+Modules are deep: a small interface that hides a lot. A module name is a stable English identifier, short and without generic suffixes; when it corresponds to a term in `CONTEXT.md`, it uses that term's identifier. The package may be the plural or short form (`items` for `Item`, `recurrence` for `RecurrenceRule`). Technical module names (`capture`, `share`, `schedule`, `preferences`, `ui`) are in the repository structure and are not domain terms; `notification` corresponds to the term `Notification`. Never `utils`, `common`, `helpers`, `manager` or `service`.
+
+### `capture`
+
+- **Purpose:** turn shared or typed text into a validated link, check the supported-service list and detect an equivalent link already stored, on creation and on edit.
+- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` or `Rejected(urlError)`.
+- **Owns:** nothing persisted.
+- **Depends on:** `items` to look for duplicates.
+- **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
+
+### `items`
+
+- **Purpose:** own the life of an `Item`: insert, read, edit, complete and delete.
+- **Interface:** `observeAll(): Flow<List<Item>>`, `get(id): Item?`, `update(id, change)`, `complete(id)`, `delete(id)`.
+- **Internal ports:** `insert(draft: ItemDraft): ItemId`, only for `reminders.createWithItem`; `restoreAll(items: List<Item>)`, only for `backup.import`.
+- **Owns:** the `items` table, including `Item.status`.
+- **Depends on:** Room, `Clock`, `IdGenerator`.
+- **Hides:** persistence, mapping, state transitions, cascade rules.
+
+`insert` and `restoreAll` are not called by the UI. Creation goes through `reminders.createWithItem`; restoration goes through `backup.import`. `restoreAll` replaces the table and preserves `id`, `createdAt`, `updatedAt` and `status`. `complete` is the only domain path that writes `Item.status = completed`; `restoreAll` restores the exported value on an import.
+
+### `reminders`
+
+- **Purpose:** own the reminder, the recurrence rule and the single effective occurrence; expose creation, postpone and complete.
+- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
+- **Internal port:** `restoreAll(reminders: List<Reminder>, rules: List<RecurrenceRule>)`, only for `backup.import`.
+- **Owns:** the `reminders` and `recurrence_rules` tables, including the effective local date, the postponed flag and the last completion.
+- **Depends on:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
+- **Hides:** the single-effective-occurrence invariant, the fixed-calendar advance and the rule that the postponed occurrence never coexists with the regular one.
+
+`createWithItem` is the only creation path in the MVP. It opens a Room transaction, calls `items.insert` and writes the reminder and the rule; if any part fails, everything rolls back. There is no public path that creates an item without a reminder. `restoreAll` replaces the tables and preserves all exported fields, including IDs, `isPostponed`, `zoneId` and `lastCompletedAt`.
+
+`complete` opens a Room transaction, sets `lastCompletedAt` to now and, on a one-off reminder, clears `effectiveLocal` and calls `items.complete` to close the item; on a recurring one, it sets `effectiveLocal` to the first regular occurrence after now, clears `isPostponed` and keeps the item active. It cancels the current alarm and dismisses the notification, then schedules the next event. The two tables commit or roll back together.
+
+`onAlarm` receives the **local key** of the occurrence, not an instant:
+
+- if the key matches `effectiveLocal`:
+  - if `isPostponed` and the next regular is no longer later than the key and has already passed, it replaces `effectiveLocal` with the regular, clears `isPostponed` and returns the regular's entry;
+  - otherwise, it returns that occurrence's entry; if it is a postponed occurrence earlier than the regular, `nextEvent` schedules the regular;
+- if the key matches the next regular and the effective one differs from the regular, it replaces `effectiveLocal` with the regular, clears `isPostponed` and returns the regular's entry. The regular always wins when it arrives, even if the postponed one is later; there is no second alarm for the postponed one, because the `Scheduler` always keeps a single alarm per item;
+- if it matches neither, it returns null.
+
+An old alarm that no longer matches any of these keys is ignored.
+
+`nextEvent` always returns the earliest **future** local date between the effective one and the next regular; if the effective one has already passed, it returns the next future regular; if both have passed, it returns null and `rescheduleAll` normalises. It never returns a date in the past, so that it does not reschedule in a loop.
+
+`rescheduleAll` normalises each item before scheduling: if the effective one has fallen behind the most recent regular, it replaces it with the most recent regular and clears `isPostponed`; it schedules the next future occurrence. Normalisation also runs when the application opens, in case the device has been switched off for several occurrences.
+
+Transport types between modules: `ItemDraft` (`url`, `title?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) and `AgendaEntry` (`itemId`, `occurrenceLocal`, `state`, `titleOrUrl`).
+
+`capture` prefers `EXTRA_TEXT`; when it is absent it uses the decoded `EXTRA_HTML_TEXT`, takes the first `http(s)` URL, trims trailing `.,;:!?)]}` and rejects input above 64 KiB with `share_too_large`. A host outside the allow-list returns `NeedsDomainConfirmation`; the UI asks, and a confirmed retry calls `capture` with `allowUnknownDomain = true`. When no URL is found, it returns `Rejected(invalid_url)` and the UI fills the Link field with the received text so the user can correct it. The same 64 KiB cap applies to the manual Link field, returning `Rejected(invalid_url)` above it. The same duplicate comparison runs when an edit changes the link. A navigation path returns `Accepted` with `navigationWarning = true`; saving remains allowed.
+
+### `recurrence`
+
+- **Purpose:** calculate dates from a rule, without touching storage.
+- **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): LocalDateTime`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Owns:** nothing persisted.
+- **Depends on:** `java.time`.
+- **Hides:** daily and weekly arithmetic, the monthly anchor day (P1), the non-existent hour in spring and the ambiguous one in autumn, time zone changes.
+
+### `share`
+
+- **Purpose:** receive share intents from Android and deliver the content to `capture`.
+- **Interface:** an exported activity that accepts `ACTION_SEND` of text and returns the pre-filled capture screen.
+- **Owns:** nothing persisted.
+- **Depends on:** `capture`, Android intent APIs.
+- **Hides:** intent reading, MIME, cancellation and cold start.
+
+### `schedule`
+
+- **Purpose:** translate the next event — the effective occurrence or the regular one, whichever comes first — into a platform alarm and cancel it when it changes.
+- **Interface:** `Scheduler.schedule(itemId, occurrenceLocal: LocalDateTime)`, `cancel(itemId)`, `rescheduleAll()`; a receiver for alarm, boot and time changes.
+- **Owns:** the current `PendingIntent` of each item and the alarm registry; no domain data.
+- **Depends on:** `AlarmManager`, `WorkManager` (maintenance and retry), `reminders`, `notification`.
+- **Hides:** inexact alarm semantics, Doze, request codes and recovery after boot.
+
+The `Scheduler` keeps at most one alarm per item. `schedule` cancels the item's current alarm and schedules the new local key, converting it to an instant with `TimeZoneSource.current()`; `cancel(itemId)` cancels the current alarm. The `PendingIntent` uses a stable request code per item and carries the local key in its extra, so that a time-zone change does not invalidate it and a new process can still cancel it.
+
+When the alarm fires, the receiver calls `reminders.onAlarm(itemId, occurrenceLocal)`. If it returns an entry, the receiver first asks `reminders.nextEvent(itemId)` and schedules it; only then calls `notification.post(entry)`. If posting fails, the next event is already scheduled and the notification can be retried. `reminders` does not depend on `schedule` or on `notification`.
+
+### `notification`
+
+- **Purpose:** build and present the notification for an occurrence and validate actions from old notifications.
+- **Interface:** `post(entry: AgendaEntry)`, `handleAction(itemId, occurrenceLocal: LocalDateTime, action): Boolean`. The action always carries the item and the local key of the occurrence; if the key is no longer the current one, it does not execute.
+- **Owns:** the notification channel and the notification identities.
+- **Depends on:** `reminders`, Android notification APIs.
+- **Hides:** channel configuration, content, action validation and permission state.
+
+The channel identifier is `reminders`, with default importance and private visibility on the lock screen; the public version never shows the title. When the user creates the first reminder, the UI shows the rationale and then requests `POST_NOTIFICATIONS`. The MVP does not request an exact-alarm permission.
+
+### `backup`
+
+- **Purpose:** export and import the JSON backup.
+- **Interface:** `export(destination: Uri): ExportResult`, `import(source: Uri): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
+- **Owns:** the JSON codec and the schema version.
+- **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
+- **Hides:** validation, referential integrity, atomic replacement and schema compatibility.
+
+`export(destination)` serialises and validates the whole document before touching the destination. It delegates the bytes to `FileGateway`, which writes a temporary file, copies it to the chosen URI and deletes the temporary file; when no temporary file is available it writes directly and validates the result. A failed copy is mapped by `backup` to `export_error` and never reports success. If the direct-write fallback fails, `backup` deletes the partial destination file; when deletion also fails, the error warns that a partial file may remain.
+
+`import` opens a Room transaction and calls `items.restoreAll`, `reminders.restoreAll` and `preferences.restore`, which replace the tables and preserve IDs and all exported fields. The transaction commits before `schedule.rescheduleAll()` runs, so a reschedule failure keeps the restored data, returns `schedule_error` and retries. The three methods are internal to the graph and are not called by the UI.
+
+### `preferences`
+
+- **Purpose:** own the preferences: theme, date format and default time.
+- **Interface:** `observe(): Flow<Preferences>`, `update(change)`.
+- **Internal port:** `restore(preferences: Preferences)`, only for `backup.import`.
+- **Owns:** the `preferences` table.
+- **Depends on:** Room.
+- **Hides:** default values, validation and fallback.
+
+### `ui`
+
+- **Purpose:** Compose screens, navigation and view models.
+- **Interface:** screens and one `UiState` per screen.
+- **Owns:** only transient interface state.
+- **Depends on:** all domain modules.
+- **Hides:** layout, accessibility semantics, texts and navigation.
+
+## Seams
+
+A seam is where behaviour changes without editing the caller: an adapter for something outside the process, or a substitutable strategy. Only real seams have an interface; tests only use fakes at the seams.
+
+| Seam | Implementations today | Fake in tests |
+|---|---|---|
+| `Scheduler` | Android `AlarmManager` | In-memory registry |
+| `Clock` | System UTC clock | Fixed clock |
+| `TimeZoneSource` | System default zone | Fixed zone |
+| `FileGateway` | Storage Access Framework | In-memory file |
+| `IdGenerator` | UUID v4 | Deterministic sequence |
+| `MetadataProvider` | None in the MVP | Fake when Spotify comes in |
+| `Logger` | Android log | In-memory destination |
+
+## Data flow
+
+1. **Capture:** share intent or UI → `capture` extracts the URL, checks the scheme, the supported service and duplicates → `reminders.createWithItem` creates the item and the reminder in a transaction → `reminders` calculates the effective occurrence → `schedule` schedules.
+2. **Alarm:** `schedule` receiver → `reminders.onAlarm(itemId, occurrenceLocal)` returns the entry or null → `reminders.nextEvent` calculates the next future key → `schedule` schedules it → `notification.post` presents.
+3. **Postpone or complete:** UI or notification action → `reminders` updates the effective date or the last completion → `schedule` asks `reminders.nextEvent(itemId)` and schedules that key, replacing the current alarm.
+4. **Boot or clock change:** `schedule` receiver → `reminders.rescheduleAll()` → `schedule` rebuilds all alarms from the earliest event.
+5. **Backup:** `backup` reads through the owning modules → JSON → `FileGateway`; import validates → replaces and commits → `schedule` rebuilds, retrying without rolling back if the rebuild fails.
+
+The database is the source of truth. The alarms and the notifications are a rebuildable representation, never storage.
+
+### Startup and recovery
+
+On open, a database that cannot be read or migrated, or a query that returns `SQLITE_CORRUPT`/`SQLITE_NOTADB`, is never deleted silently or presented as an empty list. The application shows a recovery screen with **Retry**, which reopens the same file, and **Delete local data**, which is destructive and requires an explicit second confirmation. The corrupt file is kept until that confirmation; cancelling returns to the recovery screen. Confirmed deletion removes the database and the preferences, so the application returns to first launch. An ordinary query error is shown as an operation error, not as corruption, and the MVP does not run `PRAGMA quick_check` on every start. Backup restore is the P1 recovery path after deletion; the MVP does not repair the file in place.
+
+## Cross-cutting rules
+
+- **Errors:** each module returns a `Result` with a `DomainError`; exceptions do not cross a module boundary. The UI maps the errors to [`ui-copy.md`](./ui-copy.md).
+- **Logs:** structured, with item IDs and error codes. Never URLs, titles, notes, backup content or credentials.
+- **Time and randomness:** `Clock`, `TimeZoneSource` and `IdGenerator` are injected. `java.time` is the only date library.
+- **Time zone:** local time is the source and the calculation uses `TimeZoneSource.current()`. The stored `zoneId` is the zone of the last interpretation; on a time zone change, the local time is kept, the `zoneId` is updated and the instant is recalculated before rescheduling. Decisions: [ADR 0003](./adr/0003-wall-clock-recurrence.md) and [ADR 0007](./adr/0007-calculation-zone.md).
+- **Concurrency:** coroutines and `Flow`; Room transactions for multi-row writes; one writer per table; I/O on `Dispatchers.IO`. An alarm that fires during an edit, postponement, deletion or import re-reads the item and the effective date: if the item was deleted or the date changed, it does not present a notification; if it still matches, it presents. Import cancels and rebuilds the alarms only after the commit.
+- **Configuration:** [`configuration.md`](./configuration.md).
+- **Security:** [`security.md`](./security.md).
+- **Offline:** there is no network in the MVP. Future metadata providers are optional and fail without blocking local operations.
+
+## Repository structure
+
+```
+app/
+  src/main/kotlin/io/github/creativedean/riffs/
+    capture/          link extraction, validation and comparison
+    items/            Item lifecycle and persistence
+    reminders/        reminder, rule, effective occurrence, postpone/complete
+    recurrence/       date arithmetic and DST
+    share/            share intent adapter
+    schedule/         AlarmManager adapter and receivers
+    notification/     notification content and actions
+    backup/           JSON codec, export and import
+    preferences/      preferences
+    ui/               Compose screens, navigation and view models
+    AppContainer.kt   manual dependency graph
+  src/test/kotlin/io/github/creativedean/riffs/          unit and integration tests
+  src/androidTest/kotlin/io/github/creativedean/riffs/   instrumented tests
+api/
+  backup.schema.json                  backup contract
+docs/
+```
+
+`io.github.creativedean.riffs` is the application package. It is fixed before the first release; changing it later is a rename, not a data migration.
+
+## Tests in the architecture
+
+See [`testing.md`](./testing.md). A module's interface is its test surface. Temporal rules are tested through `recurrence` with a fixed clock and time zone; scheduling through the `Scheduler` seam; backup through a round-trip and a suite of invalid files.

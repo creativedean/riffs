@@ -1,0 +1,122 @@
+# Testes
+
+> [English](../testing.md)
+
+
+As regras de nomes e organização vivem em [`conventions.md`](./conventions.md). A superfície de teste é a interface de cada módulo em [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## 1. Princípios
+
+- **A interface é a superfície de teste.** Um teste atravessa a mesma interface que o chamador usa. Se um módulo não se consegue testar assim, provavelmente tem a forma errada.
+- **Armazenamento real, sem falsos do que é nosso.** Usar Room contra uma base SQLite real, descartável, em ficheiro ou em memória, com as migrações aplicadas.
+- **Falsos só nas costuras** nomeadas em `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
+- **Determinístico.** Sem esperas, sem rede real, relógio e fuso controlados, IDs fixos.
+- **A percentagem de cobertura não é um alvo.** O comportamento que importa é coberto de propósito (secção 6).
+- **Vermelho, verde, refactor.** O teste que falha vem primeiro.
+- **Aceitação com prova.** Cada linha de aceitação é um teste automatizado ou um registo com ecrã, passo e resultado. Critérios qualitativos de UX são verificações registadas, não linhas de aceitação.
+
+## 2. Tipos de teste
+
+| Tipo | O que prova | Onde |
+|---|---|---|
+| Unitário / tabela | Uma regra nos seus limites, sobretudo recorrência e URLs | `app/src/test/` |
+| Propriedade | Um invariante de recorrência para muitas datas e fusos | `app/src/test/` |
+| Contrato | Todas as implementações de uma costura comportam-se igual | Suite partilhada em `app/src/test/`, instrumentada quando necessário |
+| Integração | Os módulos funcionam com Room real | `app/src/test/` com SQLite em memória |
+| Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/androidTest/` contra uma base anonimizada |
+| Ponta a ponta | Capturar, agendar, notificar, adiar e concluir como o utilizador vê | `app/src/androidTest/` num dispositivo |
+| Benchmark | Arranque e scroll da lista dentro dos orçamentos NFR | Macrobenchmark, antes de uma release |
+
+Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unitários, lint, docs e validação do schema do backup; os testes de dispositivo correm antes de uma release e a pedido.
+
+Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
+
+## 3. Fixtures
+
+Pequenas, representativas e **anonimizadas**. Dados reais nunca entram no repositório.
+
+Uma fixture produz-se escolhendo um registo real, removendo nomes e identificadores, substituindo-os sem quebrar relações, deslocando os instantes para uma data fixa e documentando o caso num README ao lado da fixture. Os URLs apontam para `example.com`.
+
+Relógio fixo: `2026-11-15T09:00:00` em `Europe/Lisbon`. Fusos fixos para testes de DST: `Europe/Lisbon` e `America/New_York`.
+
+Não verificado: o modelo exato do dispositivo de referência dos orçamentos de desempenho. Verificar no M1 e atualizar este parágrafo; até lá, usar um Android de gama média de 2023 ou posterior com API 33+.
+
+## 4. Ficheiros golden
+
+O JSON golden passará a viver em `app/src/test/resources/golden/` quando o primeiro golden for acrescentado. Um ficheiro golden só é regenerado por um comando explícito, e o diff é revisto como código. O schema em `api/backup.schema.json` valida todos os documentos golden.
+
+## 5. Execução
+
+`make test` corre os testes unitários e de integração. `make check` corre docs, validação do schema do backup, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+
+## 6. O que tem de ser coberto de propósito
+
+**Tempo e recorrência**
+
+- Datas diárias e semanais a atravessar meses e anos.
+- Uma regra semanal mantém o dia da semana e a hora de parede.
+- Mudar de fuso mantém a hora local; o `zoneId` guardado é atualizado e o instante absoluto muda.
+- Primavera: uma hora inexistente (02:30) passa à primeira hora válida; nenhuma ocorrência se perde.
+- Outono: uma hora ambígua (02:30) usa a primeira ocorrência; não há duplicado.
+- Uma só ocorrência efetiva: a adiada e a regular nunca coexistem.
+- Uma ocorrência regular que chega antes da adiada substitui-a, e o alarme da regular é agendado mesmo que a adiada seja ignorada.
+- Concluir duas vezes não cria duas ocorrências futuras.
+- Concluir um lembrete pontual não deixa ocorrência futura.
+- O relógio recua; nenhuma ocorrência se perde nem duplica.
+- Dia-âncora 31 (P1): 31 → último dia do mês curto → 31.
+
+**Captura e dados**
+
+- Validação de URL: válido, inválido, sem esquema, texto à volta, entrada muito longa, `javascript:` e `mailto:` rejeitados com `invalid_url`.
+- Extração da partilha: `EXTRA_TEXT` preferido, recurso ao `EXTRA_HTML_TEXT` descodificado, primeiro URL `http(s)`, pontuação final removida, limite de 64 KiB rejeitado com `share_too_large`.
+- Serviços suportados: cada apex e subdomínio do FR-CAP-007 é aceite sem pedido; um host desconhecido devolve `NeedsDomainConfirmation`; cancelar não guarda nada e confirmar guarda; um caminho de navegação devolve `navigationWarning` e permite guardar.
+- Comparação de duplicados: espaços e caixa no esquema/domínio são equivalentes; caminho, query e fragmento não são; editar um link para um URL equivalente produz o mesmo aviso.
+- Texto partilhado sem URL preenche o campo Link e mostra `invalid_url`; texto acima de 64 KiB é rejeitado com `share_too_large`.
+- Campo Link manual acima de 64 KiB mostra `invalid_url` e não guarda.
+- A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` exige confirmação.
+- Criar, editar, eliminar e eliminar em cascata.
+- `reminders.createWithItem` cria item e lembrete numa só transação: uma falha a meio não deixa item sem lembrete.
+- `reminders.complete` faz commit ou rollback das duas tabelas em conjunto.
+- `items.insert` e `items.restoreAll` são internos e não são superfície de teste fora do dono.
+- Uma adiada posterior à regular é substituída quando a regular dispara; nunca chega a existir um alarme para a adiada, só o da regular.
+- `Item.status` só é escrito por `items`; um item concluído tem `effectiveLocal` nulo e `lastCompletedAt` preenchido.
+- Persistência depois da morte do processo.
+- Identificadores estáveis entre exportação e importação.
+
+**Notificações e recuperação**
+
+- Agendamento aproximado através da costura `Scheduler`.
+- Arranque, mudança de hora e mudança de fuso reconstroem o agendamento.
+- Uma ação de notificação antiga, com uma data efetiva que já não é a atual, não faz nada de errado.
+- Um alarme que dispara durante uma edição, adiamento, eliminação ou importação relê o estado e não executa uma ação obsoleta.
+- Permissão de notificações negada: a aplicação continua a guardar e a listar.
+- Falha ao agendar: o item e a ocorrência são preservados.
+- Uma notificação atrasada ou perdida não envia notificação de recuperação; a ocorrência fica atrasada na abertura seguinte.
+- O racional da notificação aparece antes do pedido do sistema quando o primeiro lembrete é criado; o canal é `reminders` com importância predefinida e privado no ecrã bloqueado.
+- Uma base de dados corrompida mostra o ecrã de recuperação; tentar novamente reabre o mesmo ficheiro; apagar exige confirmação explícita; cancelar mantém o ficheiro; a eliminação confirmada remove a base de dados e as preferências e devolve ao primeiro arranque; a aplicação nunca declara sucesso depois de falhar a abertura ou a eliminação.
+- `SQLITE_CORRUPT` ou `SQLITE_NOTADB` numa consulta abre o ecrã de recuperação; um erro de consulta normal mostra um erro de operação.
+- Uma falha ao apresentar a notificação mantém o alarme seguinte agendado.
+- Um alarme é cancelado depois de o processo morrer e reiniciar.
+
+**Backup**
+
+- A exportação cumpre o schema e o documento golden.
+- O nome sugerido é `riffs-AAAA-MM-DD-HHmm.json` com a hora local do dispositivo, e a exportação declara `application/json`.
+- Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
+- Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma, eliminando o ficheiro parcial e avisando quando a eliminação também falha.
+- O round-trip restaura itens, lembretes, regras e preferências.
+- JSON inválido, versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
+- O seletor de importação aceita `application/json` e `text/plain`; um documento válido é aceite independentemente do tipo MIME declarado.
+- Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` válido.
+- Um URL do backup acima de 64 KiB rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- A importação é atómica: uma falha a meio volta atrás.
+- A importação confirma os dados restaurados antes de reconstruir o agendamento; uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente sem duplicar alarmes.
+- Exportar e importar não correm em simultâneo com uma escrita que altere o conjunto exportado.
+
+**Interface**
+
+- Guardar abre o detalhe do novo lembrete.
+- Estado vazio, sem resultados, erro de validação e aviso de permissão.
+- Adiar mostra uma só data efetiva e mantém a regra.
+- Concluir mostra a próxima data regular ou o item concluído.
+- Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.

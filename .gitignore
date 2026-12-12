@@ -1,0 +1,57 @@
+# Private notes and real data: never commit
+temp/
+.env
+.env.*
+!.env.example
+secret.key
+*.pem
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local data folder
+/data/
+
+# Build output and dependencies
+/bin/
+/dist/
+/build/
+coverage/
+node_modules/
+
+# Android and Gradle
+.gradle/
+local.properties
+app/build/
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+*.log
+
+# Debate state files
+.adversarial/
+
+# Python (scripts de documentação/schema)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Kotlin/Gradle (além do bloco Android já existente)
+.kotlin/
+*.iml
+
+# Obsidian (editor)
+.obsidian/

@@ -1,0 +1,262 @@
+# Convenções do repositório
+
+> [English](../conventions.md)
+
+
+Regras para escrever código, dados, interfaces, commits e documentação, para o projeto ficar uniforme independentemente de quem — ou do quê — escreve a próxima alteração. O vocabulário está em [`CONTEXT.pt.md`](../../CONTEXT.pt.md), a estrutura em [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## 0. Como ler este documento
+
+Cada regra diz **o quê** fazer, **porquê** importa, um **exemplo** curto e **quem verifica**. Uma regra sem verificação automática é uma regra de revisão; a tabela de verificação da secção 7 lista-a.
+
+- **Precedência:** um ADR vence uma convenção; uma convenção vence o comportamento por omissão de uma ferramenta.
+- **Uma fonte por assunto:** este documento diz *como escrever*; [`ARCHITECTURE.md`](./ARCHITECTURE.md) diz *quais são os módulos*, [`data-model.md`](./data-model.md) diz *quais são os dados*, [`testing.md`](./testing.md) diz *como testar*, [`process.md`](./process.md) diz *como publicar*, e [`design-brief.md`](./design-brief.md)/[`ui-copy.md`](./ui-copy.md) dizem *como se vê e como fala*.
+- **Língua:** o inglês é canónico; [`conventions.md`](../conventions.md) é o original e este ficheiro é o espelho português. Ambos mudam no mesmo pull request.
+- **Alterar uma regra:** por pull request. Uma regra difícil de reverter também ganha um ADR.
+
+## 1. Código
+
+### 1.1 Nomes e visibilidade
+
+**Regra.** O código e os identificadores são em inglês e usam o identificador do `CONTEXT.pt.md` (`Item`, `Reminder`, `Occurrence`) ou um nome técnico de módulo listado em `ARCHITECTURE.md` (`capture`, `share`, `schedule`). Os pacotes são minúsculos (`items`, `reminders`, `recurrence`); um ficheiro tem o nome do tipo principal. Nada de `Manager`, `Service`, `Helper`, `Util`, `Common`.
+
+**Porquê.** O glossário é a linguagem partilhada; um nome pesquisável é mais barato do que um comentário.
+
+**Exemplo.** `reminders/PostponeOccurrence.kt`, não `ReminderManager.kt` nem `Utils.kt`.
+
+**Verificação.** regras de nomes do detekt e revisão.
+
+**Regra.** A visibilidade é `internal` por omissão. Um tipo ou função é `public` apenas quando é a fronteira do módulo descrita em `ARCHITECTURE.md`; tudo o resto fica dentro do módulo.
+
+**Porquê.** Um módulo profundo esconde os seus internos; uma superfície pública acidental torna-se um contrato.
+
+**Exemplo.** `internal data class ReminderRow`; `public fun postpone(itemId: ItemId, until: LocalDateTime): Result<Unit>`.
+
+**Verificação.** revisão.
+
+**Regra.** Todos os ficheiros Kotlin começam com `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+
+**Porquê.** A licença fica explícita ao nível do ficheiro e sobrevive a ser copiado para fora do repositório.
+
+**Exemplo.** A primeira linha de `reminders/PostponeOccurrence.kt` é o cabeçalho SPDX, antes da declaração do package.
+
+**Verificação.** cabeçalho de licença do Spotless.
+
+**Regra.** Os comentários explicam porquê, não o quê; uma interface pública diz o que o chamador precisa de saber. Não repetir o código em prosa.
+
+**Porquê.** Um comentário que repete o código envelhece mal; um comentário que explica uma decisão sobrevive a um refactor.
+
+**Verificação.** revisão.
+
+**Regra.** As dependências são passadas explicitamente, através do `AppContainer` ou de um construtor; sem estado global mutável e sem service locator. O estado de domínio vive no módulo dono.
+
+**Porquê.** Dependências explícitas são testáveis e tornam o grafo visível; um global esconde a costura e o tempo de vida.
+
+**Exemplo.** Um ViewModel recebe `Reminders` no construtor; não chama um `Reminders.instance` global.
+
+**Verificação.** revisão.
+
+**Regra.** Sem imports com wildcard. As APIs públicas declaram tipos explícitos e nunca expõem tipos de plataforma através da interface de um módulo; os valores locais podem usar inferência. Sem `!!`; usar `requireNotNull` ou `checkNotNull` com mensagem.
+
+**Porquê.** Fronteiras explícitas são legíveis e estáveis; `!!` transforma um bug numa falha sem contexto.
+
+**Exemplo.** `val id = requireNotNull(itemId) { "itemId" }`.
+
+**Verificação.** ktlint, detekt e revisão.
+
+### 1.2 Erros e resultados
+
+**Regra.** Um módulo devolve `Result<T>` com um `DomainError` selado; não lança exceções através da sua fronteira. Um adaptador apanha exceções da plataforma, traduz e relança `CancellationException`.
+
+**Porquê.** O chamador trata um conjunto fechado de erros; exceções da plataforma nunca entram no domínio.
+
+**Exemplo.**
+
+```kotlin
+sealed interface DomainError {
+    data object NotFound : DomainError
+    data object Storage : DomainError
+}
+
+fun get(id: ItemId): Result<Item>
+```
+
+**Verificação.** revisão e testes do módulo.
+
+**Regra.** Os logs são estruturados, com IDs de item e códigos estáveis; nunca URLs, títulos, notas, credenciais ou tokens.
+
+**Porquê.** Um log é copiado, partilhado e retido; dados pessoais nele não podem ser recuperados.
+
+**Exemplo.** `postpone item=8f3c code=storage`; nunca `postpone https://… "Discovery"`.
+
+**Verificação.** revisão e checklist de segurança.
+
+**Regra.** Os códigos de erro são estáveis, nunca renomeados nem reutilizados. A UI mapeia-os para chaves em [`ui-copy.md`](./ui-copy.md). Os erros nunca contêm URLs, títulos, notas, tokens ou conteúdo de ficheiros.
+
+**Porquê.** Um código é um contrato; dados pessoais num erro são uma fuga.
+
+**Verificação.** revisão e checklist de segurança.
+
+### 1.3 Corrotinas e Flow
+
+**Regra.** `suspend` para trabalho pontual; `Flow` para um fluxo. Expor `StateFlow<UiState>` à UI e `SharedFlow` para eventos pontuais. Sem `GlobalScope`; usar concorrência estruturada e deixar a cancelamento propagar-se.
+
+**Porquê.** O trabalho segue o ciclo de vida do chamador; o cancelamento não é um erro para engolir.
+
+**Exemplo.** Um ViewModel recolhe um `Flow` do repositório num `StateFlow` com `stateIn(viewModelScope, ...)`.
+
+**Verificação.** detekt e revisão.
+
+**Regra.** O tempo, o fuso e os identificadores vêm de `Clock`, `TimeZoneSource` e `IdGenerator` injetados. O código de domínio nunca chama `Instant.now()`, `System.currentTimeMillis()` ou `UUID.randomUUID()` diretamente.
+
+**Porquê.** Um relógio, fuso e ID controlados tornam os testes de recorrência e backup determinísticos.
+
+**Exemplo.** `class Postpone(private val clock: Clock, private val ids: IdGenerator)`.
+
+**Verificação.** revisão e testes do módulo.
+
+**Regra.** Os dispatchers são explícitos: `Dispatchers.IO` para disco e base de dados, `Dispatchers.Default` para CPU, `Dispatchers.Main` apenas para UI. Sem chamadas bloqueantes dentro de uma corrotina.
+
+**Porquê.** O dispatcher errado bloqueia a UI ou desperdiça threads.
+
+**Verificação.** revisão e Android lint.
+
+### 1.4 Compose
+
+**Regra.** Um `*Screen` por ecrã e um `*ViewModel` com um `UiState` imutável. Os composables são sem estado sempre que possível; o estado é elevado. Sem lógica de negócio, acesso a dados ou decisões de navegação dentro de um composable. Cada string visível vem de um recurso de string; cada estado principal tem uma preview.
+
+**Porquê.** Um ecrã torna-se uma função pura do estado; é testável e recompõe de forma previsível.
+
+**Exemplo.** `ReminderScreen(uiState, onPostpone, onComplete)`; o ViewModel possui os casos de uso.
+
+**Verificação.** Android lint, previews de Compose e revisão.
+
+### 1.5 Testes
+
+**Regra.** Um teste atravessa a interface do módulo. Usar Room real; falsos só nas costuras nomeadas em `ARCHITECTURE.md`. Controlar `Clock`, `TimeZoneSource` e `IdGenerator`; nunca esperar com sleeps. Uma correção de bug começa com um teste de regressão que falha. O nome do teste diz o comportamento.
+
+**Porquê.** A interface é o contrato; um teste determinístico prova a regra, não a máquina.
+
+**Exemplo.** `postponing_before_the_next_regular_keeps_one_effective_occurrence()`.
+
+**Verificação.** revisão e `make test`/`make connected-test`.
+
+## 2. Dados e migrações
+
+**Regra.** Room sobre SQLite; uma tabela por entidade; cada tabela tem um módulo dono. As chaves são strings UUID v4 e nunca mudam. Os instantes são UTC; os valores de hora de parede são `LocalDateTime` mais um `zoneId` IANA. Nunca guardar uma hora de parede sem o seu fuso.
+
+**Porquê.** Uma chave estável sobrevive ao backup e ao restauro; uma hora local sem fuso é ambígua.
+
+**Verificação.** revisão do schema e testes.
+
+**Regra.** Os dados de origem são mutáveis; os derivados são reconstruíveis. `Item`, `Reminder`, `RecurrenceRule` e `Preferences` são origem. O estado da ocorrência, a próxima data regular, o agendamento da notificação e o documento de backup são derivados. As escritas em várias tabelas correm numa só transação Room. Só o módulo dono escreve na sua tabela.
+
+**Porquê.** Um escritor e uma transação evitam estado a meio.
+
+**Verificação.** testes de integração e revisão.
+
+**Regra.** As migrações são numeradas a partir de `1`; uma migração publicada nunca é editada. Uma migração destrutiva exporta um backup e pede confirmação primeiro; se a exportação falhar, a migração não corre. Cada migração é testada contra uma base anonimizada.
+
+**Porquê.** Uma migração publicada é história; editá-la corrompe todas as cópias instaladas.
+
+**Verificação.** testes de migração e revisão.
+
+## 3. Interfaces públicas
+
+**Regra.** O único contrato público é o ficheiro de backup. Escrever primeiro [`api/backup.schema.json`](../../api/backup.schema.json), depois [`api.md`](./api.md). O JSON é UTF-8; os instantes são RFC 3339 UTC; os valores de hora de parede são ISO local mais `zoneId`; os IDs são strings UUID.
+
+**Porquê.** Um contrato escrito antes da implementação é o único que pode ser revisto.
+
+**Verificação.** `make schema-check` e revisão.
+
+**Regra.** Os códigos de erro são estáveis e documentados em [`api.md`](./api.md); a UI mapeia cada código para uma chave de `ui-copy.md`. Campos opcionais aditivos ficam no mesmo `schemaVersion`; remover, renomear, mudar o tipo ou mudar o significado sobe a versão. Uma versão desconhecida é rejeitada.
+
+**Porquê.** Um leitor nunca adivinha compatibilidade.
+
+**Verificação.** verificação do schema e revisão.
+
+**Regra.** Exportar e importar são idempotentes. A exportação falha sem ficheiro parcial acima de 5 MiB; a importação valida o schema e o estado semântico antes de substituir tudo, numa transação.
+
+**Porquê.** O backup do próprio utilizador tem de ser sempre restaurável.
+
+**Verificação.** testes de round-trip e de ficheiros inválidos.
+
+## 4. Interface
+
+**Regra.** Os tokens e componentes vivem em [`design-brief.md`](./design-brief.md); sem cor, espaçamento ou tipo fixos num ecrã. As strings vivem em [`ui-copy.md`](./ui-copy.md) e em recursos de string; a UX usa texto ilustrativo apenas. Os identificadores `SCR-*` vivem apenas na [`ux-specification.md`](./ux-specification.md).
+
+**Porquê.** Um dono por assunto; um ecrã não pode divergir do design system nem dos textos.
+
+**Verificação.** Android lint, `docs-check` e revisão.
+
+**Regra.** A acessibilidade faz parte do componente: alvos de 48 dp, contraste de 4,5:1, etiquetas TalkBack, texto a 200% e nenhum significado transmitido só pela cor.
+
+**Porquê.** Acessibilidade acrescentada depois é uma reescrita.
+
+**Verificação.** Android lint, varrimento de acessibilidade e revisão.
+
+## 5. Git e revisão
+
+**Regra.** Commits convencionais, limitados ao módulo: `feat(items): ...`, `fix(reminders): ...`. Um ramo curto por issue; `main` está sempre publicável; merge por squash. O título do pull request torna-se o commit do squash e é validado no CI; o corpo segue o template e leva a evidência de cada linha «Done when».
+
+**Porquê.** A história fica pesquisável e a mensagem do merge fica verdadeira.
+
+**Verificação.** verificação do título no CI, template de PR e revisão.
+
+**Regra.** A revisão é cega: quem revê vê o diff, a issue e os testes, não o raciocínio do autor. No máximo duas issues ativas ao mesmo tempo. Nenhum segredo, dado pessoal, exportação real ou ficheiro gerado entra no repositório.
+
+**Porquê.** A revisão cega apanha o que o autor racionalizou.
+
+**Verificação.** revisão e checklist de segurança.
+
+## 6. Documentação
+
+**Regra.** Presente, intemporal: sem linhas de estado, datas de decisão ou histórico de revisão, exceto o campo de estado do ADR (`Status`/`Estado`) e o `CHANGELOG.md`. Uma fonte por assunto; ligar ao dono. O mapa de donos está em [`traceability.md`](./traceability.md).
+
+**Porquê.** Um documento que registra a sua própria história fica falso no dia seguinte.
+
+**Verificação.** `docs-check` e revisão.
+
+**Regra.** Os identificadores são estáveis, únicos e nunca reutilizados. Um termo novo entra no [`CONTEXT.pt.md`](../../CONTEXT.pt.md) antes de qualquer outro ficheiro. Uma decisão difícil de reverter, surpreendente sem contexto e com um trade-off real ganha um ADR.
+
+**Porquê.** A rastreabilidade depende de identificadores que nunca mudam de significado.
+
+**Verificação.** `docs-check` e revisão.
+
+**Regra.** Os factos não confirmados escrevem-se como «não verificado» com a forma de os verificar; os exemplos usam dados sintéticos. O inglês é canónico; o espelho português muda no mesmo pull request. Os documentos públicos nunca ligam a documentos locais, e cada documento público tem uma troca de língua funcional.
+
+**Porquê.** Uma tradução atrasada torna-se uma segunda fonte em conflito; uma troca de língua quebrada é um beco sem saída.
+
+**Verificação.** `docs-check` e revisão.
+
+## 7. Verificação
+
+| Área | Regra | Verificação | Automática |
+|---|---|---|---|
+| Formatação | Estilo Kotlin/editorconfig | `make lint` (Spotless/ktlint) | Sim |
+| Análise estática | Regras detekt, `GlobalScope`, `!!` | `make lint` | Sim |
+| Android | Strings fixas, acessibilidade, manifesto | `make lint` (Android Lint) | Sim |
+| Docs | FILL, links, público/local, pares, troca de língua | `make docs-check` | Sim |
+| Contrato | Schema do backup e exemplo | `make schema-check` | Sim |
+| Testes | Unitários e de integração | `make test` | Sim |
+| Dispositivo | Testes instrumentados e de migração | `make connected-test` | Dispositivo |
+| Um escritor por tabela | Posse e transações | Teste de integração + revisão | Parcial |
+| Sem dados pessoais nos logs | Apenas IDs e códigos | Revisão + checklist de segurança | Não |
+| Nomes e visibilidade | Nomes do glossário, `internal` por omissão | detekt + revisão | Parcial |
+| Cabeçalho de licença | SPDX AGPL em todos os ficheiros Kotlin | `make lint` (Spotless) | Sim |
+| ADR necessário | Decisão difícil de reverter | Revisão | Não |
+| Auditoria de dependências | Version catalog, licenças | Checklist de release | Não |
+| Significado da tradução | O espelho PT diz o mesmo | Revisão | Não |
+
+## 8. Antes de abrir um pull request
+
+- `make check` passa.
+- Cada linha «Done when» tem um teste ou um registo.
+- O documento dono da alteração está atualizado, incluindo o espelho português.
+- Uma decisão difícil de reverter tem um ADR; caso contrário, o pull request diz porquê.
+- Nenhum segredo, dado pessoal ou exportação real está incluído.
+- O template do pull request está preenchido.
+
+## 9. Alterar estas regras
+
+Uma convenção muda por pull request. Se a alteração for difícil de reverter, surpreendente sem contexto e com um trade-off real, também ganha um ADR. Atualizar este ficheiro e [`conventions.md`](../conventions.md) no mesmo pull request; `make docs-check` tem de passar.

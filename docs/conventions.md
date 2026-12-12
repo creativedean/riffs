@@ -1,0 +1,262 @@
+# Repository conventions
+
+> [Português](pt/conventions.md)
+
+
+Rules for writing code, data, interfaces, commits and documentation, so the project stays uniform no matter who — or what — writes the next change. The vocabulary is in [`CONTEXT.md`](../CONTEXT.md), the structure in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+## 0. How to read this document
+
+Each rule states **what** to do, **why** it matters, a short **example**, and **who checks** it. A rule with no automated check is a review rule; the enforcement table in section 7 lists it.
+
+- **Precedence:** an ADR wins over a convention; a convention wins over a tool's default.
+- **One source per subject:** this document says *how to write*; [`ARCHITECTURE.md`](./ARCHITECTURE.md) says *what the modules are*, [`data-model.md`](./data-model.md) says *what the data is*, [`testing.md`](./testing.md) says *how to test*, [`process.md`](./process.md) says *how to release*, and [`design-brief.md`](./design-brief.md)/[`ui-copy.md`](./ui-copy.md) say *how it looks and speaks*.
+- **Language:** English is canonical; [`pt/conventions.md`](./pt/conventions.md) is the Portuguese mirror. Both change in the same pull request.
+- **Changing a rule:** by pull request. A hard-to-reverse rule also earns an ADR.
+
+## 1. Code
+
+### 1.1 Names and visibility
+
+**Rule.** Code and identifiers are English and use the `CONTEXT.md` identifier (`Item`, `Reminder`, `Occurrence`) or a technical module name listed in `ARCHITECTURE.md` (`capture`, `share`, `schedule`). Packages are lowercase (`items`, `reminders`, `recurrence`); a file is named after its primary type. No `Manager`, `Service`, `Helper`, `Util`, `Common`.
+
+**Why.** The glossary is the shared language; a searchable name is cheaper than a comment.
+
+**Example.** `reminders/PostponeOccurrence.kt`, not `ReminderManager.kt` or `Utils.kt`.
+
+**Check.** detekt naming rules and review.
+
+**Rule.** Visibility is `internal` by default. A type or function is `public` only when it is the module boundary described in `ARCHITECTURE.md`; everything else stays inside the module.
+
+**Why.** A deep module hides its internals; accidental public surface becomes a contract.
+
+**Example.** `internal data class ReminderRow`; `public fun postpone(itemId: ItemId, until: LocalDateTime): Result<Unit>`.
+
+**Check.** review.
+
+**Rule.** Every Kotlin file starts with `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+
+**Why.** The licence is explicit at file level and survives being copied out of the repository.
+
+**Example.** The first line of `reminders/PostponeOccurrence.kt` is the SPDX header, before the package declaration.
+
+**Check.** Spotless license header.
+
+**Rule.** Comments explain why, not what; a public interface says what a caller must know. Do not restate the code in prose.
+
+**Why.** A comment that repeats the code ages badly; a comment that explains a decision survives a refactor.
+
+**Check.** review.
+
+**Rule.** Dependencies are passed explicitly, through the `AppContainer` or a constructor; no mutable global state and no service locator. Domain state lives in the owning module.
+
+**Why.** Explicit dependencies are testable and make the graph visible; a global hides the seam and the lifetime.
+
+**Example.** A ViewModel receives `Reminders` in its constructor; it does not call a global `Reminders.instance`.
+
+**Check.** review.
+
+**Rule.** No wildcard imports. Public APIs declare explicit types and never expose platform types across a module interface; local values may use inference. No `!!`; use `requireNotNull` or `checkNotNull` with a message.
+
+**Why.** Explicit boundaries are readable and stable; `!!` turns a bug into a crash without context.
+
+**Example.** `val id = requireNotNull(itemId) { "itemId" }`.
+
+**Check.** ktlint, detekt and review.
+
+### 1.2 Errors and results
+
+**Rule.** A module returns `Result<T>` with a sealed `DomainError`; it does not throw across its boundary. An adapter catches platform exceptions, translates them and rethrows `CancellationException`.
+
+**Why.** The caller handles a closed set of errors; platform exceptions never leak into the domain.
+
+**Example.**
+
+```kotlin
+sealed interface DomainError {
+    data object NotFound : DomainError
+    data object Storage : DomainError
+}
+
+fun get(id: ItemId): Result<Item>
+```
+
+**Check.** review and module tests.
+
+**Rule.** Logs are structured, with item IDs and stable codes; never URLs, titles, notes, credentials or tokens.
+
+**Why.** A log is copied, shared and retained; personal data in it cannot be taken back.
+
+**Example.** `postpone item=8f3c code=storage`; never `postpone https://… "Discovery"`.
+
+**Check.** review and the security checklist.
+
+**Rule.** Error codes are stable, never renamed or reused. The UI maps them to keys in [`ui-copy.md`](./ui-copy.md). Errors never contain URLs, titles, notes, tokens or file contents.
+
+**Why.** A code is a contract; personal data in an error is a leak.
+
+**Check.** review and the security checklist.
+
+### 1.3 Coroutines and Flow
+
+**Rule.** `suspend` for one-shot work; `Flow` for a stream. Expose `StateFlow<UiState>` to the UI and `SharedFlow` for one-off events. No `GlobalScope`; use structured concurrency and let cancellation propagate.
+
+**Why.** Work follows the caller's lifetime; cancellation is not an error to swallow.
+
+**Example.** A ViewModel collects a repository `Flow` into `StateFlow` with `stateIn(viewModelScope, ...)`.
+
+**Check.** detekt and review.
+
+**Rule.** Time, time zone and identifiers come from injected `Clock`, `TimeZoneSource` and `IdGenerator`. Domain code never calls `Instant.now()`, `System.currentTimeMillis()` or `UUID.randomUUID()` directly.
+
+**Why.** A controlled clock, zone and ID make the recurrence and backup tests deterministic.
+
+**Example.** `class Postpone(private val clock: Clock, private val ids: IdGenerator)`.
+
+**Check.** review and module tests.
+
+**Rule.** Dispatchers are explicit: `Dispatchers.IO` for disk and database, `Dispatchers.Default` for CPU, `Dispatchers.Main` only for UI. No blocking calls inside a coroutine.
+
+**Why.** The wrong dispatcher blocks the UI or wastes threads.
+
+**Check.** review and Android lint.
+
+### 1.4 Compose
+
+**Rule.** One `*Screen` per screen and one `*ViewModel` with an immutable `UiState`. Composables are stateless where possible; state is hoisted. No business logic, data access or navigation decisions inside a composable. Every visible string comes from a string resource; every main state has a preview.
+
+**Why.** A screen becomes a pure function of state; it is testable and recomposes predictably.
+
+**Example.** `ReminderScreen(uiState, onPostpone, onComplete)`; the ViewModel owns the use cases.
+
+**Check.** Android lint, Compose previews and review.
+
+### 1.5 Tests
+
+**Rule.** A test crosses the module's interface. Use real Room storage; fake only at the seams named in `ARCHITECTURE.md`. Control `Clock`, `TimeZoneSource` and `IdGenerator`; never sleep. A bug fix starts with a failing regression test. A test name states the behaviour.
+
+**Why.** The interface is the contract; a deterministic test proves the rule, not the machine.
+
+**Example.** `postponing_before_the_next_regular_keeps_one_effective_occurrence()`.
+
+**Check.** review and `make test`/`make connected-test`.
+
+## 2. Data and migrations
+
+**Rule.** Room on SQLite; one table per entity; each table has one owning module. UUID v4 strings are the keys and never change. Instants are UTC; wall-clock values are `LocalDateTime` plus an IANA `zoneId`. Never store a wall-clock time without its zone.
+
+**Why.** A stable key survives backup and restore; a local time without a zone is ambiguous.
+
+**Check.** schema review and tests.
+
+**Rule.** Source data is mutable; derived data is rebuildable. `Item`, `Reminder`, `RecurrenceRule` and `Preferences` are source. Occurrence state, the next regular date, the notification schedule and the backup document are derived. Multi-table writes run in one Room transaction. Only the owning module writes its table.
+
+**Why.** One writer and one transaction prevent half-written state.
+
+**Check.** integration tests and review.
+
+**Rule.** Migrations are numbered from `1`; a published migration is never edited. A destructive migration exports a backup and asks for confirmation first; if the export fails, the migration does not run. Every migration is tested against an anonymised database.
+
+**Why.** A released migration is history; editing it corrupts every installed copy.
+
+**Check.** migration tests and review.
+
+## 3. Public interfaces
+
+**Rule.** The only public contract is the backup file. Write [`api/backup.schema.json`](../api/backup.schema.json) first, then [`api.md`](./api.md). JSON is UTF-8; instants are RFC 3339 UTC; wall-clock values are local ISO plus `zoneId`; IDs are UUID strings.
+
+**Why.** A contract written before the implementation is the only one that can be reviewed.
+
+**Check.** `make schema-check` and review.
+
+**Rule.** Error codes are stable and documented in [`api.md`](./api.md); the UI maps each code to a `ui-copy.md` key. Additive optional fields stay in the same `schemaVersion`; removing, renaming, retyping or changing meaning raises it. An unknown version is rejected.
+
+**Why.** A reader never guesses compatibility.
+
+**Check.** schema check and review.
+
+**Rule.** Export and import are idempotent. Export fails without a partial file above 5 MiB; import validates the schema and the semantic state before replacing anything, in one transaction.
+
+**Why.** The user's own backup must always be restorable.
+
+**Check.** round-trip and invalid-file tests.
+
+## 4. Interface
+
+**Rule.** Tokens and components live in [`design-brief.md`](./design-brief.md); no hard-coded colour, spacing or type on a screen. Strings live in [`ui-copy.md`](./ui-copy.md) and in string resources; the UX uses illustrative text only. `SCR-*` identifiers live only in [`ux-specification.md`](./ux-specification.md).
+
+**Why.** One owner per subject; a screen cannot drift from the design system or the copy.
+
+**Check.** Android lint, `docs-check` and review.
+
+**Rule.** Accessibility is part of the component: 48 dp targets, 4.5:1 contrast, TalkBack labels, text at 200%, and no meaning conveyed by colour alone.
+
+**Why.** Accessibility added later is a rewrite.
+
+**Check.** Android lint, accessibility scan and review.
+
+## 5. Git and review
+
+**Rule.** Conventional commits, scoped to the module: `feat(items): ...`, `fix(reminders): ...`. One short branch per issue; `main` is always publishable; squash merge. The pull request title becomes the squash commit and is validated in CI; the body follows the template and carries the evidence for each "Done when" line.
+
+**Why.** History stays searchable and the merge message stays true.
+
+**Check.** CI title check, PR template and review.
+
+**Rule.** Review is blind: the reviewer sees the diff, the issue and the tests, not the reasoning of the author. At most two issues are active at once. No secrets, personal data, real exports or generated files enter the repository.
+
+**Why.** Blind review catches what the author rationalised away.
+
+**Check.** review and the security checklist.
+
+## 6. Documentation
+
+**Rule.** Present tense, timeless: no status lines, decision dates or revision history, except the ADR status field (`Status`/`Estado`) and `CHANGELOG.md`. One source per subject; link to the owner. The owner map is in [`traceability.md`](./traceability.md).
+
+**Why.** A document that records its own history becomes false the next day.
+
+**Check.** `docs-check` and review.
+
+**Rule.** Identifiers are stable, unique and never reused. A new term enters [`CONTEXT.md`](../CONTEXT.md) before any other file. A decision that is hard to reverse, surprising without context and a real trade-off earns an ADR.
+
+**Why.** Traceability depends on identifiers that never change meaning.
+
+**Check.** `docs-check` and review.
+
+**Rule.** Unconfirmed facts are marked "unverified" with how to verify them; examples use synthetic data. English is canonical; the Portuguese mirror changes in the same pull request. Public documents never link to local-only documents, and every public document has a working language switch.
+
+**Why.** A translation that lags becomes a second, conflicting source; a broken language switch is a dead end.
+
+**Check.** `docs-check` and review.
+
+## 7. Enforcement
+
+| Area | Rule | Check | Automated |
+|---|---|---|---|
+| Formatting | Kotlin/editorconfig style | `make lint` (Spotless/ktlint) | Yes |
+| Static analysis | Detekt rules, `GlobalScope`, `!!` | `make lint` | Yes |
+| Android | Hard-coded strings, accessibility, manifest | `make lint` (Android Lint) | Yes |
+| Docs | FILL, links, public/local, pairs, language switch | `make docs-check` | Yes |
+| Contract | Backup schema and example | `make schema-check` | Yes |
+| Tests | Unit and integration | `make test` | Yes |
+| Device | Instrumented and migration tests | `make connected-test` | Device |
+| One writer per table | Ownership and transactions | Integration test + review | Partial |
+| No personal data in logs | IDs and codes only | Review + security checklist | No |
+| Naming and visibility | Glossary names, internal by default | detekt + review | Partial |
+| Licence header | SPDX AGPL in every Kotlin file | `make lint` (Spotless) | Yes |
+| ADR required | Hard-to-reverse decision | Review | No |
+| Dependency audit | Version catalog, licences | Release checklist | No |
+| Translation meaning | PT mirror says the same | Review | No |
+
+## 8. Before opening a pull request
+
+- `make check` passes.
+- Each "Done when" line has a test or a recorded check.
+- The document that owns the change is updated, including the Portuguese mirror.
+- A hard-to-reverse decision has an ADR; otherwise the pull request says why not.
+- No secret, personal data or real export is included.
+- The pull request template is filled in.
+
+## 9. Changing these rules
+
+A convention changes by pull request. If the change is hard to reverse, surprising without context and a real trade-off, it also gets an ADR. Update this file and [`pt/conventions.md`](./pt/conventions.md) in the same pull request; `make docs-check` must pass.

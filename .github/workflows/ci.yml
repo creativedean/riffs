@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install schema validator
+        run: python3 -m pip install -r scripts/requirements.txt
+
+      - name: Validate pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" | grep -Eq '^(feat|fix|docs|refactor|test|chore|perf|build|ci|style|revert)(\([a-z0-9-]+\))?: .+' \
+            || { echo "Use a conventional pull request title, for example: feat(items): ..."; exit 1; }
+
+      - name: Check
+        run: |
+          # Before 0.1.0 there is no Gradle wrapper; the only
+          # executable gate is the documentation check. After it, run everything.
+          if [ -x ./gradlew ]; then
+            make check
+          else
+            make docs-check schema-check
+          fi
