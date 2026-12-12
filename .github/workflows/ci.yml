@@ -55,6 +55,6 @@ jobs:
 
       - name: Check
         run: |
-          # The secret scan runs in its own job. Until the quality gates (format, detekt,
-          # Android Lint) are wired, run the gates that exist; they join `make check` later.
-          make docs-check schema-check test
+          # The secret scan runs in its own job (the gitleaks action); every other gate of
+          # `make check` runs here.
+          make docs-check schema-check lint test

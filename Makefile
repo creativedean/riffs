@@ -1,6 +1,5 @@
 # Stack entry points. Keep the names: agents and CI call them.
-# The wrapper is in place; `fmt` and `lint` start working when the quality gates
-# (Spotless, detekt, Android Lint) are wired in the 0.1.0 quality-gates slice.
+# Quality gates: Kotlin warnings as errors, Spotless/ktlint, detekt and Android Lint.
 
 .PHONY: help docs-check schema-check secrets check test lint fmt build run connected-test
 
@@ -19,8 +18,8 @@ secrets:         ## scan the working tree for committed secrets (needs gitleaks)
 fmt:             ## apply formatting
 	@./gradlew spotlessApply
 
-lint:            ## format check, static analysis and Android lint
-	@./gradlew spotlessCheck detekt lint
+lint:            ## format check, static analysis (with type resolution) and Android lint
+	@./gradlew spotlessCheck detekt detektMain detektTest lint
 
 test:            ## unit and integration tests
 	@./gradlew testDebugUnitTest
@@ -34,6 +33,5 @@ build:           ## build the debug APK
 run:             ## install and run the debug app
 	@./gradlew installDebug
 
-# The one command run before every commit. Until the quality gates exist, it runs only
-# the gates that work; `lint` joins it with them.
-check: docs-check schema-check secrets test
+# The one command run before every commit.
+check: docs-check schema-check secrets lint test
