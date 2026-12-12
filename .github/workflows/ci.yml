@@ -55,10 +55,6 @@ jobs:
 
       - name: Check
         run: |
-          # Before 0.1.0 there is no Gradle wrapper; the only
-          # executable gate is the documentation check. After it, run everything.
-          if [ -x ./gradlew ]; then
-            make check
-          else
-            make docs-check schema-check
-          fi
+          # The secret scan runs in its own job. Until the quality gates (format, detekt,
+          # Android Lint) are wired, run the gates that exist; they join `make check` later.
+          make docs-check schema-check test

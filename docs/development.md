@@ -16,7 +16,7 @@ How to run, build, test and debug Riffs on a clean machine.
 - `gitleaks` on the path for `make secrets`.
 - No environment variables and no secrets.
 
-The Gradle wrapper and the Android project are created in 0.1.0. The wrapper is versioned and pins Gradle; AGP, Kotlin and library versions are pinned when the project is created, in `gradle/libs.versions.toml`. Use the latest stable compatible versions, JDK 17, `minSdk` 26, the latest stable supported `compileSdk` and `targetSdk = compileSdk`. The commands below are the contract that milestone must fulfil.
+The Gradle wrapper is versioned and pins Gradle with its checksum; AGP, Kotlin, KSP and library versions live in `gradle/libs.versions.toml`. The project is one `:app` module with the packages in [`ARCHITECTURE.md`](./ARCHITECTURE.md); the manifest disables Android auto-backup and `data_extraction_rules.xml` excludes every domain. Spotless, detekt and Android Lint are declared in the catalog and wired later in 0.1.0, so `make fmt` and `make lint` do not run yet and `make check` runs docs, backup schema, secret scan and unit tests. The commands below are the contract that milestone must fulfil.
 
 ## First run
 
