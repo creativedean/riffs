@@ -52,7 +52,7 @@ O GitHub Actions corre em cada pull request e em cada push para `main`:
 4. O job `secrets` verifica segredos com gitleaks em `.github/workflows/ci.yml`.
 5. `make check` (docs, schema do backup, verificação de segredos, formato, lint e testes unitários).
 
-Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Antes de o Gradle wrapper existir, os passos executáveis são `make docs-check schema-check` mais o job `secrets`.
+Numa tag `v*`, o workflow corre o mesmo `make check`. O APK assinado é construído localmente pelo mantenedor, porque a chave de assinatura nunca entra no CI. O workflow falha se `make check` ou a verificação de segredos falhar. Com o wrapper no lugar, o passo de verificação do CI corre `make docs-check schema-check test` ao lado do job `secrets`; formatação e lint juntam-se a ele, e o passo passa a ser `make check`, quando os gates de qualidade forem ligados em 0.1.0.
 
 O CodeQL e o `dependency-review` ficam adiados enquanto o repositório for privado sem GitHub Code Security; regressam quando o repositório for público ou a funcionalidade estiver disponível. O Dependabot continua a propor atualizações do Gradle e das Actions.
 

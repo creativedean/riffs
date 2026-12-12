@@ -16,7 +16,7 @@ Como correr, construir, testar e depurar o Riffs numa máquina limpa.
 - `gitleaks` no path para `make secrets`.
 - Sem variáveis de ambiente e sem segredos.
 
-O Gradle wrapper e o projeto Android são criados em 0.1.0. O wrapper é versionado e fixa o Gradle; as versões de AGP, Kotlin e bibliotecas são fixadas quando o projeto é criado, em `gradle/libs.versions.toml`. Usar as últimas versões estáveis compatíveis, JDK 17, `minSdk` 26, o `compileSdk` estável mais recente suportado e `targetSdk = compileSdk`. Os comandos abaixo são o contrato que esse marco tem de cumprir.
+O Gradle wrapper é versionado e fixa o Gradle com o seu checksum; as versões de AGP, Kotlin, KSP e bibliotecas vivem em `gradle/libs.versions.toml`. O projeto é um único módulo `:app` com os pacotes de [`ARCHITECTURE.md`](./ARCHITECTURE.md); o manifesto desativa o backup automático do Android e `data_extraction_rules.xml` exclui todos os domínios. Spotless, detekt e Android Lint estão declarados no catálogo e são ligados mais tarde em 0.1.0, por isso `make fmt` e `make lint` ainda não correm e `make check` corre docs, schema do backup, verificação de segredos e testes unitários. Os comandos abaixo são o contrato que esse marco tem de cumprir.
 
 ## Primeira execução
 
