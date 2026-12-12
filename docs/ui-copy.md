@@ -66,6 +66,8 @@ The glossary defines the term; this table translates it for the interface.
 
 ## 5. Strings
 
+Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `snake_case` with an area prefix (`app_`, `nav_`, `action_`, `field_`, `group_`, `settings_`, `recurrence_chip_`).
+
 | Key | Text | Where it is used |
 |---|---|---|
 | `app_name` | Riffs | Launcher, title |

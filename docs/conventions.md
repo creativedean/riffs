@@ -353,6 +353,38 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** `make test` (architecture test) or `make lint` (detekt fallback).
 
+### 1.18 Naming
+
+**Rule.** This table is the single reference for names. Code, data, interface copy, tests and Git use it; where `CONTEXT.md` defines a term, the term wins over a synonym.
+
+| Element | Convention | Example |
+|---|---|---|
+| Package | Lowercase, no underscores; plural for a collection of entities, singular for a role or technical module from `ARCHITECTURE.md` | `items`, `reminders`, `recurrence`, `capture` |
+| File | The primary type's name; one public type per file | `PostponeOccurrence.kt` |
+| Class, interface, object | `PascalCase` noun; no `Manager`, `Service`, `Helper`, `Util`, `Common` | `Reminder`, `Scheduler` |
+| Function, property | `camelCase`; a verb for a function, a noun for a property | `postpone(...)`, `effectiveLocal` |
+| Boolean | `is`, `has` or `can` prefix | `isPostponed`, `hasDueDate` |
+| Constant | `SCREAMING_SNAKE_CASE` for `const val` and immutable top-level values | `SUBSCRIBE_TIMEOUT_MS` |
+| Generic type parameter | One uppercase letter; add a word only when several are in play | `T`, `K`, `V` |
+| Composable | `PascalCase` noun; one `*Screen` and one `*ViewModel` per screen | `ReminderCard`, `CaptureScreen`, `CaptureViewModel` |
+| DAO, entity, DTO | `*Dao`, `*Entity`, `*Dto` | `ItemDao`, `ReminderEntity`, `ItemDto` |
+| Migration | `Schema<from>To<to>Migration`; Room schema files are `<version>.json` | `Schema1To2Migration`; `app/schemas/<database>/2.json` |
+| Preview | `*Preview` | `CaptureScreenPreview` |
+| Test | `snake_case`, describing the behaviour; no backticks with spaces, because instrumented tests cannot run them | `postpone_moves_the_effective_date_forward` |
+| Resource key | `snake_case` with an area prefix from [`ui-copy.md`](./ui-copy.md) | `action_paste`, `field_name`, `settings_theme`, `recurrence_chip_daily` |
+| Table, column | Table plural `snake_case`; column `camelCase`, matching the property and the JSON field | `items`, `recurrence_rules`; `itemId`, `effectiveLocal` |
+| JSON field | `camelCase` | `schemaVersion`, `exportedAt` |
+| Branch | `<type>/<issue>-<slug>`, lowercase and hyphenated | `feat/pao-123-naming-rules` |
+| Commit | Conventional commit with a module scope | `docs(conventions): add naming rules` |
+
+**Rule.** Abbreviations keep normal word case: `Id`, `Url`, `Ui`, never `ID`, `URL`, `UI`. Enum entries are `SCREAMING_SNAKE_CASE` and each persisted `String` value is declared explicitly, so renaming an entry never changes the stored value. The suffix list is closed — `*Screen`, `*ViewModel`, `*Dao`, `*Entity`, `*Dto`, `*Migration`, `*Preview`; a new suffix needs a rule here first.
+
+**Why.** One table ends the naming debate, keeps search predictable, and stops a stored value from changing when a symbol is renamed.
+
+**Example.** `@JvmInline value class ItemId(val value: UUID)`; `enum class Status { ACTIVE("active"), COMPLETED("completed") }`.
+
+**Check.** detekt/ktlint naming rules in `make lint` from 0.1.0, with no baselines; resource keys, schema names and branches by review.
+
 ## 2. Data and migrations
 
 **Rule.** Room on SQLite; one table per entity; each table has one owning module. UUID v4 strings are the keys and never change. Instants are UTC; wall-clock values are `LocalDateTime` plus an IANA `zoneId`. Never store a wall-clock time without its zone.
@@ -472,7 +504,7 @@ fun get(id: ItemId): Result<Item>
 | Device | Instrumented and migration tests | `make connected-test` | Device |
 | One writer per table | Ownership and transactions | Integration test + review | Partial |
 | No personal data in logs | IDs and codes only | Review + security checklist | No |
-| Naming and visibility | Glossary names, internal by default | detekt + review | Partial |
+| Naming and visibility | Naming table (§1.18), glossary names, internal by default | detekt/ktlint + review | Partial |
 | Licence header | SPDX AGPL in every Kotlin file | `make lint` (Spotless) | Yes |
 | ADR required | Hard-to-reverse decision | Review | No |
 | Dependency audit | Version catalog, licences | Release checklist | No |

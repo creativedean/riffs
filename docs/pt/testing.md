@@ -36,6 +36,8 @@ Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os es
 
 O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 
+Os nomes dos testes seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case`, a descrever o comportamento, sem backticks nem espaços para que os testes instrumentados também os executem.
+
 ## 3. Fixtures
 
 Pequenas, representativas e **anonimizadas**. Dados reais nunca entram no repositório.

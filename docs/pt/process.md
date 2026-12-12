@@ -36,7 +36,7 @@ Como se contribui, versiona, constrói, publica e suporta o Riffs. Ver também [
 ## 3. Ramos e revisão
 
 - `main` está sempre publicável e protegido: o CI tem de passar.
-- Ramos curtos, integrados por pull request com squash.
+- Ramos curtos com o nome `<tipo>/<issue>-<slug>` em minúsculas e com hífenes (por exemplo `feat/pao-123-naming-rules`), integrados por pull request com squash.
 - Uma issue, um ramo, um agente, um pull request.
 - Manter o diff em cerca de 400 linhas alteradas ou menos; dividir alterações maiores ou justificá-las no corpo do pull request.
 - A revisão é cega: quem revê vê o diff, a issue e os testes.

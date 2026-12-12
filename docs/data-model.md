@@ -132,6 +132,8 @@ This section describes the technical derivation; the product behaviour is in the
 
 ## 5. Migrations and backup
 
+Table names are plural `snake_case` and columns are `camelCase`, following [`conventions.md`](./conventions.md) §1.18.
+
 - The Room schema version starts at `1`. Migrations are numbered, tested against an anonymised database, and a published migration is never edited.
 - Room exports its schema to `app/schemas/` (`exportSchema = true`), and that directory is versioned. A schema change is reviewed as code. Migrations use `room-testing`; `fallbackToDestructiveMigration` is never used.
 - Until import is available (0.6.0), migrations are additive only; a destructive migration blocks the release. From 0.6.0, a destructive migration is not run inside the database open: at startup the application detects it, exports a backup and asks for confirmation; only then does it reopen with the migration. If the export fails, it keeps the old schema and shows `export_error`.

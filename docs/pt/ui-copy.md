@@ -66,6 +66,8 @@ O glossário define o termo; esta tabela traduz para a interface.
 
 ## 5. Strings
 
+As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case` com prefixo de área (`app_`, `nav_`, `action_`, `field_`, `group_`, `settings_`, `recurrence_chip_`).
+
 | Chave | Texto | Onde é usada |
 |---|---|---|
 | `app_name` | Riffs | Ecrã inicial, título |

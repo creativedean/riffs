@@ -353,6 +353,38 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** `make test` (teste de arquitetura) ou `make lint` (alternativa detekt).
 
+### 1.18 Nomenclatura
+
+**Regra.** Esta tabela é a referência única para os nomes. O código, os dados, os textos da interface, os testes e o Git seguem-na; quando o `CONTEXT.pt.md` define um termo, o termo vence um sinónimo.
+
+| Elemento | Convenção | Exemplo |
+|---|---|---|
+| Pacote | Minúsculas, sem underscores; plural para uma coleção de entidades, singular para um papel ou módulo técnico do `ARCHITECTURE.md` | `items`, `reminders`, `recurrence`, `capture` |
+| Ficheiro | O nome do tipo principal; um tipo público por ficheiro | `PostponeOccurrence.kt` |
+| Classe, interface, objeto | `PascalCase`, um substantivo; sem `Manager`, `Service`, `Helper`, `Util`, `Common` | `Reminder`, `Scheduler` |
+| Função, propriedade | `camelCase`; um verbo para a função, um substantivo para a propriedade | `postpone(...)`, `effectiveLocal` |
+| Booleano | Prefixo `is`, `has` ou `can` | `isPostponed`, `hasDueDate` |
+| Constante | `SCREAMING_SNAKE_CASE` para `const val` e valores imutáveis de topo | `SUBSCRIBE_TIMEOUT_MS` |
+| Parâmetro de tipo genérico | Uma letra maiúscula; acrescentar uma palavra só quando houver vários | `T`, `K`, `V` |
+| Composable | `PascalCase`, um substantivo; um `*Screen` e um `*ViewModel` por ecrã | `ReminderCard`, `CaptureScreen`, `CaptureViewModel` |
+| DAO, entidade, DTO | `*Dao`, `*Entity`, `*Dto` | `ItemDao`, `ReminderEntity`, `ItemDto` |
+| Migração | `Schema<from>To<to>Migration`; os ficheiros de esquema Room são `<versão>.json` | `Schema1To2Migration`; `app/schemas/<base>/2.json` |
+| Preview | `*Preview` | `CaptureScreenPreview` |
+| Teste | `snake_case`, a descrever o comportamento; sem backticks com espaços, porque os testes instrumentados não os conseguem executar | `postpone_moves_the_effective_date_forward` |
+| Chave de recurso | `snake_case` com prefixo de área do [`ui-copy.md`](./ui-copy.md) | `action_paste`, `field_name`, `settings_theme`, `recurrence_chip_daily` |
+| Tabela, coluna | Tabela em `snake_case` plural; coluna em `camelCase`, igual à propriedade e ao campo JSON | `items`, `recurrence_rules`; `itemId`, `effectiveLocal` |
+| Campo JSON | `camelCase` | `schemaVersion`, `exportedAt` |
+| Ramo | `<tipo>/<issue>-<slug>`, minúsculas e com hífenes | `feat/pao-123-naming-rules` |
+| Commit | Commit convencional com escopo de módulo | `docs(conventions): add naming rules` |
+
+**Regra.** As abreviaturas mantêm a caixa normal da palavra: `Id`, `Url`, `Ui`, nunca `ID`, `URL`, `UI`. As entradas de enum são `SCREAMING_SNAKE_CASE` e cada valor `String` persistido é declarado explicitamente, para que renomear uma entrada nunca mude o valor guardado. A lista de sufixos é fechada — `*Screen`, `*ViewModel`, `*Dao`, `*Entity`, `*Dto`, `*Migration`, `*Preview`; um sufixo novo exige primeiro uma regra aqui.
+
+**Porquê.** Uma tabela termina a discussão de nomes, mantém a pesquisa previsível e impede que um valor guardado mude quando um símbolo é renomeado.
+
+**Exemplo.** `@JvmInline value class ItemId(val value: UUID)`; `enum class Status { ACTIVE("active"), COMPLETED("completed") }`.
+
+**Verificação.** regras de nomenclatura do detekt/ktlint em `make lint` a partir de 0.1.0, sem baselines; chaves de recursos, nomes de esquema e ramos por revisão.
+
 ## 2. Dados e migrações
 
 **Regra.** Room sobre SQLite; uma tabela por entidade; cada tabela tem um módulo dono. As chaves são strings UUID v4 e nunca mudam. Os instantes são UTC; os valores de hora de parede são `LocalDateTime` mais um `zoneId` IANA. Nunca guardar uma hora de parede sem o seu fuso.
@@ -472,7 +504,7 @@ fun get(id: ItemId): Result<Item>
 | Dispositivo | Testes instrumentados e de migração | `make connected-test` | Dispositivo |
 | Um escritor por tabela | Posse e transações | Teste de integração + revisão | Parcial |
 | Sem dados pessoais nos logs | Apenas IDs e códigos | Revisão + checklist de segurança | Não |
-| Nomes e visibilidade | Nomes do glossário, `internal` por omissão | detekt + revisão | Parcial |
+| Nomes e visibilidade | Tabela de nomenclatura (§1.18), nomes do glossário, `internal` por omissão | detekt/ktlint + revisão | Parcial |
 | Cabeçalho de licença | SPDX AGPL em todos os ficheiros Kotlin | `make lint` (Spotless) | Sim |
 | ADR necessário | Decisão difícil de reverter | Revisão | Não |
 | Auditoria de dependências | Version catalog, licenças | Checklist de release | Não |

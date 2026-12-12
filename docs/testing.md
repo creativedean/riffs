@@ -36,6 +36,8 @@ Migration tests use `room-testing` and `MigrationTestHelper` against the schemas
 
 The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 
+Test names follow the naming table in [`conventions.md`](./conventions.md) §1.18: `snake_case`, describing the behaviour, without backticks or spaces so that instrumented tests run them too.
+
 ## 3. Fixtures
 
 Small, representative and **anonymised**. Real data never enters the repository.

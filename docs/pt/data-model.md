@@ -135,6 +135,8 @@ Esta secção descreve a derivação técnica; o comportamento de produto está 
 
 ## 5. Migrações e backup
 
+Os nomes das tabelas são `snake_case` no plural e as colunas são `camelCase`, seguindo a [`conventions.md`](./conventions.md) §1.18.
+
 - A versão do esquema Room começa em `1`. As migrações são numeradas, testadas contra uma base anonimizada, e uma migração publicada nunca é editada.
 - O Room exporta o esquema para `app/schemas/` (`exportSchema = true`), e esse diretório é versionado. Uma alteração de esquema é revista como código. As migrações usam `room-testing`; `fallbackToDestructiveMigration` nunca é usado.
 - Até a importação existir (0.6.0), as migrações são apenas aditivas; uma migração destrutiva bloqueia a release. A partir de 0.6.0, uma migração destrutiva não corre dentro da abertura da base de dados: no arranque, a aplicação deteta-a, exporta um backup e pede confirmação; só depois volta a abrir com a migração. Se a exportação falhar, mantém o esquema antigo e mostra `export_error`.

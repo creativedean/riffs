@@ -36,7 +36,7 @@ How Riffs is contributed to, versioned, built, released and supported. See also 
 ## 3. Branches and review
 
 - `main` is always publishable and protected: CI must pass.
-- Short branches, integrated by pull request with squash.
+- Short branches named `<type>/<issue>-<slug>` in lowercase and hyphens (for example `feat/pao-123-naming-rules`), integrated by pull request with squash.
 - One issue, one branch, one agent, one pull request.
 - Keep the diff at or below roughly 400 changed lines; split a larger change or justify it in the pull request body.
 - Review is blind: the reviewer sees the diff, the issue and the tests.
