@@ -14,4 +14,22 @@
     <string name="list_error">Não foi possível carregar os lembretes. Tenta novamente.</string>
     <string name="retry">Tentar novamente</string>
     <string name="opening_data">A abrir os teus dados…</string>
+
+    <!-- Create form. Keys and text follow docs/ui-copy.md. -->
+    <string name="save">Guardar lembrete</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">OK</string>
+    <string name="field_link">Link</string>
+    <string name="field_date">Data</string>
+    <string name="field_time">Hora</string>
+    <string name="invalid_url">Este link não parece ser válido. Verifica o endereço e tenta novamente.</string>
+    <string name="link_required">Indica o link.</string>
+    <string name="date_required">Escolhe uma data.</string>
+    <string name="time_invalid">Indica uma hora válida, entre 00:00 e 23:59.</string>
+    <string name="past_date">Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou.</string>
+    <string name="save_error">Não foi possível guardar o lembrete. Tenta novamente.</string>
+    <string name="navigation_warning">Este link parece ser uma página inicial ou de pesquisa. Podes guardá-lo na mesma.</string>
+    <string name="domain_unknown_title">Este serviço não está na lista de serviços suportados.</string>
+    <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
+    <string name="domain_unknown_confirm">Guardar mesmo assim</string>
 </resources>

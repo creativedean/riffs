@@ -147,6 +147,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `share_too_large_title` | Partilha demasiado grande | Partilha |
 | `share_too_large` | O texto partilhado é demasiado grande para ser tratado. Copia apenas o link e tenta novamente. | Partilha |
 | `past_date` | Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou. | Validação |
+| `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Validação |
 | `save_success` | Lembrete guardado. | Confirmação |
 | `save_changes` | Guardar alterações | Editar |
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edição |
