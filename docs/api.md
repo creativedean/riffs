@@ -45,7 +45,7 @@ Not applicable. The file is chosen by the user through Android's Storage Access 
 - **Errors:** `io_error`, `file_too_large`. If the document exceeds 5 MiB, the export fails and does not write a partial file. The UI maps these to `export_error` and `export_too_large`; when a partial file may remain, it also shows `export_partial_warning`.
 - **Idempotent:** yes; the same state produces the same document, except `exportedAt`. Arrays are sorted by stable ID (items by `id`, reminders by `itemId`, rules by `id`).
 
-The document includes `items`, `reminders`, `recurrenceRules` and `preferences`. It does not include the notification schedule or occurrence history.
+The document includes `items`, `reminders`, `recurrenceRules` and `preferences`. It does not include the notification schedule or occurrence history. Until recurrence rules and preferences are persisted, an export carries an empty `recurrenceRules` array and the documented default `preferences`.
 
 ### Import
 

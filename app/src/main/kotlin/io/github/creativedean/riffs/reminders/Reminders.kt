@@ -52,4 +52,7 @@ internal class Reminders(
     suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
     suspend fun delete(itemId: String): Boolean = items.delete(itemId)
+
+    /** Read-only snapshot for the backup export; only the `backup` module calls it. */
+    suspend fun readAll(): List<ReminderEntity> = database.reminderDao().readAll()
 }

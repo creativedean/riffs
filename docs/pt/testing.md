@@ -52,7 +52,7 @@ Não verificado: o modelo exato do dispositivo de referência dos orçamentos de
 
 ## 4. Ficheiros golden
 
-O JSON golden passará a viver em `app/src/test/resources/golden/` quando o primeiro golden for acrescentado. Um ficheiro golden só é regenerado por um comando explícito, e o diff é revisto como código. O schema em `api/backup.schema.json` valida todos os documentos golden.
+O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só é regenerado por um comando explícito, e o diff é revisto como código. O schema em `api/backup.schema.json` valida todos os documentos golden no `make schema-check`.
 
 ## 5. Execução
 

@@ -16,6 +16,10 @@ internal interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :itemId")
     suspend fun find(itemId: String): ItemEntity?
 
+    /** Stable snapshot order for the backup document (docs/api.md §4). */
+    @Query("SELECT * FROM items ORDER BY id")
+    suspend fun readAll(): List<ItemEntity>
+
     @Query("DELETE FROM items WHERE id = :itemId")
     suspend fun delete(itemId: String): Int
 }

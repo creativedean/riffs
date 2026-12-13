@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.backup
+
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.Reminders
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [BACKUP_TEST_SDK])
+class BackupExportTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var items: Items
+    private lateinit var reminders: Reminders
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        items = Items(database, CREATE_CLOCK, IdGenerator { ITEM_ID })
+        reminders = Reminders(database, items, CREATE_CLOCK)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun export_matches_the_golden_document() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway()
+
+            val result = backup(gateway).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.Success)
+            assertThat(
+                parse(requireNotNull(gateway.written)),
+            ).isEqualTo(parse(golden("golden/backup-1.json").toByteArray()))
+        }
+
+    @Test
+    fun export_sorts_items_and_reminders_by_stable_id() =
+        runBlocking {
+            val generated = ArrayDeque(listOf(ITEM_ID_2, ITEM_ID_1))
+            val ordered =
+                Reminders(
+                    database,
+                    Items(database, CREATE_CLOCK, IdGenerator { generated.removeFirst() }),
+                    CREATE_CLOCK,
+                )
+            ordered.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            ordered.createWithItem(URL_2, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway()
+
+            val result = Backup(items, ordered, EXPORT_CLOCK, gateway).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.Success)
+            val document = parse(requireNotNull(gateway.written)).jsonObject
+            assertThat(
+                document["items"]!!.jsonArray.map {
+                    it.jsonObject
+                        .getValue("id")
+                        .jsonPrimitive.content
+                },
+            ).containsExactly(ITEM_ID_1, ITEM_ID_2)
+                .inOrder()
+            assertThat(
+                document["reminders"]!!.jsonArray.map {
+                    it.jsonObject
+                        .getValue("itemId")
+                        .jsonPrimitive.content
+                },
+            ).containsExactly(ITEM_ID_1, ITEM_ID_2)
+                .inOrder()
+        }
+
+    @Test
+    fun export_writes_utc_instants_and_wall_clock_without_offset() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway()
+
+            backup(gateway).export(DESTINATION)
+
+            val document = parse(requireNotNull(gateway.written)).jsonObject
+            val item = document["items"]!!.jsonArray.single().jsonObject
+            val reminder = document["reminders"]!!.jsonArray.single().jsonObject
+            assertThat(item.getValue("createdAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
+            assertThat(reminder.getValue("effectiveLocal").jsonPrimitive.content).isEqualTo("2026-11-22T09:00:00")
+            assertThat(reminder.getValue("zoneId").jsonPrimitive.content).isEqualTo("Europe/Lisbon")
+        }
+
+    @Test
+    fun export_includes_the_derived_document_scaffolding() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway()
+
+            backup(gateway).export(DESTINATION)
+
+            val document = parse(requireNotNull(gateway.written)).jsonObject
+            assertThat(document.getValue("schemaVersion").jsonPrimitive.content).isEqualTo("1")
+            assertThat(document.getValue("exportedAt").jsonPrimitive.content).isEqualTo("2026-11-15T10:00:00Z")
+            assertThat(document["recurrenceRules"]!!.jsonArray).isEmpty()
+            val preferences = document.getValue("preferences").jsonObject
+            assertThat(preferences.getValue("theme").jsonPrimitive.content).isEqualTo("system")
+            assertThat(preferences.getValue("dateFormat").jsonPrimitive.content).isEqualTo("system")
+            assertThat(preferences.getValue("defaultReminderTime").jsonPrimitive.content).isEqualTo("09:00:00")
+            assertThat(preferences.getValue("updatedAt").jsonPrimitive.content).isEqualTo("2026-11-15T10:00:00Z")
+        }
+
+    @Test
+    fun export_above_the_limit_does_not_touch_the_destination() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway()
+
+            val result = backup(gateway, maxDocumentBytes = 10).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.TooLarge)
+            assertThat(gateway.written).isNull()
+        }
+
+    @Test
+    fun a_failed_copy_reports_export_error_without_a_partial_warning() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway(outcome = WriteOutcome.COPY_FAILED)
+
+            val result = backup(gateway).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
+            assertThat(gateway.deleted).isFalse()
+        }
+
+    @Test
+    fun a_failed_direct_write_deletes_the_partial_file() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway(outcome = WriteOutcome.DIRECT_WRITE_FAILED)
+
+            val result = backup(gateway).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
+            assertThat(gateway.deleted).isTrue()
+        }
+
+    @Test
+    fun a_partial_file_that_cannot_be_deleted_is_reported() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val gateway = FakeFileGateway(outcome = WriteOutcome.DIRECT_WRITE_FAILED, deleteSucceeds = false)
+
+            val result = backup(gateway).export(DESTINATION)
+
+            assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = true))
+        }
+
+    @Test
+    fun suggested_file_name_uses_the_injected_clock_and_zone() {
+        assertThat(backup(FakeFileGateway()).suggestedFileName()).isEqualTo("riffs-2026-11-15-1000.json")
+
+        val newYork = Clock.fixed(Instant.parse("2026-11-16T03:00:00Z"), ZoneId.of("America/New_York"))
+        val inNewYork = Backup(items, reminders, newYork, FakeFileGateway())
+
+        assertThat(inNewYork.suggestedFileName()).isEqualTo("riffs-2026-11-15-2200.json")
+    }
+
+    @Test
+    fun export_declares_the_json_type_and_the_five_mebibyte_limit() {
+        assertThat(Backup.MIME_TYPE).isEqualTo("application/json")
+        assertThat(Backup.MAX_DOCUMENT_BYTES).isEqualTo(5 * 1024 * 1024)
+    }
+
+    private fun backup(
+        gateway: FileGateway,
+        maxDocumentBytes: Int = Backup.MAX_DOCUMENT_BYTES,
+    ): Backup = Backup(items, reminders, EXPORT_CLOCK, gateway, maxDocumentBytes)
+
+    private fun parse(bytes: ByteArray): kotlinx.serialization.json.JsonElement =
+        Json.parseToJsonElement(bytes.toString(Charsets.UTF_8))
+
+    private fun golden(name: String): String =
+        requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) { "missing test resource $name" }
+            .bufferedReader()
+            .use { it.readText() }
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val ITEM_ID_1 = "00000000-0000-4000-8000-000000000001"
+        const val ITEM_ID_2 = "00000000-0000-4000-8000-000000000002"
+        const val URL = "https://example.com/album"
+        const val URL_2 = "https://example.com/song"
+        val DESTINATION: Uri = Uri.parse("content://test/backup.json")
+        val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
+        val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
+        val CREATE_CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), ZONE_ID)
+        val EXPORT_CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZONE_ID)
+    }
+}
+
+private class FakeFileGateway(
+    private val outcome: WriteOutcome = WriteOutcome.WRITTEN,
+    private val deleteSucceeds: Boolean = true,
+) : FileGateway {
+    var written: ByteArray? = null
+        private set
+    var deleted: Boolean = false
+        private set
+
+    override fun write(
+        destination: Uri,
+        bytes: ByteArray,
+    ): WriteOutcome {
+        written = bytes
+        return outcome
+    }
+
+    override fun delete(destination: Uri): Boolean {
+        deleted = true
+        return deleteSucceeds
+    }
+}
+
+private const val BACKUP_TEST_SDK = 35

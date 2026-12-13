@@ -52,7 +52,7 @@ Not verified: the exact reference-device model for the performance budgets. Veri
 
 ## 4. Golden files
 
-The golden JSON will live in `app/src/test/resources/golden/` once the first golden is added. A golden file is regenerated only by an explicit command, and the diff is reviewed as code. The schema in `api/backup.schema.json` validates all golden documents.
+The golden JSON lives in `app/src/test/resources/golden/`. A golden file is regenerated only by an explicit command, and the diff is reviewed as code. The schema in `api/backup.schema.json` validates all golden documents in `make schema-check`.
 
 ## 5. Running
 
