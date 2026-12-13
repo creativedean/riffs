@@ -82,6 +82,10 @@ internal class CreateReminder(
         }
     }
 
+    /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
+    fun hasNavigationWarning(rawLink: String): Boolean =
+        (capture.validate(rawLink, allowUnknownDomain = true) as? CaptureResult.Accepted)?.navigationWarning == true
+
     private fun linkError(captured: CaptureResult?): UrlError? =
         when (captured) {
             null -> UrlError.LinkRequired

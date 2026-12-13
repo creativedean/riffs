@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.create
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.ScheduleError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [VIEW_MODEL_TEST_SDK])
+class CreateReminderViewModelTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var reminders: Reminders
+    private lateinit var viewModel: CreateReminderViewModel
+    private val zone = ZoneId.of("Europe/Lisbon")
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        val schedule = FirstReminderSchedule(clock)
+        viewModel =
+            CreateReminderViewModel(
+                createReminder = CreateReminder(Capture(), schedule, reminders, clock),
+                schedule = schedule,
+                defaultReminderTime = LocalTime.parse("09:00"),
+            )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun the_form_starts_empty_with_the_first_reminder_on_the_next_default_time() {
+        val state = viewModel.uiState.value
+
+        assertThat(state.link).isEmpty()
+        // The clock is exactly 09:00, so the default time has not passed yet: today is offered.
+        assertThat(state.date).isEqualTo(LocalDate.parse("2026-11-15"))
+        assertThat(state.time).isEqualTo(LocalTime.parse("09:00"))
+        assertThat(state.linkError).isNull()
+        assertThat(state.scheduleError).isNull()
+        assertThat(state.saving).isFalse()
+        assertThat(state.createdItemId).isNull()
+    }
+
+    @Test
+    fun saving_a_valid_link_reports_the_new_item_and_stores_one_reminder() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+
+            viewModel.save()
+
+            val state = viewModel.uiState.first { it.createdItemId != null }
+            assertThat(state.createdItemId).isEqualTo(ITEM_ID)
+            assertThat(state.saving).isFalse()
+            assertThat(reminders.observeAll().first()).hasSize(1)
+        }
+
+    @Test
+    fun an_empty_link_shows_link_required_and_keeps_what_was_typed() =
+        runBlocking {
+            viewModel.onDateChange(LocalDate.parse("2026-11-20"))
+
+            viewModel.save()
+
+            val state = viewModel.uiState.value
+            assertThat(state.linkError).isEqualTo(UrlError.LinkRequired)
+            assertThat(state.date).isEqualTo(LocalDate.parse("2026-11-20"))
+            assertThat(state.saving).isFalse()
+            assertThat(reminders.observeAll().first()).isEmpty()
+        }
+
+    @Test
+    fun an_invalid_link_keeps_the_text_and_shows_invalid_url_until_it_is_edited() {
+        viewModel.onLinkChange("not a link")
+
+        viewModel.save()
+
+        assertThat(viewModel.uiState.value.link).isEqualTo("not a link")
+        assertThat(viewModel.uiState.value.linkError).isEqualTo(UrlError.InvalidUrl)
+
+        viewModel.onLinkChange("not a link!")
+
+        assertThat(viewModel.uiState.value.linkError).isNull()
+    }
+
+    @Test
+    fun a_past_date_shows_past_date_and_a_missing_date_shows_date_required() {
+        viewModel.onLinkChange(SPOTIFY)
+        viewModel.onDateChange(LocalDate.parse("2026-11-14"))
+
+        viewModel.save()
+
+        assertThat(viewModel.uiState.value.scheduleError).isEqualTo(ScheduleError.PastDate)
+
+        viewModel.onDateChange(null)
+        viewModel.save()
+
+        assertThat(viewModel.uiState.value.scheduleError).isEqualTo(ScheduleError.DateRequired)
+    }
+
+    @Test
+    fun a_navigation_path_shows_a_non_blocking_warning_and_can_still_be_saved() =
+        runBlocking {
+            viewModel.onLinkChange("https://open.spotify.com/")
+
+            assertThat(viewModel.uiState.value.navigationWarning).isTrue()
+
+            viewModel.save()
+
+            assertThat(viewModel.uiState.first { it.createdItemId != null }.createdItemId).isEqualTo(ITEM_ID)
+        }
+
+    @Test
+    fun a_content_link_shows_no_navigation_warning() {
+        viewModel.onLinkChange(SPOTIFY)
+
+        assertThat(viewModel.uiState.value.navigationWarning).isFalse()
+    }
+
+    @Test
+    fun an_unknown_host_asks_for_confirmation_and_saves_only_after_it() =
+        runBlocking {
+            viewModel.onLinkChange("https://example.com/song")
+
+            viewModel.save()
+
+            assertThat(viewModel.uiState.value.unknownHost).isEqualTo("example.com")
+            assertThat(reminders.observeAll().first()).isEmpty()
+
+            viewModel.confirmUnknownHost()
+
+            val state = viewModel.uiState.first { it.createdItemId != null }
+            assertThat(state.unknownHost).isNull()
+            assertThat(reminders.observeAll().first()).hasSize(1)
+        }
+
+    @Test
+    fun cancelling_the_unknown_host_confirmation_keeps_the_form_and_saves_nothing() =
+        runBlocking {
+            viewModel.onLinkChange("https://example.com/song")
+            viewModel.save()
+
+            viewModel.dismissUnknownHost()
+
+            val state = viewModel.uiState.value
+            assertThat(state.unknownHost).isNull()
+            assertThat(state.link).isEqualTo("https://example.com/song")
+            assertThat(reminders.observeAll().first()).isEmpty()
+        }
+
+    @Test
+    fun the_confirmation_is_asked_again_for_the_next_save() {
+        viewModel.onLinkChange("https://example.com/song")
+        viewModel.save()
+        viewModel.dismissUnknownHost()
+
+        viewModel.save()
+
+        assertThat(viewModel.uiState.value.unknownHost).isEqualTo("example.com")
+    }
+
+    @Test
+    fun a_storage_failure_keeps_the_form_and_reports_it() =
+        runBlocking {
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_reminder BEFORE INSERT ON reminders " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+            viewModel.onLinkChange(SPOTIFY)
+
+            viewModel.save()
+
+            val state = viewModel.uiState.first { it.storageFailed }
+            assertThat(state.link).isEqualTo(SPOTIFY)
+            assertThat(state.saving).isFalse()
+            assertThat(state.createdItemId).isNull()
+        }
+
+    @Test
+    fun editing_a_field_clears_the_storage_failure() =
+        runBlocking {
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_reminder BEFORE INSERT ON reminders " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.storageFailed }
+
+            viewModel.onTimeChange(LocalTime.parse("10:00"))
+
+            assertThat(viewModel.uiState.value.storageFailed).isFalse()
+        }
+
+    @Test
+    fun the_created_item_is_consumed_once_the_screen_has_navigated() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.createdItemId != null }
+
+            viewModel.onCreatedHandled()
+
+            assertThat(viewModel.uiState.value.createdItemId).isNull()
+        }
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val SPOTIFY = "https://open.spotify.com/track/1"
+    }
+}
+
+private const val VIEW_MODEL_TEST_SDK = 35

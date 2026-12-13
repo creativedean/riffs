@@ -147,6 +147,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `share_too_large_title` | Partilha demasiado grande | Share |
 | `share_too_large` | O texto partilhado é demasiado grande para ser tratado. Copia apenas o link e tenta novamente. | Share |
 | `past_date` | Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou. | Validation |
+| `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Validation |
 | `save_success` | Lembrete guardado. | Confirmation |
 | `save_changes` | Guardar alterações | Edit |
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edit |
