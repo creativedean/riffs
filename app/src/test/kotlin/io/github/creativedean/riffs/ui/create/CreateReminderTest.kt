@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.create
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.ScheduleError
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [CREATE_TEST_SDK])
+class CreateReminderTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var reminders: Reminders
+    private lateinit var createReminder: CreateReminder
+    private val zone = ZoneId.of("Europe/Lisbon")
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun a_valid_link_with_a_future_date_creates_one_reminder_in_the_device_zone() =
+        runBlocking {
+            val result = createReminder.create("  $SPOTIFY\n", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+            val reminder = requireNotNull(reminders.find(ITEM_ID))
+            assertThat(reminder.effectiveLocal).isEqualTo(LocalDateTime.of(FUTURE_DATE, FUTURE_TIME))
+            assertThat(reminder.zoneId).isEqualTo(zone)
+            assertThat(reminder.ruleId).isNull()
+            assertThat(storedCount()).isEqualTo(1)
+        }
+
+    @Test
+    fun a_navigation_path_is_saved_and_asks_the_screen_for_a_warning() =
+        runBlocking {
+            val result = createReminder.create("https://open.spotify.com/", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = true))
+        }
+
+    @Test
+    fun an_unknown_host_asks_for_confirmation_and_saves_nothing_until_confirmed() =
+        runBlocking {
+            val url = "https://example.com/song"
+
+            val asked = createReminder.create(url, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(asked).isEqualTo(CreateReminderResult.NeedsDomainConfirmation(url, "example.com"))
+            assertThat(storedCount()).isEqualTo(0)
+
+            val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, allowUnknownDomain = true)
+
+            assertThat(confirmed).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+            assertThat(storedCount()).isEqualTo(1)
+        }
+
+    @Test
+    fun an_empty_link_is_rejected_with_link_required() =
+        runBlocking {
+            val result = createReminder.create("   ", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.Rejected(link = UrlError.LinkRequired, schedule = null))
+            assertThat(UrlError.LinkRequired.code).isEqualTo("link_required")
+            assertThat(storedCount()).isEqualTo(0)
+        }
+
+    @Test
+    fun text_that_is_not_a_link_is_rejected_with_invalid_url() =
+        runBlocking {
+            val result =
+                createReminder.create("javascript:alert(1)", FUTURE_DATE, FUTURE_TIME, allowUnknownDomain = true)
+
+            assertThat(result).isEqualTo(CreateReminderResult.Rejected(link = UrlError.InvalidUrl, schedule = null))
+            assertThat(storedCount()).isEqualTo(0)
+        }
+
+    @Test
+    fun a_past_date_is_rejected_with_past_date() =
+        runBlocking {
+            val result = createReminder.create(SPOTIFY, LocalDate.parse("2026-11-14"), FUTURE_TIME)
+
+            assertThat(result)
+                .isEqualTo(CreateReminderResult.Rejected(link = null, schedule = ScheduleError.PastDate))
+            assertThat(storedCount()).isEqualTo(0)
+        }
+
+    @Test
+    fun a_link_error_and_a_schedule_error_are_reported_together() =
+        runBlocking {
+            val result = createReminder.create("not a link", null, FUTURE_TIME)
+
+            assertThat(result)
+                .isEqualTo(CreateReminderResult.Rejected(UrlError.InvalidUrl, ScheduleError.DateRequired))
+        }
+
+    @Test
+    fun an_unknown_host_is_not_confirmed_while_the_schedule_is_invalid() =
+        runBlocking {
+            val result = createReminder.create("https://example.com/song", null, FUTURE_TIME)
+
+            assertThat(result)
+                .isEqualTo(CreateReminderResult.Rejected(link = null, schedule = ScheduleError.DateRequired))
+        }
+
+    @Test
+    fun a_storage_failure_is_reported_and_keeps_nothing() =
+        runBlocking {
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_reminder BEFORE INSERT ON reminders " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+
+            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.StorageFailed)
+            assertThat(database.itemDao().find(ITEM_ID)).isNull()
+        }
+
+    private suspend fun storedCount(): Int = reminders.observeAll().first().size
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val SPOTIFY = "https://open.spotify.com/track/1"
+        val FUTURE_DATE: LocalDate = LocalDate.parse("2026-11-20")
+        val FUTURE_TIME: LocalTime = LocalTime.parse("09:00")
+    }
+}
+
+private const val CREATE_TEST_SDK = 35
