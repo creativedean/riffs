@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.create
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.ScheduleError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Everything the create form shows. Errors are cleared by the field that fixes them. */
+internal data class CreateReminderUiState(
+    val link: String = "",
+    val date: LocalDate? = null,
+    val time: LocalTime = LocalTime.MIDNIGHT,
+    val linkError: UrlError? = null,
+    val scheduleError: ScheduleError? = null,
+    /** Non-blocking: the link is a home, feed, search or results page. */
+    val navigationWarning: Boolean = false,
+    /** The host that needs an explicit confirmation before saving; null when no prompt is open. */
+    val unknownHost: String? = null,
+    val saving: Boolean = false,
+    val storageFailed: Boolean = false,
+    /** Set once the reminder is stored; the screen opens the detail, then calls `onCreatedHandled`. */
+    val createdItemId: String? = null,
+)
+
+internal class CreateReminderViewModel(
+    private val createReminder: CreateReminder,
+    schedule: FirstReminderSchedule,
+    defaultReminderTime: LocalTime,
+) : ViewModel() {
+    private val mutableUiState = MutableStateFlow(initialState(schedule, defaultReminderTime))
+    val uiState: StateFlow<CreateReminderUiState> = mutableUiState.asStateFlow()
+
+    fun onLinkChange(link: String) =
+        mutableUiState.update {
+            it.copy(
+                link = link,
+                linkError = null,
+                navigationWarning = createReminder.hasNavigationWarning(link),
+                unknownHost = null,
+                storageFailed = false,
+            )
+        }
+
+    fun onDateChange(date: LocalDate?) =
+        mutableUiState.update { it.copy(date = date, scheduleError = null, storageFailed = false) }
+
+    fun onTimeChange(time: LocalTime) =
+        mutableUiState.update { it.copy(time = time, scheduleError = null, storageFailed = false) }
+
+    fun save() = submit(allowUnknownDomain = false)
+
+    fun confirmUnknownHost() = submit(allowUnknownDomain = true)
+
+    /** Cancelling keeps the form as typed and stores nothing; the next save asks again. */
+    fun dismissUnknownHost() = mutableUiState.update { it.copy(unknownHost = null) }
+
+    fun onCreatedHandled() = mutableUiState.update { it.copy(createdItemId = null) }
+
+    private fun submit(allowUnknownDomain: Boolean) {
+        val form = mutableUiState.value
+        if (form.saving) return
+        mutableUiState.update {
+            it.copy(saving = true, linkError = null, scheduleError = null, unknownHost = null, storageFailed = false)
+        }
+        viewModelScope.launch {
+            val result = createReminder.create(form.link, form.date, form.time, allowUnknownDomain)
+            mutableUiState.update { it.after(result) }
+        }
+    }
+}
+
+private fun CreateReminderUiState.after(result: CreateReminderResult): CreateReminderUiState =
+    when (result) {
+        is CreateReminderResult.Created -> {
+            copy(saving = false, createdItemId = result.itemId)
+        }
+
+        is CreateReminderResult.NeedsDomainConfirmation -> {
+            copy(saving = false, unknownHost = result.host)
+        }
+
+        is CreateReminderResult.Rejected -> {
+            copy(
+                saving = false,
+                linkError = result.link,
+                scheduleError = result.schedule,
+            )
+        }
+
+        CreateReminderResult.StorageFailed -> {
+            copy(saving = false, storageFailed = true)
+        }
+    }
+
+private fun initialState(
+    schedule: FirstReminderSchedule,
+    defaultReminderTime: LocalTime,
+): CreateReminderUiState {
+    val first = schedule.initial(defaultReminderTime)
+    return CreateReminderUiState(date = first.toLocalDate(), time = first.toLocalTime())
+}
