@@ -49,6 +49,9 @@ internal class Reminders(
 
     fun observeAll(): Flow<List<ReminderEntity>> = database.reminderDao().observeAll()
 
+    /** Every item with its reminder, unordered; callers group it with [toAgendaSections]. */
+    fun observeAgenda(): Flow<List<AgendaEntry>> = database.reminderDao().observeAgenda()
+
     suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
     suspend fun delete(itemId: String): Boolean = items.delete(itemId)

@@ -80,6 +80,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 - **Owns:** the `reminders` and `recurrence_rules` tables, including the effective local date, the postponed flag and the last completion.
 - **Depends on:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
 - **Hides:** the single-effective-occurrence invariant, the fixed-calendar advance and the rule that the postponed occurrence never coexists with the regular one.
+- **Agenda order:** `observeAgenda` joins each item with its reminder and does not sort. The list rule is applied in Kotlin: active entries are ordered by the instant their effective local date denotes, nearest first, then grouped as overdue, today, tomorrow, next 7 days and later, each day read in the entry's own zone; completed entries come last, latest completion first (FR-MGT-001, FR-MGT-002).
 
 `createWithItem` is the only creation path in the MVP. It opens a Room transaction, calls `items.insert` and writes the reminder and the rule; if any part fails, everything rolls back. There is no public path that creates an item without a reminder. `restoreAll` replaces the tables and preserves all exported fields, including IDs, `isPostponed`, `zoneId` and `lastCompletedAt`.
 
