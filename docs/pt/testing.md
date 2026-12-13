@@ -23,7 +23,7 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 | Propriedade | Um invariante de recorrência para muitas datas e fusos | `app/src/test/` |
 | Contrato | Todas as implementações de uma costura comportam-se igual | Suite partilhada em `app/src/test/`, instrumentada quando necessário |
 | Integração | Os módulos funcionam com Room real | `app/src/test/` com SQLite em memória |
-| Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/androidTest/` contra uma base anonimizada |
+| Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/test/` com Robolectric e `MigrationTestHelper`, contra uma base anonimizada |
 | Ponta a ponta | Capturar, agendar, notificar, adiar e concluir como o utilizador vê | `app/src/androidTest/` num dispositivo |
 | Benchmark | Arranque e scroll da lista dentro dos orçamentos NFR | Macrobenchmark, antes de uma release |
 | Arquitetura | Um pacote de domínio não importa `android.*` e nenhum pacote depende de outro que não possui | `app/src/test/` (Konsist) |
@@ -34,7 +34,7 @@ A pilha de testes unitários mantém-se em JUnit 4 com Truth, Turbine e Robolect
 
 Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
 
-Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. `fallbackToDestructiveMigration` não substitui um teste de migração.
+Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; enquanto não existir uma segunda versão, o teste prova que as entidades correspondem a `1.json`. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
 
 O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 

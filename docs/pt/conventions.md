@@ -409,7 +409,7 @@ fun get(id: ItemId): Result<Item>
 
 **Porquê.** Um schema revisto como código é um contrato; um fallback destrutivo silencioso destrói os dados que o produto existe para guardar.
 
-**Verificação.** `make test` (testes de migração) e revisão.
+**Verificação.** `make test` (testes de migração), `make lint` (o detekt proíbe `fallbackToDestructiveMigration`) e revisão.
 
 ## 3. Interfaces públicas
 

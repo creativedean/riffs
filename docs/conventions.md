@@ -409,7 +409,7 @@ fun get(id: ItemId): Result<Item>
 
 **Why.** A schema reviewed as code is a contract; a silent destructive fallback destroys the data the product exists to keep.
 
-**Check.** `make test` (migration tests) and review.
+**Check.** `make test` (migration tests), `make lint` (detekt forbids `fallbackToDestructiveMigration`) and review.
 
 ## 3. Public interfaces
 

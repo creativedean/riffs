@@ -3,6 +3,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.room)
     alias(libs.plugins.detekt)
 }
 
@@ -42,6 +44,17 @@ android {
         }
     }
 
+    // Robolectric reads the merged debug assets, so MigrationTestHelper finds the exported schemas on the JVM.
+    // They ship in the debug build only; the release build never contains them.
+    sourceSets
+        .getByName("debug")
+        .assets.directories
+        .add(file("schemas").path)
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildFeatures {
         compose = true
     }
@@ -54,6 +67,11 @@ android {
     }
 }
 
+// The exported Room schema is versioned and reviewed like code (data-model.md §5).
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
@@ -64,4 +82,14 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
 }

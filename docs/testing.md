@@ -23,7 +23,7 @@ The naming and organisation rules live in [`conventions.md`](./conventions.md). 
 | Property | A recurrence invariant across many dates and time zones | `app/src/test/` |
 | Contract | Every implementation of a seam behaves the same | Shared suite in `app/src/test/`, instrumented when necessary |
 | Integration | The modules work with real Room | `app/src/test/` with in-memory SQLite |
-| Migration | A Room migration preserves the data; a destructive one requires export and confirmation | `app/src/androidTest/` against an anonymised database |
+| Migration | A Room migration preserves the data; a destructive one requires export and confirmation | `app/src/test/` with Robolectric and `MigrationTestHelper`, against an anonymised database |
 | End to end | Capture, schedule, notify, postpone and complete as the user sees it | `app/src/androidTest/` on a device |
 | Benchmark | Startup and list scroll within the NFR budgets | Macrobenchmark, before a release |
 | Architecture | A domain package does not import `android.*` and no package depends on one it does not own | `app/src/test/` (Konsist) |
@@ -34,7 +34,7 @@ The unit stack stays on JUnit 4 with Truth, Turbine and Robolectric until 0.5.0;
 
 For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
 
-Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. `fallbackToDestructiveMigration` is not a substitute for a migration test.
+Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; until a second version exists, the test proves that the entities match `1.json`. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
 
 The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 

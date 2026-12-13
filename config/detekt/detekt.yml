@@ -33,6 +33,14 @@ style:
         reason: "Log through the Logger seam (conventions.md §1.16)."
       - value: "java.io.PrintStream.println"
         reason: "System.out is forbidden (conventions.md §1.16)."
+      - value: "androidx.room.RoomDatabase.Builder.fallbackToDestructiveMigration"
+        reason: "A destructive migration is never a fallback; it follows the export-and-confirm flow (data-model.md §5)."
+      - value: "androidx.room.RoomDatabase.Builder.fallbackToDestructiveMigrationFrom"
+        reason: "A destructive migration is never a fallback; it follows the export-and-confirm flow (data-model.md §5)."
+      - value: "androidx.room.RoomDatabase.Builder.fallbackToDestructiveMigrationOnDowngrade"
+        reason: "A destructive migration is never a fallback; it follows the export-and-confirm flow (data-model.md §5)."
+      - value: "androidx.room.RoomDatabase.Builder.allowMainThreadQueries"
+        reason: "Main-thread queries drop frames (conventions.md §1.12)."
 
 potential-bugs:
   UnsafeCallOnNullableType:
