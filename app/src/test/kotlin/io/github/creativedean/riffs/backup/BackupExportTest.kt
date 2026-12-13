@@ -234,6 +234,8 @@ private class FakeFileGateway(
     var deleted: Boolean = false
         private set
 
+    override fun read(source: Uri): ByteArray? = null
+
     override fun write(
         destination: Uri,
         bytes: ByteArray,

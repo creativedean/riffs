@@ -22,4 +22,11 @@ internal interface ItemDao {
 
     @Query("DELETE FROM items WHERE id = :itemId")
     suspend fun delete(itemId: String): Int
+
+    /** Replaces the table during an import; only the `backup` module calls it through `Items`. */
+    @Query("DELETE FROM items")
+    suspend fun deleteAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(items: List<ItemEntity>)
 }

@@ -22,9 +22,9 @@ internal data class BackupDocument(
 internal data class BackupItem(
     val id: String,
     val url: String,
-    val title: String?,
-    val contentType: String?,
-    val notes: String?,
+    val title: String? = null,
+    val contentType: String? = null,
+    val notes: String? = null,
     val status: String,
     val createdAt: String,
     val updatedAt: String,
@@ -33,11 +33,11 @@ internal data class BackupItem(
 @Serializable
 internal data class BackupReminder(
     val itemId: String,
-    val ruleId: String?,
-    val effectiveLocal: String?,
+    val ruleId: String? = null,
+    val effectiveLocal: String? = null,
     val zoneId: String,
     val isPostponed: Boolean,
-    val lastCompletedAt: String?,
+    val lastCompletedAt: String? = null,
     val createdAt: String,
     val updatedAt: String,
 )
@@ -49,7 +49,7 @@ internal data class BackupRecurrenceRule(
     val interval: Int,
     val anchorLocalDate: String,
     val anchorLocalTime: String,
-    val anchorDayOfMonth: Int?,
+    val anchorDayOfMonth: Int? = null,
     val advancePolicy: String,
     val createdAt: String,
     val updatedAt: String,

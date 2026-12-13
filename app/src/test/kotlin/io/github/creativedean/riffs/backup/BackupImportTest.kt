@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.backup
+
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.schedule.ScheduleRebuilder
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [BACKUP_TEST_SDK])
+class BackupImportTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var items: Items
+    private lateinit var reminders: Reminders
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        items = Items(database, CLOCK, IdGenerator { ITEM_ID })
+        reminders = Reminders(database, items, CLOCK)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun export_then_import_round_trips_the_items_and_reminders() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            val exported = RecordingFileGateway()
+            Backup(items, reminders, CLOCK, exported).export(DESTINATION)
+            Items(database, CLOCK, IdGenerator { ITEM_ID_2 }).insert(SECOND_URL)
+
+            val reschedule = RecordingSchedule()
+            val result = importFrom(requireNotNull(exported.written), reschedule)
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            val restoredItems = items.readAll()
+            assertThat(restoredItems).hasSize(1)
+            val restored = restoredItems.single()
+            assertThat(restored.id).isEqualTo(ITEM_ID)
+            assertThat(restored.url).isEqualTo(URL)
+            val reminder = reminders.readAll().single()
+            assertThat(reminder.itemId).isEqualTo(ITEM_ID)
+            assertThat(reminder.effectiveLocal).isEqualTo(FIRST_LOCAL)
+            assertThat(reminder.zoneId).isEqualTo(ZONE_ID)
+            assertThat(reschedule.calls).isEqualTo(1)
+        }
+
+    @Test
+    fun import_replaces_the_existing_state_with_the_document() {
+        runBlocking {
+            reminders.createWithItem(SECOND_URL, FIRST_LOCAL, ZONE_ID)
+
+            val result = importFrom(BackupCodec.encode(validDocument()).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().map { it.id }).containsExactly(ITEM_ID)
+            assertThat(reminders.readAll().map { it.itemId }).containsExactly(ITEM_ID)
+        }
+    }
+
+    @Test
+    fun import_commits_the_restored_data_before_rescheduling() {
+        runBlocking {
+            seedExisting()
+            var committedItemIds: List<String>? = null
+            val reschedule =
+                RecordingSchedule {
+                    committedItemIds = items.readAll().map { it.id }
+                }
+
+            val result = importFrom(BackupCodec.encode(validDocument()).toByteArray(), reschedule)
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(committedItemIds).containsExactly(ITEM_ID)
+        }
+    }
+
+    @Test
+    fun a_reschedule_failure_keeps_the_restored_data_and_reports_schedule_error() {
+        runBlocking {
+            seedExisting()
+            val reschedule = RecordingSchedule { throw IllegalStateException("no scheduler") }
+
+            val result = importFrom(BackupCodec.encode(validDocument()).toByteArray(), reschedule)
+
+            assertThat(result).isEqualTo(ImportResult.RestoredWithoutSchedule(ImportError.SCHEDULE_ERROR))
+            assertThat(items.readAll().map { it.id }).containsExactly(ITEM_ID)
+        }
+    }
+
+    @Test
+    fun invalid_json_is_rejected_and_leaves_the_data_intact() =
+        runBlocking {
+            assertRejected("{ this is not json".toByteArray(), ImportError.INVALID_JSON)
+        }
+
+    @Test
+    fun an_unsupported_schema_version_is_rejected_and_leaves_the_data_intact() =
+        runBlocking {
+            val bytes = BackupCodec.encode(validDocument().copy(schemaVersion = 2)).toByteArray()
+
+            assertRejected(bytes, ImportError.UNSUPPORTED_SCHEMA_VERSION)
+        }
+
+    @Test
+    fun duplicate_item_ids_are_rejected() =
+        runBlocking {
+            val duplicate = validDocument().copy(items = validDocument().items + validDocument().items)
+
+            assertRejected(BackupCodec.encode(duplicate).toByteArray(), ImportError.DUPLICATE_ID)
+        }
+
+    @Test
+    fun a_dangling_reminder_reference_is_rejected() =
+        runBlocking {
+            val reminder = validDocument().reminders.single().copy(itemId = ITEM_ID_2)
+            val dangling = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(dangling).toByteArray(), ImportError.DANGLING_REFERENCE)
+        }
+
+    @Test
+    fun an_active_item_without_an_effective_occurrence_is_rejected() =
+        runBlocking {
+            val reminder = validDocument().reminders.single().copy(effectiveLocal = null)
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_completed_item_with_an_effective_occurrence_is_rejected() =
+        runBlocking {
+            val item = validDocument().items.single().copy(status = "completed")
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun an_item_without_a_reminder_is_rejected() =
+        runBlocking {
+            val invalid = validDocument().copy(reminders = emptyList())
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun an_updated_at_before_created_at_is_rejected() =
+        runBlocking {
+            val item =
+                validDocument().items.single().copy(
+                    createdAt = "2026-11-15T09:00:00Z",
+                    updatedAt = "2026-11-15T08:00:00Z",
+                )
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_url_above_the_sixty_four_kib_limit_is_rejected() =
+        runBlocking {
+            val item = validDocument().items.single().copy(url = "https://example.com/" + "a".repeat(70_000))
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_url_that_is_not_absolute_http_is_rejected() =
+        runBlocking {
+            val item = validDocument().items.single().copy(url = "ftp://example.com/album")
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_url_outside_the_capture_allow_list_is_accepted() =
+        runBlocking {
+            val item = validDocument().items.single().copy(url = "https://untrusted.example/album")
+            val document = validDocument().copy(items = listOf(item))
+
+            val result = importFrom(BackupCodec.encode(document).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo("https://untrusted.example/album")
+        }
+
+    @Test
+    fun a_document_above_the_limit_is_rejected_before_parsing() =
+        runBlocking {
+            seedExisting()
+
+            val result = importFrom(ByteArray(Backup.MAX_DOCUMENT_BYTES + 1))
+
+            assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.FILE_TOO_LARGE))
+            assertExistingUnchanged()
+        }
+
+    @Test
+    fun an_unreadable_file_reports_io_error() =
+        runBlocking {
+            seedExisting()
+
+            val result =
+                BackupImport(database, items, reminders, CLOCK, SourceFileGateway(null), RecordingSchedule())
+                    .import(SOURCE)
+
+            assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.IO_ERROR))
+            assertExistingUnchanged()
+        }
+
+    @Test
+    fun a_non_empty_recurrence_rule_list_is_rejected_until_rules_are_persisted() =
+        runBlocking {
+            val rule =
+                BackupRecurrenceRule(
+                    id = ITEM_ID_2,
+                    frequency = "daily",
+                    interval = 1,
+                    anchorLocalDate = "2026-11-22",
+                    anchorLocalTime = "09:00:00",
+                    anchorDayOfMonth = null,
+                    advancePolicy = "fixed",
+                    createdAt = "2026-11-15T09:00:00Z",
+                    updatedAt = "2026-11-15T09:00:00Z",
+                )
+            val invalid = validDocument().copy(recurrenceRules = listOf(rule))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    private suspend fun importFrom(
+        bytes: ByteArray,
+        reschedule: ScheduleRebuilder = RecordingSchedule(),
+    ): ImportResult =
+        BackupImport(
+            database = database,
+            items = items,
+            reminders = reminders,
+            clock = CLOCK,
+            fileGateway = SourceFileGateway(bytes),
+            schedule = reschedule,
+        ).import(SOURCE)
+
+    private suspend fun assertRejected(
+        bytes: ByteArray,
+        error: ImportError,
+    ) {
+        seedExisting()
+
+        val result = importFrom(bytes)
+
+        assertThat(result).isEqualTo(ImportResult.Rejected(error))
+        assertExistingUnchanged()
+    }
+
+    private suspend fun seedExisting() {
+        reminders.createWithItem(SECOND_URL, FIRST_LOCAL, ZONE_ID)
+    }
+
+    private suspend fun assertExistingUnchanged() {
+        assertThat(items.readAll().map { it.url }).containsExactly(SECOND_URL)
+        assertThat(reminders.readAll().map { it.itemId })
+            .containsExactly(items.readAll().single().id)
+    }
+
+    private fun validDocument(): BackupDocument =
+        BackupDocument(
+            schemaVersion = 1,
+            exportedAt = "2026-11-15T10:00:00Z",
+            items = listOf(validItem()),
+            reminders = listOf(validReminder()),
+            recurrenceRules = emptyList(),
+            preferences =
+                BackupPreferences(
+                    theme = "system",
+                    dateFormat = "system",
+                    defaultReminderTime = "09:00:00",
+                    updatedAt = "2026-11-15T10:00:00Z",
+                ),
+        )
+
+    private fun validItem(): BackupItem =
+        BackupItem(
+            id = ITEM_ID,
+            url = URL,
+            title = null,
+            contentType = null,
+            notes = null,
+            status = "active",
+            createdAt = "2026-11-15T09:00:00Z",
+            updatedAt = "2026-11-15T09:00:00Z",
+        )
+
+    private fun validReminder(): BackupReminder =
+        BackupReminder(
+            itemId = ITEM_ID,
+            ruleId = null,
+            effectiveLocal = "2026-11-22T09:00:00",
+            zoneId = "Europe/Lisbon",
+            isPostponed = false,
+            lastCompletedAt = null,
+            createdAt = "2026-11-15T09:00:00Z",
+            updatedAt = "2026-11-15T09:00:00Z",
+        )
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val ITEM_ID_2 = "00000000-0000-4000-8000-000000000002"
+        const val URL = "https://example.com/album"
+        const val SECOND_URL = "https://example.com/song"
+        val SOURCE: Uri = Uri.parse("content://test/backup.json")
+        val DESTINATION: Uri = Uri.parse("content://test/export.json")
+        val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
+        val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
+        val CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZONE_ID)
+    }
+}
+
+private class SourceFileGateway(
+    private val bytes: ByteArray?,
+) : FileGateway {
+    override fun read(source: Uri): ByteArray? = bytes
+
+    override fun write(
+        destination: Uri,
+        bytes: ByteArray,
+    ): WriteOutcome = WriteOutcome.WRITTEN
+
+    override fun delete(destination: Uri): Boolean = true
+}
+
+private class RecordingFileGateway : FileGateway {
+    var written: ByteArray? = null
+        private set
+
+    override fun read(source: Uri): ByteArray? = written
+
+    override fun write(
+        destination: Uri,
+        bytes: ByteArray,
+    ): WriteOutcome {
+        written = bytes
+        return WriteOutcome.WRITTEN
+    }
+
+    override fun delete(destination: Uri): Boolean = true
+}
+
+private class RecordingSchedule(
+    private val onReschedule: suspend () -> Unit = {},
+) : ScheduleRebuilder {
+    var calls: Int = 0
+        private set
+
+    override suspend fun rescheduleAll() {
+        calls += 1
+        onReschedule()
+    }
+}
+
+private const val BACKUP_TEST_SDK = 35

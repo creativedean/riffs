@@ -57,6 +57,8 @@ The document includes `items`, `reminders`, `recurrenceRules` and `preferences`.
 
 Import runs in a transaction: validate the schema, validate the semantic state, replace the current operational data, commit, then rebuild the schedule. A failure before commit rolls back; a failure after commit keeps the restored data and retries rescheduling. The user sees a summary before confirming.
 
+Until recurrence rules and preferences are persisted, the importer restores `items` and `reminders` only. A document with a non-empty `recurrenceRules` array, a reminder with a non-null `ruleId`, or a non-null P1 item field (`title`, `contentType` or `notes`) is rejected with `invalid_document` instead of dropping data silently; the `preferences` block is validated but not yet persisted. These limits are lifted when those columns and tables ship.
+
 Semantic validation covers what the JSON Schema cannot see across arrays: an active item has a reminder with `effectiveLocal`; a completed item has `effectiveLocal` null, `lastCompletedAt` filled and `ruleId` null; `isPostponed = true` requires `effectiveLocal` not null; the MVP accepts only `interval = 1`; `updatedAt >= createdAt`; `lastCompletedAt` is not in the future; the `zoneId` is a valid IANA zone; local dates and times are valid; there is no item without a reminder; each URL is an absolute `http(s)` URL and at most 64 KiB, and the capture allow-list is not applied; a longer URL rejects the file with `invalid_document`; IDs are unique and references resolve.
 
 ## 5. Compatibility

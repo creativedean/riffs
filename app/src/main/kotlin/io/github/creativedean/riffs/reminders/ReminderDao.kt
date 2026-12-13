@@ -34,4 +34,11 @@ internal interface ReminderDao {
             "FROM reminders r JOIN items i ON i.id = r.itemId",
     )
     fun observeAgenda(): Flow<List<AgendaEntry>>
+
+    /** Replaces the table during an import; only the `backup` module calls it through `Reminders`. */
+    @Query("DELETE FROM reminders")
+    suspend fun deleteAll(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(reminders: List<ReminderEntity>)
 }
