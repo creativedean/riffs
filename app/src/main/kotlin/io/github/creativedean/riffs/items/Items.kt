@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.items
+
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.database.RiffsDatabase
+import java.time.Clock
+
+/** Persistence owned by the `items` module; the UI reaches it through `reminders`. */
+internal class Items(
+    private val database: RiffsDatabase,
+    private val clock: Clock,
+    private val ids: IdGenerator,
+) {
+    suspend fun insert(url: String): String {
+        val now = clock.instant()
+        val id = ids.newId()
+        database.itemDao().insert(
+            ItemEntity(
+                id = id,
+                url = url,
+                status = ItemStatus.ACTIVE,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+        return id
+    }
+
+    suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0
+}

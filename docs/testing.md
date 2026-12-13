@@ -34,7 +34,7 @@ The unit stack stays on JUnit 4 with Truth, Turbine and Robolectric until 0.5.0;
 
 For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
 
-Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; until a second version exists, the test proves that the entities match `1.json`. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
+Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; the suite proves that the entities match the latest `<version>.json` and that version 1 data survives the reminder migration. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
 
 The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 

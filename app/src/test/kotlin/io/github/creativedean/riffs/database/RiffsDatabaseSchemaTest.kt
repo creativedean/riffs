@@ -19,15 +19,15 @@ class RiffsDatabaseSchemaTest {
         MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RiffsDatabase::class.java)
 
     @Test
-    fun exported_schema_version_1_is_the_one_the_entities_declare() {
-        helper.createDatabase(TEST_DATABASE, 1).close()
+    fun exported_schema_version_2_is_the_one_the_entities_declare() {
+        helper.createDatabase(TEST_DATABASE, RiffsDatabase.VERSION).close()
 
-        // No migrations are needed at the same version: Room validates the file against 1.json.
-        helper.runMigrationsAndValidate(TEST_DATABASE, 1, true).close()
+        // No migration runs at the latest version: Room validates the file against 2.json.
+        helper.runMigrationsAndValidate(TEST_DATABASE, RiffsDatabase.VERSION, true).close()
     }
 
     @Test
-    fun a_row_written_at_version_1_survives_reopening_with_validation() {
+    fun version_1_data_survives_the_reminder_migration() {
         helper.createDatabase(TEST_DATABASE, 1).apply {
             execSQL(
                 "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
@@ -36,19 +36,25 @@ class RiffsDatabaseSchemaTest {
             close()
         }
 
-        helper.runMigrationsAndValidate(TEST_DATABASE, 1, true).use { db ->
-            db.query("SELECT url, status FROM items").use { cursor ->
+        helper.runMigrationsAndValidate(TEST_DATABASE, 2, true, *RiffsDatabase.MIGRATIONS).use { db ->
+            db.execSQL(
+                "INSERT INTO reminders (itemId, ruleId, effectiveLocal, zoneId, isPostponed, " +
+                    "lastCompletedAt, createdAt, updatedAt) VALUES " +
+                    "('00000000-0000-4000-8000-000000000001', NULL, '2026-11-20T09:00', " +
+                    "'Europe/Lisbon', 0, NULL, 1, 1)",
+            )
+            db.query("SELECT url, (SELECT COUNT(*) FROM reminders) FROM items").use { cursor ->
                 assertThat(cursor.count).isEqualTo(1)
                 cursor.moveToFirst()
                 assertThat(cursor.getString(0)).isEqualTo("https://example.com/a")
-                assertThat(cursor.getString(1)).isEqualTo("active")
+                assertThat(cursor.getInt(1)).isEqualTo(1)
             }
         }
     }
 
     @Test
     fun the_database_declares_the_version_of_the_latest_exported_schema() {
-        assertThat(RiffsDatabase.VERSION).isEqualTo(1)
+        assertThat(RiffsDatabase.VERSION).isEqualTo(2)
     }
 
     private companion object {
