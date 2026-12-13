@@ -57,6 +57,8 @@ O documento inclui `items`, `reminders`, `recurrenceRules` e `preferences`. Não
 
 A importação corre numa transação: validar o schema, validar o estado semântico, substituir os dados operacionais atuais, fazer commit e reconstruir o agendamento. Uma falha antes do commit volta atrás; uma falha depois do commit mantém os dados restaurados e tenta reagendar novamente. O utilizador vê um resumo antes de confirmar.
 
+Enquanto as regras de recorrência e as preferências não forem persistidas, o importador restaura apenas `items` e `reminders`. Um documento com um array `recurrenceRules` não vazio, um lembrete com `ruleId` não nulo ou um campo P1 de item não nulo (`title`, `contentType` ou `notes`) é rejeitado com `invalid_document` em vez de perder dados em silêncio; o bloco `preferences` é validado mas ainda não é persistido. Estes limites desaparecem quando essas colunas e tabelas forem adicionadas.
+
 A validação semântica cobre o que o JSON Schema não consegue ver entre arrays: um item ativo tem um lembrete com `effectiveLocal`; um item concluído tem `effectiveLocal` nulo, `lastCompletedAt` preenchido e `ruleId` nulo; `isPostponed = true` exige `effectiveLocal` não nulo; o MVP aceita apenas `interval = 1`; `updatedAt >= createdAt`; `lastCompletedAt` não está no futuro; o `zoneId` é uma zona IANA válida; datas e horas locais são válidas; não há item sem lembrete; cada URL é um URL absoluto `http(s)` e tem no máximo 64 KiB, e a allow-list de captura não é aplicada; um URL maior rejeita o ficheiro com `invalid_document`; os IDs são únicos e as referências resolvem.
 
 ## 5. Compatibilidade

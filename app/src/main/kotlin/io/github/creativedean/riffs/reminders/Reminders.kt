@@ -56,6 +56,16 @@ internal class Reminders(
 
     suspend fun delete(itemId: String): Boolean = items.delete(itemId)
 
+    /**
+     * Replaces the table with the restored rows, preserving the identifiers, the effective local
+     * date, the zone and the completion; only the `backup` module calls it, inside the import
+     * transaction (docs/ARCHITECTURE.md, `reminders`).
+     */
+    suspend fun restoreAll(reminders: List<ReminderEntity>) {
+        database.reminderDao().deleteAll()
+        if (reminders.isNotEmpty()) database.reminderDao().insertAll(reminders)
+    }
+
     /** Read-only snapshot for the backup export; only the `backup` module calls it. */
     suspend fun readAll(): List<ReminderEntity> = database.reminderDao().readAll()
 }

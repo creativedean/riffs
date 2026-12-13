@@ -9,6 +9,8 @@ import android.net.Uri
  * chosen URI and deletes the temporary file; the in-memory fake in tests drives the outcomes.
  */
 internal interface FileGateway {
+    fun read(source: Uri): ByteArray?
+
     fun write(
         destination: Uri,
         bytes: ByteArray,

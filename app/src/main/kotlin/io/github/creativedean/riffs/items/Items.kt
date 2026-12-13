@@ -29,6 +29,15 @@ internal class Items(
 
     suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0
 
+    /**
+     * Replaces the table with the restored rows, preserving every exported field; only the `backup`
+     * module calls it, inside the import transaction (docs/ARCHITECTURE.md, `items`).
+     */
+    suspend fun restoreAll(items: List<ItemEntity>) {
+        database.itemDao().deleteAll()
+        if (items.isNotEmpty()) database.itemDao().insertAll(items)
+    }
+
     /** Read-only snapshot for the backup export; only the `backup` module calls it. */
     suspend fun readAll(): List<ItemEntity> = database.itemDao().readAll()
 }
