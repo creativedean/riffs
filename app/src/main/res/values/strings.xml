@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Riffs</string>
+    <string name="empty_title">Ainda não tens lembretes</string>
+    <string name="empty_body">Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde.</string>
+    <string name="create">Criar lembrete</string>
+    <string name="overdue">Em atraso</string>
+    <string name="today">Hoje</string>
+    <string name="tomorrow">Amanhã</string>
+    <string name="next_7_days">Próximos 7 dias</string>
+    <string name="later">Mais tarde</string>
+    <string name="group_completed">Concluídos</string>
+    <string name="state_postponed">Adiado</string>
+    <string name="list_error">Não foi possível carregar os lembretes. Tenta novamente.</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="opening_data">A abrir os teus dados…</string>
 </resources>

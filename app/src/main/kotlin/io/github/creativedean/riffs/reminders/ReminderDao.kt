@@ -27,4 +27,11 @@ internal interface ReminderDao {
 
     @Query("SELECT * FROM reminders ORDER BY effectiveLocal IS NULL, effectiveLocal, itemId")
     fun observeAll(): Flow<List<ReminderEntity>>
+
+    /** Ordering is a domain rule applied in Kotlin ([toAgendaSections]); the query only joins. */
+    @Query(
+        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt " +
+            "FROM reminders r JOIN items i ON i.id = r.itemId",
+    )
+    fun observeAgenda(): Flow<List<AgendaEntry>>
 }

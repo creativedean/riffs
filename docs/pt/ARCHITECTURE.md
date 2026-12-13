@@ -80,6 +80,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 - **Possui:** as tabelas `reminders` e `recurrence_rules`, incluindo a data local efetiva, a marca de adiada e a última conclusão.
 - **Depende de:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
 - **Esconde:** o invariante de uma só ocorrência efetiva, o avanço em calendário fixo e a regra de que a ocorrência adiada nunca coexiste com a regular.
+- **Ordem da agenda:** `observeAgenda` junta cada item ao seu lembrete e não ordena. A regra da lista aplica-se em Kotlin: as entradas ativas ordenam-se pelo instante que a data local efetiva designa, da mais próxima para a mais distante, e agrupam-se em em atraso, hoje, amanhã, próximos 7 dias e mais tarde, lendo cada dia na zona da própria entrada; as entradas concluídas vêm no fim, da conclusão mais recente para a mais antiga (FR-MGT-001, FR-MGT-002).
 
 `createWithItem` é o único caminho de criação do MVP. Abre uma transação Room, chama `items.insert` e escreve o lembrete e a regra; se qualquer parte falhar, tudo volta atrás. Não existe um caminho público que crie um item sem lembrete. `restoreAll` substitui as tabelas e preserva todos os campos exportados, incluindo IDs, `isPostponed`, `zoneId` e `lastCompletedAt`.
 
