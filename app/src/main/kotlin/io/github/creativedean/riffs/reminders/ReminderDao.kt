@@ -21,6 +21,10 @@ internal interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE itemId = :itemId")
     suspend fun find(itemId: String): ReminderEntity?
 
+    /** Stable snapshot order for the backup document (docs/api.md §4). */
+    @Query("SELECT * FROM reminders ORDER BY itemId")
+    suspend fun readAll(): List<ReminderEntity>
+
     @Query("SELECT * FROM reminders ORDER BY effectiveLocal IS NULL, effectiveLocal, itemId")
     fun observeAll(): Flow<List<ReminderEntity>>
 }

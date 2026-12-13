@@ -28,4 +28,7 @@ internal class Items(
     }
 
     suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0
+
+    /** Read-only snapshot for the backup export; only the `backup` module calls it. */
+    suspend fun readAll(): List<ItemEntity> = database.itemDao().readAll()
 }

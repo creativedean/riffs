@@ -45,7 +45,7 @@ Não aplicável. O ficheiro é escolhido pelo utilizador através do Storage Acc
 - **Erros:** `io_error`, `file_too_large`. Se o documento exceder 5 MiB, a exportação falha e não escreve um ficheiro parcial. A UI mapeia-os para `export_error` e `export_too_large`; quando pode ter ficado um ficheiro parcial, mostra também `export_partial_warning`.
 - **Idempotente:** sim; o mesmo estado produz o mesmo documento, exceto `exportedAt`. Os arrays são ordenados por ID estável (itens por `id`, lembretes por `itemId`, regras por `id`).
 
-O documento inclui `items`, `reminders`, `recurrenceRules` e `preferences`. Não inclui o agendamento das notificações nem histórico de ocorrências.
+O documento inclui `items`, `reminders`, `recurrenceRules` e `preferences`. Não inclui o agendamento das notificações nem histórico de ocorrências. Enquanto as regras de recorrência e as preferências não forem persistidas, uma exportação leva um array `recurrenceRules` vazio e as `preferences` predefinidas documentadas.
 
 ### Importar
 
