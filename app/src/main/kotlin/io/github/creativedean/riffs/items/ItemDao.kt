@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.items
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+
+/** Writes the `items` table; only the `items` module calls it (docs/ARCHITECTURE.md). */
+@Dao
+internal interface ItemDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(item: ItemEntity)
+
+    @Query("SELECT * FROM items WHERE id = :itemId")
+    suspend fun find(itemId: String): ItemEntity?
+
+    @Query("DELETE FROM items WHERE id = :itemId")
+    suspend fun delete(itemId: String): Int
+}

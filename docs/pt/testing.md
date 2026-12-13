@@ -34,7 +34,7 @@ A pilha de testes unitários mantém-se em JUnit 4 com Truth, Turbine e Robolect
 
 Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
 
-Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; enquanto não existir uma segunda versão, o teste prova que as entidades correspondem a `1.json`. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
+Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; a suite prova que as entidades correspondem ao `<versão>.json` mais recente e que os dados da versão 1 sobrevivem à migração do lembrete. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
 
 O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 

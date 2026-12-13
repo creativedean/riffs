@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.reminders
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+/** Reads and writes the `reminders` table; only the `reminders` module calls it. */
+@Dao
+internal interface ReminderDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(reminder: ReminderEntity)
+
+    @Update
+    suspend fun update(reminder: ReminderEntity)
+
+    @Query("SELECT * FROM reminders WHERE itemId = :itemId")
+    suspend fun find(itemId: String): ReminderEntity?
+
+    @Query("SELECT * FROM reminders ORDER BY effectiveLocal IS NULL, effectiveLocal, itemId")
+    fun observeAll(): Flow<List<ReminderEntity>>
+}
