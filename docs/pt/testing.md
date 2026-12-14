@@ -128,6 +128,8 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Estado vazio, sem resultados, erro de validação e aviso de permissão.
 - Adiar mostra uma só data efetiva e mantém a regra.
 - Concluir mostra a próxima data regular ou o item concluído.
+- O detalhe mostra o link, a data em que foi guardado, a próxima data, o estado e a linha de abrir conteúdo; um item concluído não tem próxima data.
+- Abrir conteúdo entrega o link guardado ao Android; uma abertura falhada mostra `open_content_error` (sem verificação de ligação, porque a app não tem permissão de rede), e o lembrete fica inalterado.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.
 
 ## 7. Definição de pronto e cobertura

@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.detail
+
+import androidx.compose.runtime.Immutable
+import io.github.creativedean.riffs.reminders.OccurrenceState
+import java.time.LocalDateTime
+
+/** What SCR-005 renders; every state has a screen (docs/conventions.md §1.15). */
+internal sealed interface ReminderDetailUiState {
+    data object Loading : ReminderDetailUiState
+
+    /** The reminder no longer exists, for instance after a delete; the host leaves the screen. */
+    data object Gone : ReminderDetailUiState
+
+    data object Error : ReminderDetailUiState
+
+    @Immutable
+    data class Content(
+        val detail: ReminderDetailUi,
+    ) : ReminderDetailUiState
+}
+
+/**
+ * [openFailed] is true after an attempt to open the content failed; the reminder is untouched.
+ * Dates are wall-clock time: [savedAt] in the device zone, [effectiveLocal] in the reminder's own
+ * zone. [effectiveLocal] is null once the item is completed.
+ */
+@Immutable
+internal data class ReminderDetailUi(
+    val itemId: String,
+    /** The link until items carry a title (P1). */
+    val title: String,
+    val url: String,
+    val savedAt: LocalDateTime,
+    val effectiveLocal: LocalDateTime?,
+    val state: OccurrenceState,
+    val lastCompleted: LocalDateTime?,
+    val openFailed: Boolean,
+)

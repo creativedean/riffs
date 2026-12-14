@@ -32,4 +32,15 @@
     <string name="domain_unknown_title">Este serviço não está na lista de serviços suportados.</string>
     <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
     <string name="domain_unknown_confirm">Guardar mesmo assim</string>
+
+    <!-- Reminder detail. Keys and text follow docs/ui-copy.md. -->
+    <string name="open_content">Abrir conteúdo</string>
+    <string name="open_content_error">Não foi possível abrir o conteúdo. O lembrete mantém-se.</string>
+    <string name="label_saved">Guardado</string>
+    <string name="label_next_occurrence">Próxima ocorrência</string>
+    <string name="label_state">Estado</string>
+    <string name="last_completed">Última conclusão</string>
+    <string name="state_pending">Pendente</string>
+    <string name="state_overdue">Em atraso</string>
+    <string name="item_completed">Concluído</string>
 </resources>
