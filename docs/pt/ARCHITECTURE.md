@@ -183,6 +183,7 @@ Uma costura é onde o comportamento muda sem editar o chamador: um adaptador par
 | `Clock` | Relógio UTC do sistema | Relógio fixo |
 | `TimeZoneSource` | Fuso predefinido do sistema | Fuso fixo |
 | `FileGateway` | Storage Access Framework | Ficheiro em memória |
+| `ContentOpener` | `ACTION_VIEW` sobre o link guardado | Abridor que regista |
 | `IdGenerator` | UUID v4 | Sequência determinística |
 | `MetadataProvider` | Nenhuma no MVP | Falsa quando o Spotify entrar |
 | `Logger` | Log do Android | Destino em memória |

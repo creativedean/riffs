@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.detail
+
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.reminders.OccurrenceState
+import io.github.creativedean.riffs.reminders.ReminderDetail
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReminderDetailViewModelTest {
+    private val zone = ZoneId.of("Europe/Lisbon")
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T12:00:00Z"), zone)
+    private val opened = mutableListOf<String>()
+    private var outcome = OpenOutcome.OPENED
+
+    private val opener =
+        ContentOpener { url ->
+            opened += url
+            outcome
+        }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun detail(
+        local: String? = "2026-11-20T18:30",
+        status: ItemStatus = ItemStatus.ACTIVE,
+        postponed: Boolean = false,
+        completedAt: Instant? = null,
+    ) = ReminderDetail(
+        itemId = "a",
+        url = "https://open.spotify.com/track/1",
+        status = status,
+        effectiveLocal = local?.let(LocalDateTime::parse),
+        zoneId = zone,
+        isPostponed = postponed,
+        lastCompletedAt = completedAt,
+        savedAt = Instant.parse("2026-11-10T09:15:00Z"),
+    )
+
+    private fun viewModel(detail: Flow<ReminderDetail?>) = ReminderDetailViewModel(detail, opener, clock)
+
+    private fun TestScope.content(viewModel: ReminderDetailViewModel): ReminderDetailUi {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        return (viewModel.uiState.value as ReminderDetailUiState.Content).detail
+    }
+
+    @Test
+    fun the_state_is_loading_until_the_reminder_arrives() =
+        runTest {
+            val viewModel = viewModel(flow { awaitCancellation() })
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Loading)
+        }
+
+    @Test
+    fun the_detail_shows_the_link_as_title_until_a_title_exists() =
+        runTest {
+            val ui = content(viewModel(MutableStateFlow(detail())))
+
+            assertThat(ui.title).isEqualTo("https://open.spotify.com/track/1")
+            assertThat(ui.url).isEqualTo("https://open.spotify.com/track/1")
+            assertThat(ui.savedAt).isEqualTo(LocalDateTime.parse("2026-11-10T09:15"))
+            assertThat(ui.effectiveLocal).isEqualTo(LocalDateTime.parse("2026-11-20T18:30"))
+            assertThat(ui.state).isEqualTo(OccurrenceState.PENDING)
+            assertThat(ui.openFailed).isFalse()
+        }
+
+    @Test
+    fun an_overdue_and_a_postponed_reminder_report_their_state() =
+        runTest {
+            val overdue = content(viewModel(MutableStateFlow(detail(local = "2026-11-14T09:00"))))
+            val postponed = content(viewModel(MutableStateFlow(detail(postponed = true))))
+
+            assertThat(overdue.state).isEqualTo(OccurrenceState.OVERDUE)
+            assertThat(postponed.state).isEqualTo(OccurrenceState.POSTPONED)
+        }
+
+    @Test
+    fun a_completed_item_has_no_next_date_and_shows_its_last_completion() =
+        runTest {
+            val ui =
+                content(
+                    viewModel(
+                        MutableStateFlow(
+                            detail(
+                                local = null,
+                                status = ItemStatus.COMPLETED,
+                                completedAt = Instant.parse("2026-11-14T20:00:00Z"),
+                            ),
+                        ),
+                    ),
+                )
+
+            assertThat(ui.state).isEqualTo(OccurrenceState.COMPLETED)
+            assertThat(ui.effectiveLocal).isNull()
+            assertThat(ui.lastCompleted).isEqualTo(LocalDateTime.parse("2026-11-14T20:00"))
+        }
+
+    @Test
+    fun a_missing_reminder_is_gone() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(null))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
+        }
+
+    @Test
+    fun a_deleted_reminder_turns_a_shown_detail_into_gone() =
+        runTest {
+            val source = MutableStateFlow<ReminderDetail?>(detail())
+            val viewModel = viewModel(source)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            source.value = null
+
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
+        }
+
+    @Test
+    fun a_storage_failure_is_an_error_and_retry_reads_again() =
+        runTest {
+            var attempts = 0
+            val viewModel =
+                viewModel(
+                    flow {
+                        if (attempts++ == 0) error("disk")
+                        emit(detail())
+                    },
+                )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Error)
+
+            viewModel.retry()
+
+            assertThat(viewModel.uiState.value).isInstanceOf(ReminderDetailUiState.Content::class.java)
+        }
+
+    @Test
+    fun opening_the_content_hands_the_link_to_the_opener_and_leaves_no_error() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.openContent()
+
+            assertThat(opened).containsExactly("https://open.spotify.com/track/1")
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.openFailed).isFalse()
+        }
+
+    @Test
+    fun a_failed_open_shows_the_error_and_keeps_the_reminder() =
+        runTest {
+            outcome = OpenOutcome.FAILED
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.openContent()
+
+            val ui = (viewModel.uiState.value as ReminderDetailUiState.Content).detail
+            assertThat(ui.openFailed).isTrue()
+            assertThat(ui.effectiveLocal).isEqualTo(LocalDateTime.parse("2026-11-20T18:30"))
+        }
+
+    @Test
+    fun a_later_successful_open_clears_the_error() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            outcome = OpenOutcome.FAILED
+            viewModel.openContent()
+
+            outcome = OpenOutcome.OPENED
+            viewModel.openContent()
+
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.openFailed).isFalse()
+        }
+
+    @Test
+    fun an_open_does_nothing_while_there_is_no_detail() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(null))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            viewModel.openContent()
+
+            assertThat(opened).isEmpty()
+        }
+}

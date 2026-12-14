@@ -183,6 +183,7 @@ A seam is where behaviour changes without editing the caller: an adapter for som
 | `Clock` | System UTC clock | Fixed clock |
 | `TimeZoneSource` | System default zone | Fixed zone |
 | `FileGateway` | Storage Access Framework | In-memory file |
+| `ContentOpener` | `ACTION_VIEW` on the saved link | Recording opener |
 | `IdGenerator` | UUID v4 | Deterministic sequence |
 | `MetadataProvider` | None in the MVP | Fake when Spotify comes in |
 | `Logger` | Android log | In-memory destination |
