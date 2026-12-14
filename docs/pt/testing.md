@@ -130,6 +130,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Concluir mostra a próxima data regular ou o item concluído.
 - O detalhe mostra o link, a data em que foi guardado, a próxima data, o estado e a linha de abrir conteúdo; um item concluído não tem próxima data.
 - Abrir conteúdo entrega o link guardado ao Android; uma abertura falhada mostra `open_content_error` (sem verificação de ligação, porque a app não tem permissão de rede), e o lembrete fica inalterado.
+- Eliminar pede confirmação com o nome do lembrete; «Manter lembrete» é o botão preenchido com o primeiro foco, «Eliminar» é contornado, e manter não elimina nada. Uma eliminação confirmada remove o lembrete e o detalhe sai para a lista; uma falha de armazenamento mostra `delete_error`, mantém o lembrete e permite nova tentativa; uma segunda confirmação durante a eliminação é ignorada. O primeiro foco em «Manter lembrete» verifica-se num dispositivo, porque o Robolectric não dá foco à janela do diálogo.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.
 
 ## 7. Definição de pronto e cobertura

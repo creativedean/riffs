@@ -21,6 +21,19 @@ internal sealed interface ReminderDetailUiState {
     ) : ReminderDetailUiState
 }
 
+/** Where a delete stands. The reminder is only removed once the storage confirms it. */
+internal enum class DeletionState {
+    IDLE,
+
+    /** The confirmation dialog is open; nothing is deleted yet. */
+    CONFIRMING,
+
+    DELETING,
+
+    /** The last attempt failed; the reminder is untouched and the delete can be tried again. */
+    FAILED,
+}
+
 /**
  * [openFailed] is true after an attempt to open the content failed; the reminder is untouched.
  * Dates are wall-clock time: [savedAt] in the device zone, [effectiveLocal] in the reminder's own
@@ -37,4 +50,5 @@ internal data class ReminderDetailUi(
     val state: OccurrenceState,
     val lastCompleted: LocalDateTime?,
     val openFailed: Boolean,
+    val deletion: DeletionState,
 )

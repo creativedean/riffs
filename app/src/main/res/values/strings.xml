@@ -43,4 +43,11 @@
     <string name="state_pending">Pendente</string>
     <string name="state_overdue">Em atraso</string>
     <string name="item_completed">Concluído</string>
+
+    <!-- Delete reminder. Keys and text follow docs/ui-copy.md. -->
+    <string name="delete">Eliminar</string>
+    <string name="delete_title">Eliminar lembrete?</string>
+    <string name="delete_body">Este lembrete e a ocorrência efetiva serão removidos. Esta ação não pode ser desfeita.</string>
+    <string name="delete_keep">Manter lembrete</string>
+    <string name="delete_error">Não foi possível eliminar o lembrete. Tenta novamente.</string>
 </resources>

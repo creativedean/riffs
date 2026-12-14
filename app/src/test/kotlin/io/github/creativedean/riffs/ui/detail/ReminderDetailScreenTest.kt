@@ -2,7 +2,12 @@
 
 package io.github.creativedean.riffs.ui.detail
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -29,7 +34,16 @@ class ReminderDetailScreenTest {
 
     private fun show(state: ReminderDetailUiState) {
         compose.setContent {
-            ReminderDetailContent(state, onOpenContent = { calls += "open" }, onRetry = { calls += "retry" })
+            ReminderDetailContent(
+                state,
+                ReminderDetailActions(
+                    onOpenContent = { calls += "open" },
+                    onRetry = { calls += "retry" },
+                    onRequestDelete = { calls += "request_delete" },
+                    onDismissDelete = { calls += "keep" },
+                    onConfirmDelete = { calls += "delete" },
+                ),
+            )
         }
     }
 
@@ -43,6 +57,7 @@ class ReminderDetailScreenTest {
             state = OccurrenceState.PENDING,
             lastCompleted = null,
             openFailed = false,
+            deletion = DeletionState.IDLE,
         )
 
     @Test
@@ -120,6 +135,68 @@ class ReminderDetailScreenTest {
         compose.onNodeWithText(text(R.string.last_completed)).assertExists()
         compose.onNodeWithText("14 Nov 2026, 20:00", substring = true).assertExists()
         compose.onNodeWithText(text(R.string.open_content)).assertExists()
+    }
+
+    @Test
+    fun the_detail_offers_a_delete_action_that_asks_for_confirmation() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onNodeWithText(text(R.string.delete)).performClick()
+
+        assertThat(calls).containsExactly("request_delete")
+        compose.onNodeWithText(text(R.string.delete_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun the_confirmation_names_the_reminder_and_the_consequence() {
+        show(ReminderDetailUiState.Content(detail.copy(deletion = DeletionState.CONFIRMING)))
+
+        compose.onNodeWithText(text(R.string.delete_title)).assertExists()
+        compose.onNodeWithText(text(R.string.delete_body), substring = true).assertExists()
+        compose.onAllNodesWithText("https://open.spotify.com/track/1").assertCountEquals(2)
+    }
+
+    @Test
+    fun keeping_the_reminder_deletes_nothing() {
+        // First focus on "Keep reminder" is checked on a device: Robolectric gives the dialog window no focus.
+        show(ReminderDetailUiState.Content(detail.copy(deletion = DeletionState.CONFIRMING)))
+
+        compose.onNodeWithText(text(R.string.delete_keep)).performClick()
+
+        assertThat(calls).containsExactly("keep")
+    }
+
+    @Test
+    fun confirming_the_delete_calls_it_once() {
+        show(ReminderDetailUiState.Content(detail.copy(deletion = DeletionState.CONFIRMING)))
+
+        compose.onAllNodesWithText(text(R.string.delete)).onLast().performClick()
+
+        assertThat(calls).containsExactly("delete")
+    }
+
+    @Test
+    fun while_deleting_the_confirmation_cannot_be_repeated() {
+        show(ReminderDetailUiState.Content(detail.copy(deletion = DeletionState.DELETING)))
+
+        compose.onNodeWithText(text(R.string.delete_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.delete)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun a_failed_delete_shows_its_message_and_keeps_the_reminder() {
+        show(ReminderDetailUiState.Content(detail.copy(deletion = DeletionState.FAILED)))
+
+        compose.onNodeWithText(text(R.string.delete_error)).assertExists()
+        compose.onNodeWithText("20 Nov 2026, 18:30", substring = true).assertExists()
+        compose.onNodeWithText(text(R.string.delete)).assertIsEnabled()
+    }
+
+    @Test
+    fun no_delete_error_is_shown_before_a_delete_fails() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onNodeWithText(text(R.string.delete_error)).assertDoesNotExist()
     }
 
     @Test
