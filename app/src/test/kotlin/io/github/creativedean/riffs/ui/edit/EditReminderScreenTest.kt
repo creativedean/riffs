@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.edit
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.ui.create.CreateReminderUiState
+import io.github.creativedean.riffs.ui.create.FormCallbacks
+import io.github.creativedean.riffs.ui.create.SubmitCallbacks
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [EDIT_SCREEN_TEST_SDK])
+class EditReminderScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val calls = mutableListOf<String>()
+
+    private fun text(id: Int): String =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
+
+    private fun show(state: EditReminderUiState) {
+        compose.setContent {
+            EditReminderScreen(
+                uiState = state,
+                form = FormCallbacks({ calls += "link" }, { calls += "date" }, { calls += "time" }),
+                submit =
+                    SubmitCallbacks(
+                        onSave = { calls += "save" },
+                        onConfirmUnknownHost = { calls += "confirm" },
+                        onDismissUnknownHost = { calls += "dismiss" },
+                        onCancel = { calls += "cancel" },
+                    ),
+            )
+        }
+    }
+
+    private val ready =
+        EditReminderUiState(
+            status = EditStatus.READY,
+            form =
+                CreateReminderUiState(
+                    link = "https://open.spotify.com/track/1",
+                    date = LocalDate.parse("2026-11-20"),
+                    time = LocalTime.parse("18:30"),
+                ),
+        )
+
+    @Test
+    fun the_form_is_titled_for_editing_and_shows_the_stored_values() {
+        show(ready)
+
+        compose.onNodeWithText(text(R.string.edit_title)).assertExists()
+        compose.onNodeWithText("https://open.spotify.com/track/1").assertExists()
+        compose.onNodeWithText("18:30").assertExists()
+    }
+
+    @Test
+    fun save_and_cancel_are_reported() {
+        show(ready)
+
+        compose.onNodeWithText(text(R.string.save)).performClick()
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
+
+        assertThat(calls).containsExactly("save", "cancel").inOrder()
+    }
+
+    @Test
+    fun a_storage_failure_shows_the_edit_message_not_the_creation_one() {
+        show(ready.copy(form = ready.form.copy(storageFailed = true)))
+
+        assertThat(compose.onAllNodesWithText(text(R.string.edit_error)).fetchSemanticsNodes()).isNotEmpty()
+        assertThat(compose.onAllNodesWithText(text(R.string.save_error)).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun the_form_is_not_shown_while_the_reminder_is_loading() {
+        show(EditReminderUiState())
+
+        compose.onNodeWithText(text(R.string.opening_data)).assertExists()
+        assertThat(compose.onAllNodesWithText(text(R.string.save)).fetchSemanticsNodes()).isEmpty()
+    }
+}
+
+private const val EDIT_SCREEN_TEST_SDK = 35

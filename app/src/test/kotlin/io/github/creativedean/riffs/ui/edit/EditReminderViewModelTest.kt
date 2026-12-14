@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.edit
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.ScheduleError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [EDIT_VIEW_MODEL_TEST_SDK])
+class EditReminderViewModelTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var reminders: Reminders
+    private lateinit var editReminder: EditReminder
+    private val zone = ZoneId.of("Europe/Lisbon")
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(itemId: String = ITEM_ID) =
+        EditReminderViewModel(itemId, editReminder, reminders, LocalTime.parse("09:00"))
+
+    private suspend fun stored() = reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T18:30"), zone)
+
+    @Test
+    fun the_form_opens_filled_with_the_stored_link_date_and_time() =
+        runBlocking {
+            stored()
+
+            val form = viewModel().uiState.value
+
+            assertThat(form.status).isEqualTo(EditStatus.READY)
+            assertThat(form.form.link).isEqualTo(SPOTIFY)
+            assertThat(form.form.date).isEqualTo(LocalDate.parse("2026-11-20"))
+            assertThat(form.form.time).isEqualTo(LocalTime.parse("18:30"))
+            assertThat(form.saved).isFalse()
+        }
+
+    @Test
+    fun an_item_that_does_not_exist_leaves_the_screen() {
+        assertThat(viewModel("missing").uiState.value.status).isEqualTo(EditStatus.GONE)
+    }
+
+    @Test
+    fun saving_the_new_schedule_stores_it_and_reports_the_edit_as_saved() =
+        runBlocking {
+            stored()
+            val model = viewModel()
+
+            model.onDateChange(LocalDate.parse("2026-12-24"))
+            model.onTimeChange(LocalTime.parse("21:00"))
+            model.save()
+
+            assertThat(model.uiState.value.saved).isTrue()
+            assertThat(model.uiState.value.form.saving).isFalse()
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-12-24T21:00"))
+            model.onSavedHandled()
+            assertThat(model.uiState.value.saved).isFalse()
+        }
+
+    @Test
+    fun an_invalid_link_keeps_the_text_shows_invalid_url_and_stores_nothing() =
+        runBlocking {
+            stored()
+            val model = viewModel()
+
+            model.onLinkChange("not a link")
+            model.save()
+
+            assertThat(model.uiState.value.form.link).isEqualTo("not a link")
+            assertThat(model.uiState.value.form.linkError).isEqualTo(UrlError.InvalidUrl)
+            assertThat(model.uiState.value.saved).isFalse()
+            model.onLinkChange("not a link!")
+            assertThat(model.uiState.value.form.linkError).isNull()
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+        }
+
+    @Test
+    fun a_past_date_shows_past_date_until_the_date_is_changed() =
+        runBlocking {
+            stored()
+            val model = viewModel()
+
+            model.onDateChange(LocalDate.parse("2026-11-14"))
+            model.save()
+
+            assertThat(model.uiState.value.form.scheduleError).isEqualTo(ScheduleError.PastDate)
+            model.onDateChange(LocalDate.parse("2026-11-16"))
+            assertThat(model.uiState.value.form.scheduleError).isNull()
+        }
+
+    @Test
+    fun an_unknown_host_asks_first_and_saves_only_after_the_confirmation() =
+        runBlocking {
+            stored()
+            val model = viewModel()
+            model.onLinkChange("https://example.com/song")
+
+            model.save()
+
+            assertThat(model.uiState.value.form.unknownHost).isEqualTo("example.com")
+            assertThat(model.uiState.value.saved).isFalse()
+            model.confirmUnknownHost()
+            assertThat(model.uiState.value.saved).isTrue()
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo("https://example.com/song")
+        }
+
+    @Test
+    fun cancelling_the_unknown_host_prompt_keeps_the_form_and_stores_nothing() =
+        runBlocking {
+            stored()
+            val model = viewModel()
+            model.onLinkChange("https://example.com/song")
+            model.save()
+
+            model.dismissUnknownHost()
+
+            assertThat(model.uiState.value.form.unknownHost).isNull()
+            assertThat(model.uiState.value.form.link).isEqualTo("https://example.com/song")
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+        }
+
+    @Test
+    fun a_storage_failure_keeps_the_form_and_shows_the_error() =
+        runBlocking {
+            stored()
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_reminder BEFORE UPDATE ON reminders " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+            val model = viewModel()
+            model.onDateChange(LocalDate.parse("2026-12-24"))
+
+            model.save()
+
+            assertThat(model.uiState.value.form.storageFailed).isTrue()
+            assertThat(model.uiState.value.saved).isFalse()
+            assertThat(model.uiState.value.form.date).isEqualTo(LocalDate.parse("2026-12-24"))
+        }
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val SPOTIFY = "https://open.spotify.com/track/1"
+    }
+}
+
+private const val EDIT_VIEW_MODEL_TEST_SDK = 35
