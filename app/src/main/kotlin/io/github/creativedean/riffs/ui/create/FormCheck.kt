@@ -30,6 +30,14 @@ internal sealed interface FormCheck {
     ) : FormCheck
 }
 
+/** What the user typed in the create and edit forms. */
+internal data class FormInput(
+    val rawLink: String,
+    val date: LocalDate?,
+    val time: LocalTime?,
+    val allowUnknownDomain: Boolean,
+)
+
 /**
  * Validates the link and the schedule the way both forms do: the link errors and the schedule errors
  * are reported together, and the unknown-host confirmation is asked only once the rest is valid.
@@ -39,12 +47,10 @@ internal sealed interface FormCheck {
 internal fun checkForm(
     capture: Capture,
     schedule: FirstReminderSchedule,
-    rawLink: String,
-    date: LocalDate?,
-    time: LocalTime?,
-    allowUnknownDomain: Boolean,
+    input: FormInput,
     unchanged: LocalDateTime? = null,
 ): FormCheck {
+    val (rawLink, date, time, allowUnknownDomain) = input
     val captured = if (rawLink.isBlank()) null else capture.validate(rawLink, allowUnknownDomain)
     val kept = unchanged?.takeIf { date != null && time != null && LocalDateTime.of(date, time) == it }
     val scheduled = if (kept != null) ScheduleResult.Valid(kept) else schedule.validate(date, time)
@@ -55,10 +61,21 @@ internal fun checkForm(
 
         is ScheduleResult.Valid -> {
             when (captured) {
-                null -> FormCheck.Rejected(UrlError.LinkRequired, schedule = null)
-                is CaptureResult.Rejected -> FormCheck.Rejected(captured.error, schedule = null)
-                is CaptureResult.NeedsDomainConfirmation -> FormCheck.NeedsDomainConfirmation(captured.url, captured.host)
-                is CaptureResult.Accepted -> FormCheck.Valid(captured, scheduled.local)
+                null -> {
+                    FormCheck.Rejected(UrlError.LinkRequired, schedule = null)
+                }
+
+                is CaptureResult.Rejected -> {
+                    FormCheck.Rejected(captured.error, schedule = null)
+                }
+
+                is CaptureResult.NeedsDomainConfirmation -> {
+                    FormCheck.NeedsDomainConfirmation(captured.url, captured.host)
+                }
+
+                is CaptureResult.Accepted -> {
+                    FormCheck.Valid(captured, scheduled.local)
+                }
             }
         }
     }

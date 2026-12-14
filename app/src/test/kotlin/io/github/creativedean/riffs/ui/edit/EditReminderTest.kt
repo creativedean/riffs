@@ -103,8 +103,9 @@ class EditReminderTest {
             assertThat(asked).isEqualTo(EditReminderResult.NeedsDomainConfirmation(url, "example.com"))
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
 
+            val date = LocalDate.parse("2026-11-20")
             val confirmed =
-                editReminder.edit(ITEM_ID, url, LocalDate.parse("2026-11-20"), LocalTime.NOON, allowUnknownDomain = true)
+                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, allowUnknownDomain = true)
 
             assertThat(confirmed).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(url)

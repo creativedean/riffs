@@ -67,7 +67,8 @@ internal class EditReminderViewModel(
             )
         }
 
-    fun onDateChange(date: LocalDate?) = updateForm { it.copy(date = date, scheduleError = null, storageFailed = false) }
+    fun onDateChange(date: LocalDate?) =
+        updateForm { it.copy(date = date, scheduleError = null, storageFailed = false) }
 
     fun onTimeChange(time: LocalTime) = updateForm { it.copy(time = time, scheduleError = null, storageFailed = false) }
 
@@ -99,10 +100,24 @@ internal class EditReminderViewModel(
 private fun EditReminderUiState.after(result: EditReminderResult): EditReminderUiState {
     val idle = form.copy(saving = false)
     return when (result) {
-        is EditReminderResult.Saved -> copy(form = idle, saved = true)
-        is EditReminderResult.NeedsDomainConfirmation -> copy(form = idle.copy(unknownHost = result.host))
-        is EditReminderResult.Rejected -> copy(form = idle.copy(linkError = result.link, scheduleError = result.schedule))
-        EditReminderResult.NotFound -> copy(status = EditStatus.GONE, form = idle)
-        EditReminderResult.StorageFailed -> copy(form = idle.copy(storageFailed = true))
+        is EditReminderResult.Saved -> {
+            copy(form = idle, saved = true)
+        }
+
+        is EditReminderResult.NeedsDomainConfirmation -> {
+            copy(form = idle.copy(unknownHost = result.host))
+        }
+
+        is EditReminderResult.Rejected -> {
+            copy(form = idle.copy(linkError = result.link, scheduleError = result.schedule))
+        }
+
+        EditReminderResult.NotFound -> {
+            copy(status = EditStatus.GONE, form = idle)
+        }
+
+        EditReminderResult.StorageFailed -> {
+            copy(form = idle.copy(storageFailed = true))
+        }
     }
 }

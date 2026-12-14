@@ -15,6 +15,7 @@ import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,6 +65,10 @@ class EditReminderViewModelTest {
     private fun viewModel(itemId: String = ITEM_ID) =
         EditReminderViewModel(itemId, editReminder, reminders, LocalTime.parse("09:00"))
 
+    /** The form loads from Room on another thread, so wait for it before touching the form. */
+    private suspend fun loaded(itemId: String = ITEM_ID): EditReminderViewModel =
+        viewModel(itemId).also { model -> model.uiState.first { it.status != EditStatus.LOADING } }
+
     private suspend fun stored() = reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T18:30"), zone)
 
     @Test
@@ -71,7 +76,7 @@ class EditReminderViewModelTest {
         runBlocking {
             stored()
 
-            val form = viewModel().uiState.value
+            val form = loaded().uiState.value
 
             assertThat(form.status).isEqualTo(EditStatus.READY)
             assertThat(form.form.link).isEqualTo(SPOTIFY)
@@ -81,21 +86,22 @@ class EditReminderViewModelTest {
         }
 
     @Test
-    fun an_item_that_does_not_exist_leaves_the_screen() {
-        assertThat(viewModel("missing").uiState.value.status).isEqualTo(EditStatus.GONE)
-    }
+    fun an_item_that_does_not_exist_leaves_the_screen() =
+        runBlocking {
+            assertThat(loaded("missing").uiState.value.status).isEqualTo(EditStatus.GONE)
+        }
 
     @Test
     fun saving_the_new_schedule_stores_it_and_reports_the_edit_as_saved() =
         runBlocking {
             stored()
-            val model = viewModel()
+            val model = loaded()
 
             model.onDateChange(LocalDate.parse("2026-12-24"))
             model.onTimeChange(LocalTime.parse("21:00"))
             model.save()
 
-            assertThat(model.uiState.value.saved).isTrue()
+            model.uiState.first { it.saved }
             assertThat(model.uiState.value.form.saving).isFalse()
             assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
                 .isEqualTo(LocalDateTime.parse("2026-12-24T21:00"))
@@ -107,11 +113,12 @@ class EditReminderViewModelTest {
     fun an_invalid_link_keeps_the_text_shows_invalid_url_and_stores_nothing() =
         runBlocking {
             stored()
-            val model = viewModel()
+            val model = loaded()
 
             model.onLinkChange("not a link")
             model.save()
 
+            model.uiState.first { it.form.linkError != null }
             assertThat(model.uiState.value.form.link).isEqualTo("not a link")
             assertThat(model.uiState.value.form.linkError).isEqualTo(UrlError.InvalidUrl)
             assertThat(model.uiState.value.saved).isFalse()
@@ -124,11 +131,12 @@ class EditReminderViewModelTest {
     fun a_past_date_shows_past_date_until_the_date_is_changed() =
         runBlocking {
             stored()
-            val model = viewModel()
+            val model = loaded()
 
             model.onDateChange(LocalDate.parse("2026-11-14"))
             model.save()
 
+            model.uiState.first { it.form.scheduleError != null }
             assertThat(model.uiState.value.form.scheduleError).isEqualTo(ScheduleError.PastDate)
             model.onDateChange(LocalDate.parse("2026-11-16"))
             assertThat(model.uiState.value.form.scheduleError).isNull()
@@ -138,15 +146,16 @@ class EditReminderViewModelTest {
     fun an_unknown_host_asks_first_and_saves_only_after_the_confirmation() =
         runBlocking {
             stored()
-            val model = viewModel()
+            val model = loaded()
             model.onLinkChange("https://example.com/song")
 
             model.save()
 
+            model.uiState.first { it.form.unknownHost != null }
             assertThat(model.uiState.value.form.unknownHost).isEqualTo("example.com")
             assertThat(model.uiState.value.saved).isFalse()
             model.confirmUnknownHost()
-            assertThat(model.uiState.value.saved).isTrue()
+            model.uiState.first { it.saved }
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo("https://example.com/song")
         }
 
@@ -154,9 +163,10 @@ class EditReminderViewModelTest {
     fun cancelling_the_unknown_host_prompt_keeps_the_form_and_stores_nothing() =
         runBlocking {
             stored()
-            val model = viewModel()
+            val model = loaded()
             model.onLinkChange("https://example.com/song")
             model.save()
+            model.uiState.first { it.form.unknownHost != null }
 
             model.dismissUnknownHost()
 
@@ -173,11 +183,12 @@ class EditReminderViewModelTest {
                 "CREATE TRIGGER reject_reminder BEFORE UPDATE ON reminders " +
                     "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
             )
-            val model = viewModel()
+            val model = loaded()
             model.onDateChange(LocalDate.parse("2026-12-24"))
 
             model.save()
 
+            model.uiState.first { it.form.storageFailed }
             assertThat(model.uiState.value.form.storageFailed).isTrue()
             assertThat(model.uiState.value.saved).isFalse()
             assertThat(model.uiState.value.form.date).isEqualTo(LocalDate.parse("2026-12-24"))

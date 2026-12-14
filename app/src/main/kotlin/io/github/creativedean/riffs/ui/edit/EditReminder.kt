@@ -10,6 +10,7 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
 import io.github.creativedean.riffs.ui.create.FormCheck
+import io.github.creativedean.riffs.ui.create.FormInput
 import io.github.creativedean.riffs.ui.create.checkForm
 import java.time.Clock
 import java.time.LocalDate
@@ -59,11 +60,25 @@ internal class EditReminder(
     ): EditReminderResult {
         val current = reminders.find(itemId) ?: return EditReminderResult.NotFound
         return when (
-            val checked = checkForm(capture, schedule, rawLink, date, time, allowUnknownDomain, current.effectiveLocal)
+            val checked =
+                checkForm(
+                    capture,
+                    schedule,
+                    FormInput(rawLink, date, time, allowUnknownDomain),
+                    current.effectiveLocal,
+                )
         ) {
-            is FormCheck.Rejected -> EditReminderResult.Rejected(checked.link, checked.schedule)
-            is FormCheck.NeedsDomainConfirmation -> EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
-            is FormCheck.Valid -> store(itemId, checked)
+            is FormCheck.Rejected -> {
+                EditReminderResult.Rejected(checked.link, checked.schedule)
+            }
+
+            is FormCheck.NeedsDomainConfirmation -> {
+                EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+            }
+
+            is FormCheck.Valid -> {
+                store(itemId, checked)
+            }
         }
     }
 

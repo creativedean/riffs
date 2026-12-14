@@ -73,7 +73,13 @@ class RemindersEditTest {
             assertThat(after.effectiveLocal).isEqualTo(LocalDateTime.parse("2026-12-01T08:15"))
             assertThat(after.zoneId).isEqualTo(tokyo)
             assertThat(after.updatedAt).isEqualTo(now)
-            assertThat(after.copy(effectiveLocal = before.effectiveLocal, zoneId = before.zoneId, updatedAt = before.updatedAt))
+            val unchanged =
+                after.copy(
+                    effectiveLocal = before.effectiveLocal,
+                    zoneId = before.zoneId,
+                    updatedAt = before.updatedAt,
+                )
+            assertThat(unchanged)
                 .isEqualTo(before)
         }
 
@@ -94,7 +100,8 @@ class RemindersEditTest {
         runBlocking {
             val id = reminders.createWithItem("https://example.com/a", LocalDateTime.parse("2026-11-20T18:30"), lisbon)
 
-            val edited = reminders.edit("missing", "https://example.com/b", LocalDateTime.parse("2026-11-21T18:30"), lisbon)
+            val whenLocal = LocalDateTime.parse("2026-11-21T18:30")
+            val edited = reminders.edit("missing", "https://example.com/b", whenLocal, lisbon)
 
             assertThat(edited).isFalse()
             assertThat(requireNotNull(database.itemDao().find(id)).url).isEqualTo("https://example.com/a")

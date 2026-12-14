@@ -53,10 +53,18 @@ internal class CreateReminder(
         time: LocalTime?,
         allowUnknownDomain: Boolean = false,
     ): CreateReminderResult =
-        when (val checked = checkForm(capture, schedule, rawLink, date, time, allowUnknownDomain)) {
-            is FormCheck.Rejected -> CreateReminderResult.Rejected(checked.link, checked.schedule)
-            is FormCheck.NeedsDomainConfirmation -> CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
-            is FormCheck.Valid -> store(checked.link, checked.local)
+        when (val checked = checkForm(capture, schedule, FormInput(rawLink, date, time, allowUnknownDomain))) {
+            is FormCheck.Rejected -> {
+                CreateReminderResult.Rejected(checked.link, checked.schedule)
+            }
+
+            is FormCheck.NeedsDomainConfirmation -> {
+                CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+            }
+
+            is FormCheck.Valid -> {
+                store(checked.link, checked.local)
+            }
         }
 
     /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
