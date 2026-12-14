@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
@@ -151,7 +152,8 @@ class ReminderDetailScreenTest {
     fun the_detail_offers_a_delete_action_that_asks_for_confirmation() {
         show(ReminderDetailUiState.Content(detail))
 
-        compose.onNodeWithText(text(R.string.delete)).performClick()
+        // The action sits below the fold on a small screen once the edit button is above it.
+        compose.onNodeWithText(text(R.string.delete)).performScrollTo().performClick()
 
         assertThat(calls).containsExactly("request_delete")
         compose.onNodeWithText(text(R.string.delete_title)).assertDoesNotExist()
