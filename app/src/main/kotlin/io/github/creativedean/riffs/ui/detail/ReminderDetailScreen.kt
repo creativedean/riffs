@@ -12,15 +12,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -44,14 +49,23 @@ internal fun ReminderDetailRoute(
     LaunchedEffect(state) {
         if (state == ReminderDetailUiState.Gone) onGone()
     }
-    ReminderDetailContent(state, viewModel::openContent, viewModel::retry, modifier)
+    val actions =
+        remember(viewModel) {
+            ReminderDetailActions(
+                onOpenContent = viewModel::openContent,
+                onRetry = viewModel::retry,
+                onRequestDelete = viewModel::requestDelete,
+                onDismissDelete = viewModel::dismissDelete,
+                onConfirmDelete = viewModel::confirmDelete,
+            )
+        }
+    ReminderDetailContent(state, actions, modifier)
 }
 
 @Composable
 internal fun ReminderDetailContent(
     uiState: ReminderDetailUiState,
-    onOpenContent: () -> Unit,
-    onRetry: () -> Unit,
+    actions: ReminderDetailActions,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -60,11 +74,14 @@ internal fun ReminderDetailContent(
         }
 
         ReminderDetailUiState.Error -> {
-            Notice(R.string.list_error, R.string.retry, onRetry, modifier)
+            Notice(R.string.list_error, R.string.retry, actions.onRetry, modifier)
         }
 
         is ReminderDetailUiState.Content -> {
-            Facts(uiState.detail, onOpenContent, modifier)
+            Facts(uiState.detail, actions, modifier)
+            if (uiState.detail.deletion == DeletionState.CONFIRMING) {
+                DeleteConfirmation(uiState.detail.title, actions.onDismissDelete, actions.onConfirmDelete)
+            }
         }
     }
 }
@@ -89,7 +106,7 @@ private fun Notice(
 @Composable
 private fun Facts(
     detail: ReminderDetailUi,
-    onOpenContent: () -> Unit,
+    actions: ReminderDetailActions,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -103,9 +120,63 @@ private fun Facts(
         detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
         Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
         HorizontalDivider()
-        OpenContentRow(detail.url.takeIf { it != detail.title }, onOpenContent)
+        OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
         if (detail.openFailed) OpenContentMessage()
+        HorizontalDivider()
+        // Outlined, never filled: the destructive action must not look like the primary one.
+        OutlinedButton(
+            onClick = actions.onRequestDelete,
+            enabled = detail.deletion != DeletionState.DELETING,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.delete))
+        }
+        if (detail.deletion == DeletionState.FAILED) DeleteErrorMessage()
     }
+}
+
+/**
+ * SCR-008. "Keep reminder" is the filled button and takes the first focus; "Delete" is outlined.
+ * Back and a tap outside also keep the reminder.
+ */
+@Composable
+private fun DeleteConfirmation(
+    name: String,
+    onKeep: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val keepFocus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.delete_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.delete_body))
+            }
+        },
+        confirmButton = {
+            // Inside the dialog's own composition, where the button is attached to the focus tree.
+            LaunchedEffect(Unit) { keepFocus.requestFocus() }
+            Button(onClick = onKeep, modifier = Modifier.focusRequester(keepFocus)) {
+                Text(stringResource(R.string.delete_keep))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+        },
+    )
+}
+
+/** Announced when it appears; the reminder above is untouched and the delete can be tried again. */
+@Composable
+private fun DeleteErrorMessage() {
+    Text(
+        text = stringResource(R.string.delete_error),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

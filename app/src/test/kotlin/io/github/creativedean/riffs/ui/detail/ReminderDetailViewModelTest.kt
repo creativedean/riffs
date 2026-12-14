@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import io.github.creativedean.riffs.reminders.ReminderDetail
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -25,6 +26,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReminderDetailViewModelTest {
@@ -37,6 +39,18 @@ class ReminderDetailViewModelTest {
         ContentOpener { url ->
             opened += url
             outcome
+        }
+
+    private val deleted = mutableListOf<String>()
+    private var deleteFailure: Throwable? = null
+    private var deleteGate: CompletableDeferred<Unit>? = null
+
+    private val deleter =
+        ReminderDeleter { itemId ->
+            deleteGate?.await()
+            deleteFailure?.let { throw it }
+            deleted += itemId
+            true
         }
 
     @Before
@@ -65,7 +79,7 @@ class ReminderDetailViewModelTest {
         savedAt = Instant.parse("2026-11-10T09:15:00Z"),
     )
 
-    private fun viewModel(detail: Flow<ReminderDetail?>) = ReminderDetailViewModel(detail, opener, clock)
+    private fun viewModel(detail: Flow<ReminderDetail?>) = ReminderDetailViewModel(detail, opener, deleter, clock)
 
     private fun TestScope.content(viewModel: ReminderDetailViewModel): ReminderDetailUi {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -214,5 +228,139 @@ class ReminderDetailViewModelTest {
             viewModel.openContent()
 
             assertThat(opened).isEmpty()
+        }
+
+    private fun ReminderDetailViewModel.deletion() = (uiState.value as ReminderDetailUiState.Content).detail.deletion
+
+    @Test
+    fun a_detail_starts_without_a_delete_in_progress() =
+        runTest {
+            assertThat(content(viewModel(MutableStateFlow(detail()))).deletion).isEqualTo(DeletionState.IDLE)
+        }
+
+    @Test
+    fun requesting_a_delete_asks_for_confirmation_and_deletes_nothing() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.requestDelete()
+
+            assertThat(viewModel.deletion()).isEqualTo(DeletionState.CONFIRMING)
+            assertThat(deleted).isEmpty()
+        }
+
+    @Test
+    fun keeping_the_reminder_closes_the_confirmation_and_deletes_nothing() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.requestDelete()
+
+            viewModel.dismissDelete()
+
+            assertThat(viewModel.deletion()).isEqualTo(DeletionState.IDLE)
+            assertThat(deleted).isEmpty()
+        }
+
+    @Test
+    fun confirming_without_having_asked_deletes_nothing() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.confirmDelete()
+
+            assertThat(deleted).isEmpty()
+        }
+
+    @Test
+    fun confirming_deletes_the_reminder_and_the_detail_becomes_gone() =
+        runTest {
+            val source = MutableStateFlow<ReminderDetail?>(detail())
+            val viewModel = viewModel(source)
+            content(viewModel)
+            viewModel.requestDelete()
+
+            viewModel.confirmDelete()
+            source.value = null
+
+            assertThat(deleted).containsExactly("a")
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
+        }
+
+    @Test
+    fun a_storage_failure_keeps_the_reminder_and_reports_the_failure() =
+        runTest {
+            deleteFailure = IllegalStateException("disk")
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.requestDelete()
+
+            viewModel.confirmDelete()
+
+            assertThat(viewModel.deletion()).isEqualTo(DeletionState.FAILED)
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-20T18:30"))
+        }
+
+    @Test
+    fun a_delete_can_be_tried_again_after_a_failure() =
+        runTest {
+            deleteFailure = IllegalStateException("disk")
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.requestDelete()
+            viewModel.confirmDelete()
+
+            deleteFailure = null
+            viewModel.requestDelete()
+            assertThat(viewModel.deletion()).isEqualTo(DeletionState.CONFIRMING)
+            viewModel.confirmDelete()
+
+            assertThat(deleted).containsExactly("a")
+        }
+
+    @Test
+    fun a_second_confirmation_while_deleting_is_ignored() =
+        runTest {
+            deleteGate = CompletableDeferred()
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.requestDelete()
+
+            viewModel.confirmDelete()
+            assertThat(viewModel.deletion()).isEqualTo(DeletionState.DELETING)
+            viewModel.confirmDelete()
+            viewModel.dismissDelete()
+            deleteGate?.complete(Unit)
+
+            assertThat(deleted).containsExactly("a")
+        }
+
+    @Test
+    fun a_cancelled_delete_is_not_reported_as_a_failure() =
+        runTest {
+            deleteFailure = CancellationException("scope closed")
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.requestDelete()
+
+            viewModel.confirmDelete()
+
+            assertThat(viewModel.deletion()).isNotEqualTo(DeletionState.FAILED)
+        }
+
+    @Test
+    fun a_delete_request_does_nothing_while_there_is_no_detail() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(null))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+            viewModel.requestDelete()
+            viewModel.confirmDelete()
+
+            assertThat(deleted).isEmpty()
+            assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
         }
 }

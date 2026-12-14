@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.occurrenceState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,36 +18,33 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDateTime
 
 /**
  * State of the reminder detail. Opening the content never changes the reminder: a failed open only
- * marks the shown detail as failed, and the next open replaces it.
+ * marks the shown detail as failed, and the next open replaces it. Deleting needs a confirmation
+ * first; a storage failure keeps the reminder and allows another attempt.
  */
 internal class ReminderDetailViewModel(
     detail: Flow<ReminderDetail?>,
     private val opener: ContentOpener,
+    private val deleter: ReminderDeleter,
     private val clock: Clock,
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
     private val openFailed = MutableStateFlow(false)
+    private val deletion = MutableStateFlow(DeletionState.IDLE)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<ReminderDetailUiState> =
-        attempt
-            .flatMapLatest {
-                detail
-                    .map { reminder -> reminder.toBaseState() }
-                    // `catch` never intercepts cancellation, so a cancelled collector still stops.
-                    .catch { emit(ReminderDetailUiState.Error) }
-            }.combine(openFailed) { state, failed ->
-                if (state is ReminderDetailUiState.Content) {
-                    ReminderDetailUiState.Content(state.detail.copy(openFailed = failed))
-                } else {
-                    state
-                }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ReminderDetailUiState.Loading)
+        combine(storedDetail(detail), openFailed, deletion) { state, failed, deletion ->
+            if (state is ReminderDetailUiState.Content) {
+                ReminderDetailUiState.Content(state.detail.copy(openFailed = failed, deletion = deletion))
+            } else {
+                state
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ReminderDetailUiState.Loading)
 
     /** Subscribes to the reminder again after a storage failure. */
     fun retry() {
@@ -58,6 +56,43 @@ internal class ReminderDetailViewModel(
         val url = (uiState.value as? ReminderDetailUiState.Content)?.detail?.url ?: return
         openFailed.value = opener.open(url) == OpenOutcome.FAILED
     }
+
+    /** Opens the confirmation; nothing is deleted until [confirmDelete]. */
+    fun requestDelete() {
+        if (uiState.value !is ReminderDetailUiState.Content) return
+        deletion.update { if (it == DeletionState.DELETING) it else DeletionState.CONFIRMING }
+    }
+
+    /** "Keep reminder": closes the confirmation, or the failure message, and deletes nothing. */
+    fun dismissDelete() {
+        deletion.update { if (it == DeletionState.DELETING) it else DeletionState.IDLE }
+    }
+
+    /** Deletes the reminder; ignored unless the confirmation is open, so it cannot run twice. */
+    fun confirmDelete() {
+        val itemId = (uiState.value as? ReminderDetailUiState.Content)?.detail?.itemId ?: return
+        if (!deletion.compareAndSet(DeletionState.CONFIRMING, DeletionState.DELETING)) return
+        viewModelScope.launch {
+            try {
+                deleter.delete(itemId)
+                // The detail flow now emits null and the state becomes Gone; nothing else to show.
+                deletion.value = DeletionState.IDLE
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                deletion.value = DeletionState.FAILED
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun storedDetail(detail: Flow<ReminderDetail?>): Flow<ReminderDetailUiState> =
+        attempt.flatMapLatest {
+            detail
+                .map { reminder -> reminder.toBaseState() }
+                // `catch` never intercepts cancellation, so a cancelled collector still stops.
+                .catch { emit(ReminderDetailUiState.Error) }
+        }
 
     private fun ReminderDetail?.toBaseState(): ReminderDetailUiState {
         if (this == null) return ReminderDetailUiState.Gone
@@ -72,6 +107,7 @@ internal class ReminderDetailViewModel(
                 state = occurrenceState(clock.instant()),
                 lastCompleted = lastCompletedAt?.let { LocalDateTime.ofInstant(it, zone) },
                 openFailed = false,
+                deletion = DeletionState.IDLE,
             ),
         )
     }

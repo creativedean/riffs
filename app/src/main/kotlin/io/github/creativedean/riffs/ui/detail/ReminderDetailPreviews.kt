@@ -18,23 +18,20 @@ private val PREVIEW_DETAIL =
         state = OccurrenceState.PENDING,
         lastCompleted = null,
         openFailed = false,
+        deletion = DeletionState.IDLE,
     )
 
 @Preview(showBackground = true)
 @Composable
 private fun ReminderDetailPreview() {
-    MaterialTheme { ReminderDetailContent(ReminderDetailUiState.Content(PREVIEW_DETAIL), {}, {}) }
+    MaterialTheme { PreviewContent(ReminderDetailUiState.Content(PREVIEW_DETAIL)) }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun ReminderDetailOpenFailedPreview() {
     MaterialTheme {
-        ReminderDetailContent(
-            ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(openFailed = true)),
-            {},
-            {},
-        )
+        PreviewContent(ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(openFailed = true)))
     }
 }
 
@@ -42,7 +39,7 @@ private fun ReminderDetailOpenFailedPreview() {
 @Composable
 private fun ReminderDetailCompletedPreview() {
     MaterialTheme {
-        ReminderDetailContent(
+        PreviewContent(
             ReminderDetailUiState.Content(
                 PREVIEW_DETAIL.copy(
                     state = OccurrenceState.COMPLETED,
@@ -50,8 +47,6 @@ private fun ReminderDetailCompletedPreview() {
                     lastCompleted = LocalDateTime.parse("2026-11-14T20:00"),
                 ),
             ),
-            {},
-            {},
         )
     }
 }
@@ -59,5 +54,26 @@ private fun ReminderDetailCompletedPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun ReminderDetailErrorPreview() {
-    MaterialTheme { ReminderDetailContent(ReminderDetailUiState.Error, {}, {}) }
+    MaterialTheme { PreviewContent(ReminderDetailUiState.Error) }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ReminderDetailDeleteConfirmationPreview() {
+    MaterialTheme {
+        PreviewContent(ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(deletion = DeletionState.CONFIRMING)))
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ReminderDetailDeleteFailedPreview() {
+    MaterialTheme {
+        PreviewContent(ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(deletion = DeletionState.FAILED)))
+    }
+}
+
+@Composable
+private fun PreviewContent(state: ReminderDetailUiState) {
+    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, {}))
 }
