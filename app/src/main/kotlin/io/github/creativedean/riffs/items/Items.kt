@@ -27,6 +27,12 @@ internal class Items(
         return id
     }
 
+    /** Replaces the link of an existing item; its id, status and save date stay. False when it does not exist. */
+    suspend fun updateUrl(
+        itemId: String,
+        url: String,
+    ): Boolean = database.itemDao().updateUrl(itemId, url, clock.instant()) > 0
+
     suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0
 
     /**

@@ -45,6 +45,28 @@ internal class Reminders(
             itemId
         }
 
+    /**
+     * Replaces the link and the schedule of an existing item in one transaction, so a failure leaves
+     * both as they were and an edit never adds a second reminder. False when the item has no reminder.
+     */
+    suspend fun edit(
+        itemId: String,
+        url: String,
+        firstLocal: LocalDateTime,
+        zoneId: ZoneId,
+    ): Boolean =
+        database.withTransaction {
+            val current = database.reminderDao().find(itemId)
+            if (current == null || !items.updateUrl(itemId, url)) {
+                false
+            } else {
+                database.reminderDao().update(
+                    current.copy(effectiveLocal = firstLocal, zoneId = zoneId, updatedAt = clock.instant()),
+                )
+                true
+            }
+        }
+
     suspend fun find(itemId: String): ReminderEntity? = database.reminderDao().find(itemId)
 
     fun observeAll(): Flow<List<ReminderEntity>> = database.reminderDao().observeAll()
