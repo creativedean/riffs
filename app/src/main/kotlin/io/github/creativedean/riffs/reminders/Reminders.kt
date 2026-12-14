@@ -52,6 +52,9 @@ internal class Reminders(
     /** Every item with its reminder, unordered; callers group it with [toAgendaSections]. */
     fun observeAgenda(): Flow<List<AgendaEntry>> = database.reminderDao().observeAgenda()
 
+    /** The detail of one item; emits null when the item does not exist or is deleted. */
+    fun observeDetail(itemId: String): Flow<ReminderDetail?> = database.reminderDao().observeDetail(itemId)
+
     suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
     suspend fun delete(itemId: String): Boolean = items.delete(itemId)

@@ -76,12 +76,13 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 ### `reminders`
 
 - **Purpose:** own the reminder, the recurrence rule and the single effective occurrence; expose creation, postpone and complete.
-- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
+- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `observeDetail(itemId): Flow<ReminderDetail?>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
 - **Internal port:** `restoreAll(reminders: List<Reminder>, rules: List<RecurrenceRule>)`, only for `backup.import`.
 - **Owns:** the `reminders` and `recurrence_rules` tables, including the effective local date, the postponed flag and the last completion.
 - **Depends on:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
 - **Hides:** the single-effective-occurrence invariant, the fixed-calendar advance and the rule that the postponed occurrence never coexists with the regular one.
 - **Agenda order:** `observeAgenda` joins each item with its reminder and does not sort. The list rule is applied in Kotlin: active entries are ordered by the instant their effective local date denotes, nearest first, then grouped as overdue, today, tomorrow, next 7 days and later, each day read in the entry's own zone; completed entries come last, latest completion first (FR-MGT-001, FR-MGT-002).
+- **Detail:** `observeDetail` joins one item with its reminder (URL, status, effective local date and zone, postponed flag, last completion and the save instant) and emits null when the item does not exist or is deleted. The occurrence state shown on the detail (pending, overdue, postponed or completed) is derived in Kotlin at the time of reading: a completed item is completed; an effective local date already reached in the reminder's own zone is overdue, even when postponed; otherwise it is postponed or pending (FR-MGT-003).
 
 `createWithItem` is the only creation path in the MVP. It opens a Room transaction, calls `items.insert` and writes the reminder and the rule; if any part fails, everything rolls back. There is no public path that creates an item without a reminder. `restoreAll` replaces the tables and preserves all exported fields, including IDs, `isPostponed`, `zoneId` and `lastCompletedAt`.
 
