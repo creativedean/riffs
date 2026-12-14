@@ -76,12 +76,13 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 ### `reminders`
 
 - **Propósito:** ser dono do lembrete, da regra de recorrência e da única ocorrência efetiva; expor a criação, adiar e concluir.
-- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
+- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `observeDetail(itemId): Flow<ReminderDetail?>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
 - **Porta interna:** `restoreAll(reminders: List<Reminder>, rules: List<RecurrenceRule>)`, só para `backup.import`.
 - **Possui:** as tabelas `reminders` e `recurrence_rules`, incluindo a data local efetiva, a marca de adiada e a última conclusão.
 - **Depende de:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.
 - **Esconde:** o invariante de uma só ocorrência efetiva, o avanço em calendário fixo e a regra de que a ocorrência adiada nunca coexiste com a regular.
 - **Ordem da agenda:** `observeAgenda` junta cada item ao seu lembrete e não ordena. A regra da lista aplica-se em Kotlin: as entradas ativas ordenam-se pelo instante que a data local efetiva designa, da mais próxima para a mais distante, e agrupam-se em em atraso, hoje, amanhã, próximos 7 dias e mais tarde, lendo cada dia na zona da própria entrada; as entradas concluídas vêm no fim, da conclusão mais recente para a mais antiga (FR-MGT-001, FR-MGT-002).
+- **Detalhe:** `observeDetail` junta um item ao seu lembrete (URL, estado, data local efetiva e zona, marca de adiado, última conclusão e o instante em que foi guardado) e emite nulo quando o item não existe ou foi eliminado. O estado da ocorrência mostrado no detalhe (pendente, em atraso, adiado ou concluído) deriva-se em Kotlin no momento da leitura: um item concluído está concluído; uma data local efetiva já atingida na zona do próprio lembrete está em atraso, mesmo adiada; caso contrário está adiado ou pendente (FR-MGT-003).
 
 `createWithItem` é o único caminho de criação do MVP. Abre uma transação Room, chama `items.insert` e escreve o lembrete e a regra; se qualquer parte falhar, tudo volta atrás. Não existe um caminho público que crie um item sem lembrete. `restoreAll` substitui as tabelas e preserva todos os campos exportados, incluindo IDs, `isPostponed`, `zoneId` e `lastCompletedAt`.
 

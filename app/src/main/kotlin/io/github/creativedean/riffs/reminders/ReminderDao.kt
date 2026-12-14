@@ -35,6 +35,14 @@ internal interface ReminderDao {
     )
     fun observeAgenda(): Flow<List<AgendaEntry>>
 
+    /** One item with its reminder, re-emitted on every change of either row; null once either is gone. */
+    @Query(
+        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt, " +
+            "i.createdAt AS savedAt " +
+            "FROM reminders r JOIN items i ON i.id = r.itemId WHERE r.itemId = :itemId",
+    )
+    fun observeDetail(itemId: String): Flow<ReminderDetail?>
+
     /** Replaces the table during an import; only the `backup` module calls it through `Reminders`. */
     @Query("DELETE FROM reminders")
     suspend fun deleteAll(): Int
