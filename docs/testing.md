@@ -125,6 +125,8 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - Empty state, no results, validation error and permission notice.
 - Postpone shows a single effective date and keeps the rule.
 - Complete shows the next regular date or the completed item.
+- The detail shows the link, the save date, the next date, the state and the open-content row; a completed item has no next date.
+- Open content hands the saved link to Android; a failed open shows `open_content_error` (no connectivity check, since the app holds no network permission), and the reminder stays unchanged.
 - Accessibility: TalkBack labels, text at 200%, contrast, 48 dp targets.
 
 ## 7. Definition of Done and coverage
