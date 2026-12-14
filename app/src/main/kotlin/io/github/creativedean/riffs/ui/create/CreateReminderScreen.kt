@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.create
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.reminders.ScheduleError
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Stateful entry: owns nothing but the wiring; [onCreated] receives the id so the host opens its detail. */
+@Composable
+internal fun CreateReminderRoute(
+    viewModel: CreateReminderViewModel,
+    onCreated: (itemId: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.createdItemId) {
+        state.createdItemId?.let {
+            onCreated(it)
+            viewModel.onCreatedHandled()
+        }
+    }
+    CreateReminderScreen(
+        uiState = state,
+        form = FormCallbacks(viewModel::onLinkChange, viewModel::onDateChange, viewModel::onTimeChange),
+        submit =
+            SubmitCallbacks(
+                viewModel::save,
+                viewModel::confirmUnknownHost,
+                viewModel::dismissUnknownHost,
+                onCancel,
+            ),
+    )
+}
+
+/** What the form fields can ask for. */
+internal class FormCallbacks(
+    val onLinkChange: (String) -> Unit,
+    val onDateChange: (LocalDate?) -> Unit,
+    val onTimeChange: (LocalTime) -> Unit,
+)
+
+/** What the action bar and the unknown-service dialog can ask for. */
+internal class SubmitCallbacks(
+    val onSave: () -> Unit,
+    val onConfirmUnknownHost: () -> Unit,
+    val onDismissUnknownHost: () -> Unit,
+    val onCancel: () -> Unit,
+)
+
+@Composable
+internal fun CreateReminderScreen(
+    uiState: CreateReminderUiState,
+    form: FormCallbacks,
+    submit: SubmitCallbacks,
+) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = { ActionBar(uiState, submit.onSave, submit.onCancel) },
+    ) { padding ->
+        Column(
+            modifier =
+                Modifier
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.create), style = MaterialTheme.typography.headlineSmall)
+            LinkField(uiState, form.onLinkChange)
+            if (uiState.navigationWarning) {
+                Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)
+            }
+            ScheduleFields(uiState, form.onDateChange, form.onTimeChange)
+        }
+    }
+    uiState.unknownHost?.let { UnknownHostDialog(it, submit.onConfirmUnknownHost, submit.onDismissUnknownHost) }
+}
+
+@Composable
+private fun LinkField(
+    uiState: CreateReminderUiState,
+    onLinkChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = uiState.link,
+        onValueChange = onLinkChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.field_link)) },
+        isError = uiState.linkError != null,
+        supportingText = uiState.linkError?.let { { Text(linkMessage(it)) } },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+}
+
+@Composable
+private fun ActionBar(
+    uiState: CreateReminderUiState,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().imePadding().padding(PaddingValues(16.dp)),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        summary(uiState)?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(
+            onClick = onSave,
+            enabled = !uiState.saving,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
+            if (uiState.saving) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.save))
+        }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+}
+
+/** The one-line summary of the first error above Save (CMP-014): the link first, then the schedule, then storage. */
+@Composable
+private fun summary(uiState: CreateReminderUiState): String? =
+    when {
+        uiState.linkError != null -> linkMessage(uiState.linkError)
+        uiState.scheduleError != null -> scheduleMessage(uiState.scheduleError)
+        uiState.storageFailed -> stringResource(R.string.save_error)
+        else -> null
+    }
+
+@Composable
+private fun linkMessage(error: UrlError): String =
+    when (error) {
+        UrlError.InvalidUrl -> stringResource(R.string.invalid_url)
+        UrlError.LinkRequired -> stringResource(R.string.link_required)
+    }
+
+@Composable
+internal fun scheduleMessage(error: ScheduleError?): String =
+    when (error) {
+        ScheduleError.DateRequired -> stringResource(R.string.date_required)
+        ScheduleError.TimeInvalid -> stringResource(R.string.time_invalid)
+        ScheduleError.PastDate -> stringResource(R.string.past_date)
+        null -> ""
+    }
+
+@Composable
+private fun UnknownHostDialog(
+    host: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.domain_unknown_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(host, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.domain_unknown_body))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.domain_unknown_confirm)) }
+        },
+        dismissButton = { CancelButton(onDismiss) },
+    )
+}
+
+@Composable
+internal fun CancelButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(stringResource(R.string.cancel)) }
+}
