@@ -9,6 +9,7 @@ import androidx.compose.runtime.Immutable
 internal class ReminderDetailActions(
     val onOpenContent: () -> Unit,
     val onRetry: () -> Unit,
+    val onEdit: () -> Unit,
     val onRequestDelete: () -> Unit,
     val onDismissDelete: () -> Unit,
     val onConfirmDelete: () -> Unit,

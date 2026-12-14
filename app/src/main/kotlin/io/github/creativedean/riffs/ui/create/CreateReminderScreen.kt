@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.ui.create
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -78,15 +79,18 @@ internal class SubmitCallbacks(
     val onCancel: () -> Unit,
 )
 
+/** The create form; the edit screen reuses it with its own title and storage-error message (SCR-007). */
 @Composable
 internal fun CreateReminderScreen(
     uiState: CreateReminderUiState,
     form: FormCallbacks,
     submit: SubmitCallbacks,
+    @StringRes titleRes: Int = R.string.create,
+    @StringRes storageErrorRes: Int = R.string.save_error,
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        bottomBar = { ActionBar(uiState, submit.onSave, submit.onCancel) },
+        bottomBar = { ActionBar(uiState, storageErrorRes, submit.onSave, submit.onCancel) },
     ) { padding ->
         Column(
             modifier =
@@ -96,7 +100,7 @@ internal fun CreateReminderScreen(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(R.string.create), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(titleRes), style = MaterialTheme.typography.headlineSmall)
             LinkField(uiState, form.onLinkChange)
             if (uiState.navigationWarning) {
                 Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)
@@ -126,6 +130,7 @@ private fun LinkField(
 @Composable
 private fun ActionBar(
     uiState: CreateReminderUiState,
+    @StringRes storageErrorRes: Int,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -133,7 +138,7 @@ private fun ActionBar(
         modifier = Modifier.fillMaxWidth().imePadding().padding(PaddingValues(16.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        summary(uiState)?.let {
+        summary(uiState, storageErrorRes)?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Button(
@@ -152,11 +157,14 @@ private fun ActionBar(
 
 /** The one-line summary of the first error above Save (CMP-014): the link first, then the schedule, then storage. */
 @Composable
-private fun summary(uiState: CreateReminderUiState): String? =
+private fun summary(
+    uiState: CreateReminderUiState,
+    @StringRes storageErrorRes: Int,
+): String? =
     when {
         uiState.linkError != null -> linkMessage(uiState.linkError)
         uiState.scheduleError != null -> scheduleMessage(uiState.scheduleError)
-        uiState.storageFailed -> stringResource(R.string.save_error)
+        uiState.storageFailed -> stringResource(storageErrorRes)
         else -> null
     }
 

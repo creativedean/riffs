@@ -85,6 +85,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` exige confirmação.
 - Criar, editar, eliminar e eliminar em cascata.
 - `reminders.createWithItem` cria item e lembrete numa só transação: uma falha a meio não deixa item sem lembrete.
+- `reminders.edit` substitui o link e o agendamento numa só transação, mantém o identificador e a data de guardado, nunca acrescenta um segundo lembrete, e uma falha mantém o link e o agendamento anteriores.
 - `reminders.complete` faz commit ou rollback das duas tabelas em conjunto.
 - `items.insert` e `items.restoreAll` são internos e não são superfície de teste fora do dono.
 - Uma adiada posterior à regular é substituída quando a regular dispara; nunca chega a existir um alarme para a adiada, só o da regular.
@@ -129,6 +130,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Adiar mostra uma só data efetiva e mantém a regra.
 - Concluir mostra a próxima data regular ou o item concluído.
 - O detalhe mostra o link, a data em que foi guardado, a próxima data, o estado e a linha de abrir conteúdo; um item concluído não tem próxima data.
+- O formulário de edição abre preenchido com o link, a data e a hora guardados, usa `edit_title` e `edit_error`, aplica as mesmas verificações de link e data da criação (um link inválido ou demasiado grande mostra `invalid_url`, uma data passada `past_date`), pede a confirmação de serviço desconhecido, mantém válido um agendamento passado que não mudou, e volta ao detalhe atualizado depois de guardar; o detalhe oferece a ação `edit`.
 - Abrir conteúdo entrega o link guardado ao Android; uma abertura falhada mostra `open_content_error` (sem verificação de ligação, porque a app não tem permissão de rede), e o lembrete fica inalterado.
 - Eliminar pede confirmação com o nome do lembrete; «Manter lembrete» é o botão preenchido com o primeiro foco, «Eliminar» é contornado, e manter não elimina nada. Uma eliminação confirmada remove o lembrete e o detalhe sai para a lista; uma falha de armazenamento mostra `delete_error`, mantém o lembrete e permite nova tentativa; uma segunda confirmação durante a eliminação é ignorada. O primeiro foco em «Manter lembrete» verifica-se num dispositivo, porque o Robolectric não dá foco à janela do diálogo.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.

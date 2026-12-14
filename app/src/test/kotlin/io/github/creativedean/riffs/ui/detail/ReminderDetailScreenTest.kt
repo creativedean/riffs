@@ -39,6 +39,7 @@ class ReminderDetailScreenTest {
                 ReminderDetailActions(
                     onOpenContent = { calls += "open" },
                     onRetry = { calls += "retry" },
+                    onEdit = { calls += "edit" },
                     onRequestDelete = { calls += "request_delete" },
                     onDismissDelete = { calls += "keep" },
                     onConfirmDelete = { calls += "delete" },
@@ -71,6 +72,15 @@ class ReminderDetailScreenTest {
         compose.onNodeWithText("20 Nov 2026, 18:30", substring = true).assertExists()
         compose.onNodeWithText(text(R.string.label_state)).assertExists()
         compose.onNodeWithText(text(R.string.state_pending)).assertExists()
+    }
+
+    @Test
+    fun the_edit_action_opens_the_edit_form() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onNodeWithText(text(R.string.edit)).performClick()
+
+        assertThat(calls).containsExactly("edit")
     }
 
     @Test

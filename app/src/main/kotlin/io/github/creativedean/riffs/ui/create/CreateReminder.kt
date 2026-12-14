@@ -9,7 +9,6 @@ import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
-import io.github.creativedean.riffs.reminders.ScheduleResult
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -53,45 +52,16 @@ internal class CreateReminder(
         date: LocalDate?,
         time: LocalTime?,
         allowUnknownDomain: Boolean = false,
-    ): CreateReminderResult {
-        val captured = if (rawLink.isBlank()) null else capture.validate(rawLink, allowUnknownDomain)
-        return when (val scheduled = schedule.validate(date, time)) {
-            is ScheduleResult.Rejected -> {
-                CreateReminderResult.Rejected(linkError(captured), scheduled.error)
-            }
-
-            is ScheduleResult.Valid -> {
-                when (captured) {
-                    null -> {
-                        CreateReminderResult.Rejected(UrlError.LinkRequired, schedule = null)
-                    }
-
-                    is CaptureResult.Rejected -> {
-                        CreateReminderResult.Rejected(captured.error, schedule = null)
-                    }
-
-                    is CaptureResult.NeedsDomainConfirmation -> {
-                        CreateReminderResult.NeedsDomainConfirmation(captured.url, captured.host)
-                    }
-
-                    is CaptureResult.Accepted -> {
-                        store(captured, scheduled.local)
-                    }
-                }
-            }
+    ): CreateReminderResult =
+        when (val checked = checkForm(capture, schedule, rawLink, date, time, allowUnknownDomain)) {
+            is FormCheck.Rejected -> CreateReminderResult.Rejected(checked.link, checked.schedule)
+            is FormCheck.NeedsDomainConfirmation -> CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+            is FormCheck.Valid -> store(checked.link, checked.local)
         }
-    }
 
     /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
     fun hasNavigationWarning(rawLink: String): Boolean =
         (capture.validate(rawLink, allowUnknownDomain = true) as? CaptureResult.Accepted)?.navigationWarning == true
-
-    private fun linkError(captured: CaptureResult?): UrlError? =
-        when (captured) {
-            null -> UrlError.LinkRequired
-            is CaptureResult.Rejected -> captured.error
-            is CaptureResult.Accepted, is CaptureResult.NeedsDomainConfirmation -> null
-        }
 
     private suspend fun store(
         accepted: CaptureResult.Accepted,
