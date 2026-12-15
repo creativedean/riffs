@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.Reminders
 import kotlinx.coroutines.runBlocking
@@ -86,7 +88,7 @@ class BackupExportTest {
             ordered.createWithItem(URL_2, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            val result = Backup(items, ordered, EXPORT_CLOCK, gateway).export(LOCATION)
+            val result = Backup(database, items, ordered, EXPORT_CLOCK, gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Success)
             val document = parse(requireNotNull(gateway.written)).jsonObject
@@ -192,6 +194,29 @@ class BackupExportTest {
         }
 
     @Test
+    fun export_does_not_write_a_document_the_import_would_reject() =
+        runBlocking {
+            // An item without its reminder is not a state the app creates, but the database can
+            // hold it; the import rejects it as invalid_state, so the export must refuse it too
+            // instead of writing a file it would later refuse.
+            database.itemDao().insert(
+                ItemEntity(
+                    id = ITEM_ID,
+                    url = URL,
+                    status = ItemStatus.ACTIVE,
+                    createdAt = CREATE_CLOCK.instant(),
+                    updatedAt = CREATE_CLOCK.instant(),
+                ),
+            )
+            val gateway = FakeFileGateway()
+
+            val result = backup(gateway).export(LOCATION)
+
+            assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
+            assertThat(gateway.written).isNull()
+        }
+
+    @Test
     fun a_partial_file_that_cannot_be_deleted_is_reported() =
         runBlocking {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
@@ -224,7 +249,7 @@ class BackupExportTest {
         assertThat(backup(FakeFileGateway()).suggestedFileName()).isEqualTo("riffs-2026-11-15-1000.json")
 
         val newYork = Clock.fixed(Instant.parse("2026-11-16T03:00:00Z"), ZoneId.of("America/New_York"))
-        val inNewYork = Backup(items, reminders, newYork, FakeFileGateway())
+        val inNewYork = Backup(database, items, reminders, newYork, FakeFileGateway())
 
         assertThat(inNewYork.suggestedFileName()).isEqualTo("riffs-2026-11-15-2200.json")
     }
@@ -238,7 +263,7 @@ class BackupExportTest {
     private fun backup(
         gateway: FileGateway,
         maxDocumentBytes: Int = Backup.MAX_DOCUMENT_BYTES,
-    ): Backup = Backup(items, reminders, EXPORT_CLOCK, gateway, maxDocumentBytes)
+    ): Backup = Backup(database, items, reminders, EXPORT_CLOCK, gateway, maxDocumentBytes)
 
     private fun parse(bytes: ByteArray): kotlinx.serialization.json.JsonElement =
         Json.parseToJsonElement(bytes.toString(Charsets.UTF_8))

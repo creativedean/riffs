@@ -2,6 +2,8 @@
 
 package io.github.creativedean.riffs.backup
 
+import androidx.room.withTransaction
+import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.ReminderEntity
@@ -16,6 +18,7 @@ import java.time.format.DateTimeFormatter
  * sized and validated before the destination is touched, so a failed export never claims success.
  */
 internal class Backup(
+    private val database: RiffsDatabase,
     private val items: Items,
     private val reminders: Reminders,
     private val clock: Clock,
@@ -28,24 +31,30 @@ internal class Backup(
     }
 
     suspend fun export(destination: FileLocation): ExportResult {
-        val text = BackupCodec.encode(buildDocument(clock.instant()))
-        val bytes = text.toByteArray(Charsets.UTF_8)
+        val document = readSnapshot(clock.instant())
+        val bytes = BackupCodec.encode(document).toByteArray(Charsets.UTF_8)
         return when {
             bytes.size > maxDocumentBytes -> ExportResult.TooLarge
-            !isValid(text) -> ExportResult.Failure(partialFileMayRemain = false)
+            !isValid(document) -> ExportResult.Failure(partialFileMayRemain = false)
             else -> write(destination, bytes)
         }
     }
 
-    private suspend fun buildDocument(now: Instant): BackupDocument =
-        BackupDocument(
-            schemaVersion = BackupCodec.SCHEMA_VERSION,
-            exportedAt = BackupCodec.instant(now),
-            items = items.readAll().map { it.toBackupItem() },
-            reminders = reminders.readAll().map { it.toBackupReminder() },
-            recurrenceRules = emptyList(),
-            preferences = defaultPreferences(now),
-        )
+    /**
+     * Reads both tables in one Room transaction, so the exported set is one consistent snapshot and
+     * an item cannot be exported without the reminder that was written with it.
+     */
+    private suspend fun readSnapshot(now: Instant): BackupDocument =
+        database.withTransaction {
+            BackupDocument(
+                schemaVersion = BackupCodec.SCHEMA_VERSION,
+                exportedAt = BackupCodec.instant(now),
+                items = items.readAll().map { it.toBackupItem() },
+                reminders = reminders.readAll().map { it.toBackupReminder() },
+                recurrenceRules = emptyList(),
+                preferences = defaultPreferences(now),
+            )
+        }
 
     private fun write(
         destination: FileLocation,
@@ -63,7 +72,12 @@ internal class Backup(
             }
         }
 
-    private fun isValid(text: String): Boolean = runCatching { BackupCodec.decode(text) }.isSuccess
+    /**
+     * Runs the same validator the import uses, so the export never writes a document the app would
+     * refuse to restore (docs/api.md §4).
+     */
+    private fun isValid(document: BackupDocument): Boolean =
+        BackupValidator.validate(document, clock) is ValidationResult.Valid
 
     private fun defaultPreferences(now: Instant): BackupPreferences =
         BackupPreferences(
