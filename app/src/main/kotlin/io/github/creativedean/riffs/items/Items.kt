@@ -33,6 +33,8 @@ internal class Items(
         url: String,
     ): Boolean = database.itemDao().updateUrl(itemId, url, clock.instant()) > 0
 
+    suspend fun readLinks(): List<ItemLink> = database.itemDao().readLinks()
+
     suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0
 
     /**

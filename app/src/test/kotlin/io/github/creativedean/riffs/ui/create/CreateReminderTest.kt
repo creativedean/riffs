@@ -86,7 +86,7 @@ class CreateReminderTest {
             assertThat(asked).isEqualTo(CreateReminderResult.NeedsDomainConfirmation(url, "example.com"))
             assertThat(storedCount()).isEqualTo(0)
 
-            val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, allowUnknownDomain = true)
+            val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, Confirmed(unknownDomain = true))
 
             assertThat(confirmed).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
             assertThat(storedCount()).isEqualTo(1)
@@ -106,7 +106,7 @@ class CreateReminderTest {
     fun text_that_is_not_a_link_is_rejected_with_invalid_url() =
         runBlocking {
             val result =
-                createReminder.create("javascript:alert(1)", FUTURE_DATE, FUTURE_TIME, allowUnknownDomain = true)
+                createReminder.create("javascript:alert(1)", FUTURE_DATE, FUTURE_TIME, Confirmed(unknownDomain = true))
 
             assertThat(result).isEqualTo(CreateReminderResult.Rejected(link = UrlError.InvalidUrl, schedule = null))
             assertThat(storedCount()).isEqualTo(0)
@@ -154,10 +154,70 @@ class CreateReminderTest {
             assertThat(database.itemDao().find(ITEM_ID)).isNull()
         }
 
+    @Test
+    fun an_equivalent_saved_link_stores_nothing_and_names_the_existing_reminder() =
+        runBlocking {
+            saveExisting("https://open.spotify.com/track/1?si=abc")
+
+            val result = createReminder.create(" HTTPS://OPEN.Spotify.com/track/1?si=abc ", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.DuplicateFound(EXISTING_ID))
+            assertThat(storedCount()).isEqualTo(1)
+        }
+
+    @Test
+    fun saving_anyway_creates_a_second_reminder_for_the_same_content() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+
+            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME, Confirmed(duplicate = true))
+
+            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+            assertThat(storedCount()).isEqualTo(2)
+        }
+
+    @Test
+    fun a_link_that_differs_in_the_path_the_parameters_or_the_fragment_is_not_a_duplicate() =
+        runBlocking {
+            saveExisting("https://open.spotify.com/track/1?si=abc#t=1")
+
+            val result = createReminder.create("https://open.spotify.com/track/1?si=abc#t=2", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+        }
+
+    @Test
+    fun a_duplicate_is_reported_before_an_unknown_host_is_confirmed() =
+        runBlocking {
+            val url = "https://example.com/song"
+            saveExisting(url)
+
+            val result = createReminder.create(url, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(result).isEqualTo(CreateReminderResult.DuplicateFound(EXISTING_ID))
+        }
+
+    @Test
+    fun an_invalid_form_reports_its_errors_instead_of_the_duplicate() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+
+            val result = createReminder.create(SPOTIFY, LocalDate.parse("2026-11-14"), FUTURE_TIME)
+
+            assertThat(result)
+                .isEqualTo(CreateReminderResult.Rejected(link = null, schedule = ScheduleError.PastDate))
+        }
+
+    private suspend fun saveExisting(url: String) {
+        val existing = Reminders(database, Items(database, clock, IdGenerator { EXISTING_ID }), clock)
+        existing.createWithItem(url, LocalDateTime.of(FUTURE_DATE, FUTURE_TIME), zone)
+    }
+
     private suspend fun storedCount(): Int = reminders.observeAll().first().size
 
     private companion object {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val EXISTING_ID = "00000000-0000-4000-8000-000000000002"
         const val SPOTIFY = "https://open.spotify.com/track/1"
         val FUTURE_DATE: LocalDate = LocalDate.parse("2026-11-20")
         val FUTURE_TIME: LocalTime = LocalTime.parse("09:00")

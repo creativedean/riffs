@@ -42,6 +42,8 @@ class EditReminderScreenTest {
                         onConfirmUnknownHost = { calls += "confirm" },
                         onDismissUnknownHost = { calls += "dismiss" },
                         onCancel = { calls += "cancel" },
+                        onSaveAnyway = { calls += "saveAnyway" },
+                        onOpenExisting = { calls += "open:$it" },
                     ),
             )
         }

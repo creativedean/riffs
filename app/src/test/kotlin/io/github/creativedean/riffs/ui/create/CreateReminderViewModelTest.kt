@@ -163,7 +163,7 @@ class CreateReminderViewModelTest {
 
             viewModel.save()
 
-            assertThat(viewModel.uiState.value.unknownHost).isEqualTo("example.com")
+            assertThat(viewModel.uiState.first { it.unknownHost != null }.unknownHost).isEqualTo("example.com")
             assertThat(reminders.observeAll().first()).isEmpty()
 
             viewModel.confirmUnknownHost()
@@ -188,15 +188,17 @@ class CreateReminderViewModelTest {
         }
 
     @Test
-    fun the_confirmation_is_asked_again_for_the_next_save() {
-        viewModel.onLinkChange("https://example.com/song")
-        viewModel.save()
-        viewModel.dismissUnknownHost()
+    fun the_confirmation_is_asked_again_for_the_next_save() =
+        runBlocking {
+            viewModel.onLinkChange("https://example.com/song")
+            viewModel.save()
+            viewModel.uiState.first { it.unknownHost != null }
+            viewModel.dismissUnknownHost()
 
-        viewModel.save()
+            viewModel.save()
 
-        assertThat(viewModel.uiState.value.unknownHost).isEqualTo("example.com")
-    }
+            assertThat(viewModel.uiState.first { it.unknownHost != null }.unknownHost).isEqualTo("example.com")
+        }
 
     @Test
     fun a_storage_failure_keeps_the_form_and_reports_it() =
@@ -243,8 +245,92 @@ class CreateReminderViewModelTest {
             assertThat(viewModel.uiState.value.createdItemId).isNull()
         }
 
+    @Test
+    fun an_equivalent_saved_link_shows_the_warning_keeps_the_form_and_stores_nothing() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+            viewModel.onLinkChange(" HTTPS://open.spotify.com/track/1")
+
+            viewModel.save()
+
+            val state = viewModel.uiState.first { it.duplicateOf != null }
+            assertThat(state.duplicateOf).isEqualTo(EXISTING_ID)
+            assertThat(state.link).isEqualTo(" HTTPS://open.spotify.com/track/1")
+            assertThat(state.saving).isFalse()
+            assertThat(state.createdItemId).isNull()
+            assertThat(reminders.observeAll().first()).hasSize(1)
+        }
+
+    @Test
+    fun saving_anyway_stores_the_second_reminder() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.duplicateOf != null }
+
+            viewModel.saveAnyway()
+
+            val state = viewModel.uiState.first { it.createdItemId != null }
+            assertThat(state.createdItemId).isEqualTo(ITEM_ID)
+            assertThat(state.duplicateOf).isNull()
+            assertThat(reminders.observeAll().first()).hasSize(2)
+        }
+
+    @Test
+    fun tapping_save_again_while_the_warning_is_shown_saves_anyway() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.duplicateOf != null }
+
+            viewModel.save()
+
+            viewModel.uiState.first { it.createdItemId != null }
+            assertThat(reminders.observeAll().first()).hasSize(2)
+        }
+
+    @Test
+    fun changing_the_link_clears_the_warning_and_asks_again_for_the_next_duplicate() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.duplicateOf != null }
+
+            viewModel.onLinkChange("$SPOTIFY ")
+
+            assertThat(viewModel.uiState.value.duplicateOf).isNull()
+            viewModel.save()
+            assertThat(viewModel.uiState.first { it.duplicateOf != null }.createdItemId).isNull()
+        }
+
+    @Test
+    fun saving_anyway_an_unknown_host_still_asks_for_its_confirmation_once() =
+        runBlocking {
+            val url = "https://example.com/song"
+            saveExisting(url)
+            viewModel.onLinkChange(url)
+            viewModel.save()
+            viewModel.uiState.first { it.duplicateOf != null }
+
+            viewModel.saveAnyway()
+            viewModel.uiState.first { it.unknownHost != null }
+            viewModel.confirmUnknownHost()
+
+            viewModel.uiState.first { it.createdItemId != null }
+            assertThat(reminders.observeAll().first()).hasSize(2)
+        }
+
+    private suspend fun saveExisting(url: String) {
+        val existing = Reminders(database, Items(database, clock, IdGenerator { EXISTING_ID }), clock)
+        existing.createWithItem(url, java.time.LocalDateTime.parse("2026-11-20T09:00"), zone)
+    }
+
     private companion object {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val EXISTING_ID = "00000000-0000-4000-8000-000000000002"
         const val SPOTIFY = "https://open.spotify.com/track/1"
     }
 }

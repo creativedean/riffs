@@ -169,6 +169,39 @@ class CaptureTest {
     }
 
     @Test
+    fun links_that_differ_only_in_spaces_and_scheme_and_host_case_are_the_same_link() {
+        val saved = "https://open.spotify.com/track/1?si=abc#t=1"
+
+        assertThat(capture.isSameLink(saved, "  HTTPS://Open.Spotify.COM/track/1?si=abc#t=1\n")).isTrue()
+        assertThat(capture.isSameLink(saved, saved)).isTrue()
+    }
+
+    @Test
+    fun the_path_the_parameters_and_the_fragment_keep_their_case_and_make_links_different() {
+        val saved = "https://open.spotify.com/track/AbC?si=abc#t=1"
+
+        assertThat(capture.isSameLink(saved, "https://open.spotify.com/track/abc?si=abc#t=1")).isFalse()
+        assertThat(capture.isSameLink(saved, "https://open.spotify.com/track/AbC?si=ABC#t=1")).isFalse()
+        assertThat(capture.isSameLink(saved, "https://open.spotify.com/track/AbC?si=abc#t=2")).isFalse()
+        assertThat(capture.isSameLink(saved, "https://open.spotify.com/track/AbC?si=abc")).isFalse()
+        assertThat(capture.isSameLink(saved, "https://open.spotify.com/track/AbC/?si=abc#t=1")).isFalse()
+    }
+
+    @Test
+    fun tracking_parameters_are_not_removed_and_a_different_scheme_is_a_different_link() {
+        val plain = "https://open.spotify.com/track/1"
+
+        assertThat(capture.isSameLink(plain, "$plain?utm_source=share")).isFalse()
+        assertThat(capture.isSameLink(plain, "http://open.spotify.com/track/1")).isFalse()
+    }
+
+    @Test
+    fun text_that_is_not_a_link_is_only_the_same_as_itself_without_spaces() {
+        assertThat(capture.isSameLink("not a link", " not a link ")).isTrue()
+        assertThat(capture.isSameLink("not a link", "NOT A LINK")).isFalse()
+    }
+
+    @Test
     fun the_error_code_is_the_stable_ui_copy_key() {
         assertThat(UrlError.InvalidUrl.code).isEqualTo("invalid_url")
     }

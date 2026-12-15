@@ -30,6 +30,7 @@ internal fun EditReminderRoute(
     viewModel: EditReminderViewModel,
     onSaved: () -> Unit,
     onGone: () -> Unit,
+    onOpenExisting: (itemId: String) -> Unit,
     onCancel: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -51,6 +52,8 @@ internal fun EditReminderRoute(
                 viewModel::confirmUnknownHost,
                 viewModel::dismissUnknownHost,
                 onCancel,
+                viewModel::saveAnyway,
+                onOpenExisting,
             ),
     )
 }

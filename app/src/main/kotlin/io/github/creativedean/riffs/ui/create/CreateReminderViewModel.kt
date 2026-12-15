@@ -26,6 +26,10 @@ internal data class CreateReminderUiState(
     val navigationWarning: Boolean = false,
     /** The host that needs an explicit confirmation before saving; null when no prompt is open. */
     val unknownHost: String? = null,
+    /** The saved item whose link is equivalent: shows the non-blocking duplicate warning; null when none. */
+    val duplicateOf: String? = null,
+    /** The user chose to save anyway for this link text, so the duplicate is not reported again. */
+    val duplicateAccepted: Boolean = false,
     val saving: Boolean = false,
     val storageFailed: Boolean = false,
     /** Set once the reminder is stored; the screen opens the detail, then calls `onCreatedHandled`. */
@@ -47,6 +51,8 @@ internal class CreateReminderViewModel(
                 linkError = null,
                 navigationWarning = createReminder.hasNavigationWarning(link),
                 unknownHost = null,
+                duplicateOf = null,
+                duplicateAccepted = false,
                 storageFailed = false,
             )
         }
@@ -57,7 +63,13 @@ internal class CreateReminderViewModel(
     fun onTimeChange(time: LocalTime) =
         mutableUiState.update { it.copy(time = time, scheduleError = null, storageFailed = false) }
 
-    fun save() = submit(allowUnknownDomain = false)
+    /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
+    fun save() = if (mutableUiState.value.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)
+
+    fun saveAnyway() {
+        mutableUiState.update { it.copy(duplicateAccepted = true) }
+        submit(allowUnknownDomain = false)
+    }
 
     fun confirmUnknownHost() = submit(allowUnknownDomain = true)
 
@@ -70,10 +82,23 @@ internal class CreateReminderViewModel(
         val form = mutableUiState.value
         if (form.saving) return
         mutableUiState.update {
-            it.copy(saving = true, linkError = null, scheduleError = null, unknownHost = null, storageFailed = false)
+            it.copy(
+                saving = true,
+                linkError = null,
+                scheduleError = null,
+                unknownHost = null,
+                duplicateOf = null,
+                storageFailed = false,
+            )
         }
         viewModelScope.launch {
-            val result = createReminder.create(form.link, form.date, form.time, allowUnknownDomain)
+            val result =
+                createReminder.create(
+                    form.link,
+                    form.date,
+                    form.time,
+                    Confirmed(allowUnknownDomain, form.duplicateAccepted),
+                )
             mutableUiState.update { it.after(result) }
         }
     }
@@ -87,6 +112,10 @@ private fun CreateReminderUiState.after(result: CreateReminderResult): CreateRem
 
         is CreateReminderResult.NeedsDomainConfirmation -> {
             copy(saving = false, unknownHost = result.host)
+        }
+
+        is CreateReminderResult.DuplicateFound -> {
+            copy(saving = false, duplicateOf = result.existingItemId)
         }
 
         is CreateReminderResult.Rejected -> {

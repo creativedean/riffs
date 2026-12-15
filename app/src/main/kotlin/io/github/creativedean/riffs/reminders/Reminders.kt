@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.reminders
 
 import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
 import kotlinx.coroutines.flow.Flow
 import java.time.Clock
@@ -68,6 +69,9 @@ internal class Reminders(
         }
 
     suspend fun find(itemId: String): ReminderEntity? = database.reminderDao().find(itemId)
+
+    /** Every saved link, oldest first, for the duplicate comparison. */
+    suspend fun savedLinks(): List<ItemLink> = items.readLinks()
 
     fun observeAll(): Flow<List<ReminderEntity>> = database.reminderDao().observeAll()
 

@@ -14,6 +14,7 @@ import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.ui.create.Confirmed
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -105,7 +106,7 @@ class EditReminderTest {
 
             val date = LocalDate.parse("2026-11-20")
             val confirmed =
-                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, allowUnknownDomain = true)
+                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, Confirmed(unknownDomain = true))
 
             assertThat(confirmed).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(url)
@@ -182,8 +183,74 @@ class EditReminderTest {
                 .isEqualTo(LocalDateTime.parse("2026-11-20T09:00"))
         }
 
+    @Test
+    fun editing_the_link_to_one_equivalent_to_another_saved_link_warns_and_changes_nothing() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            saveOther(BANDCAMP)
+            val date = LocalDate.parse("2026-11-20")
+
+            val result = editReminder.edit(ITEM_ID, "  HTTPS://Artist.Bandcamp.COM/track/2 ", date, LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.DuplicateFound(OTHER_ID))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+        }
+
+    @Test
+    fun saving_anyway_replaces_the_link_with_the_equivalent_one() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            saveOther(BANDCAMP)
+
+            val result =
+                editReminder.edit(
+                    ITEM_ID,
+                    BANDCAMP,
+                    LocalDate.parse("2026-11-20"),
+                    LocalTime.NOON,
+                    Confirmed(duplicate = true),
+                )
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(BANDCAMP)
+        }
+
+    @Test
+    fun keeping_the_own_link_even_with_other_case_is_not_a_duplicate() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            val result =
+                editReminder.edit(
+                    ITEM_ID,
+                    "HTTPS://open.SPOTIFY.com/track/1",
+                    LocalDate.parse("2026-12-01"),
+                    LocalTime.NOON,
+                )
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+        }
+
+    @Test
+    fun a_link_that_differs_in_the_path_from_another_saved_link_is_not_a_duplicate() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            saveOther(BANDCAMP)
+
+            val result =
+                editReminder.edit(ITEM_ID, "$BANDCAMP/", LocalDate.parse("2026-11-20"), LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+        }
+
+    private suspend fun saveOther(url: String) {
+        val other = Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock)
+        other.createWithItem(url, LocalDateTime.parse("2026-11-20T09:00"), zone)
+    }
+
     private companion object {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val OTHER_ID = "00000000-0000-4000-8000-000000000002"
         const val SPOTIFY = "https://open.spotify.com/track/1"
         const val BANDCAMP = "https://artist.bandcamp.com/track/2"
     }

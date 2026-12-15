@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.ui.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.ui.create.Confirmed
 import io.github.creativedean.riffs.ui.create.CreateReminderUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +64,8 @@ internal class EditReminderViewModel(
                 linkError = null,
                 navigationWarning = editReminder.hasNavigationWarning(link),
                 unknownHost = null,
+                duplicateOf = null,
+                duplicateAccepted = false,
                 storageFailed = false,
             )
         }
@@ -72,7 +75,13 @@ internal class EditReminderViewModel(
 
     fun onTimeChange(time: LocalTime) = updateForm { it.copy(time = time, scheduleError = null, storageFailed = false) }
 
-    fun save() = submit(allowUnknownDomain = false)
+    /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
+    fun save() = if (mutableUiState.value.form.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)
+
+    fun saveAnyway() {
+        updateForm { it.copy(duplicateAccepted = true) }
+        submit(allowUnknownDomain = false)
+    }
 
     fun confirmUnknownHost() = submit(allowUnknownDomain = true)
 
@@ -88,10 +97,24 @@ internal class EditReminderViewModel(
         val form = mutableUiState.value.form
         if (form.saving) return
         updateForm {
-            it.copy(saving = true, linkError = null, scheduleError = null, unknownHost = null, storageFailed = false)
+            it.copy(
+                saving = true,
+                linkError = null,
+                scheduleError = null,
+                unknownHost = null,
+                duplicateOf = null,
+                storageFailed = false,
+            )
         }
         viewModelScope.launch {
-            val result = editReminder.edit(itemId, form.link, form.date, form.time, allowUnknownDomain)
+            val result =
+                editReminder.edit(
+                    itemId,
+                    form.link,
+                    form.date,
+                    form.time,
+                    Confirmed(allowUnknownDomain, form.duplicateAccepted),
+                )
             mutableUiState.update { it.after(result) }
         }
     }
@@ -106,6 +129,10 @@ private fun EditReminderUiState.after(result: EditReminderResult): EditReminderU
 
         is EditReminderResult.NeedsDomainConfirmation -> {
             copy(form = idle.copy(unknownHost = result.host))
+        }
+
+        is EditReminderResult.DuplicateFound -> {
+            copy(form = idle.copy(duplicateOf = result.existingItemId))
         }
 
         is EditReminderResult.Rejected -> {

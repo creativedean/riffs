@@ -5,10 +5,12 @@ package io.github.creativedean.riffs.ui.edit
 import android.database.SQLException
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CaptureResult
+import io.github.creativedean.riffs.capture.Duplicates
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.ui.create.Confirmed
 import io.github.creativedean.riffs.ui.create.FormCheck
 import io.github.creativedean.riffs.ui.create.FormInput
 import io.github.creativedean.riffs.ui.create.checkForm
@@ -26,6 +28,11 @@ internal sealed interface EditReminderResult {
     data class NeedsDomainConfirmation(
         val url: String,
         val host: String,
+    ) : EditReminderResult
+
+    /** Nothing is stored; the screen warns that [existingItemId] has an equivalent link and lets the user go on. */
+    data class DuplicateFound(
+        val existingItemId: String,
     ) : EditReminderResult
 
     /** Nothing is stored; the form keeps what was typed and shows the errors that are not null. */
@@ -51,12 +58,14 @@ internal class EditReminder(
     private val reminders: Reminders,
     private val clock: Clock,
 ) {
+    private val duplicates = Duplicates(capture, reminders)
+
     suspend fun edit(
         itemId: String,
         rawLink: String,
         date: LocalDate?,
         time: LocalTime?,
-        allowUnknownDomain: Boolean = false,
+        confirmed: Confirmed = Confirmed(),
     ): EditReminderResult {
         val current = reminders.find(itemId) ?: return EditReminderResult.NotFound
         return when (
@@ -64,7 +73,7 @@ internal class EditReminder(
                 checkForm(
                     capture,
                     schedule,
-                    FormInput(rawLink, date, time, allowUnknownDomain),
+                    FormInput(rawLink, date, time, confirmed.unknownDomain),
                     current.effectiveLocal,
                 )
         ) {
@@ -73,14 +82,31 @@ internal class EditReminder(
             }
 
             is FormCheck.NeedsDomainConfirmation -> {
-                EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+                duplicate(itemId, checked.url, confirmed.duplicate)
+                    ?: EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
             }
 
             is FormCheck.Valid -> {
-                store(itemId, checked)
+                duplicate(itemId, checked.link.url, confirmed.duplicate) ?: store(itemId, checked)
             }
         }
     }
+
+    /** The item itself never counts, so keeping the link, even with another case, saves without a warning. */
+    private suspend fun duplicate(
+        itemId: String,
+        url: String,
+        allowed: Boolean,
+    ): EditReminderResult.DuplicateFound? =
+        if (allowed) {
+            null
+        } else {
+            duplicates
+                .find(
+                    url,
+                    excludingItemId = itemId,
+                )?.let { EditReminderResult.DuplicateFound(it) }
+        }
 
     /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
     fun hasNavigationWarning(rawLink: String): Boolean =
