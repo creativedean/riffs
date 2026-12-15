@@ -19,8 +19,10 @@ internal interface FileGateway {
     fun delete(destination: Uri): Boolean
 }
 
-internal enum class WriteOutcome {
-    WRITTEN,
-    COPY_FAILED,
-    DIRECT_WRITE_FAILED,
+internal sealed interface WriteOutcome {
+    data object Written : WriteOutcome
+
+    data class Failed(
+        val destinationTouched: Boolean,
+    ) : WriteOutcome
 }

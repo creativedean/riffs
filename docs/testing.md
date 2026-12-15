@@ -110,7 +110,8 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - The export meets the schema and the golden document.
 - The suggested file name is `riffs-YYYY-MM-DD-HHmm.json` with the device's local time, and the export declares `application/json`.
 - An export above 5 MiB fails with `export_too_large` and leaves no partial file.
-- A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same, deleting a partial destination file and warning when deletion also fails.
+- A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same after the destination is opened, deleting a partial destination file and warning when deletion also fails; a failed temporary write or a destination that cannot be opened leaves an existing backup untouched.
+- A failed temporary-file write reports `export_error` and leaves an existing destination backup untouched; a revoked permission (`SecurityException`) in any gateway operation maps to an export or import error instead of crashing.
 - The round-trip restores items, reminders, rules and preferences.
 - Invalid JSON, unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
 - The import picker accepts `application/json` and `text/plain`; a valid document is accepted regardless of the declared MIME type.
