@@ -194,9 +194,36 @@ class EditReminderViewModelTest {
             assertThat(model.uiState.value.form.date).isEqualTo(LocalDate.parse("2026-12-24"))
         }
 
+    @Test
+    fun editing_to_an_equivalent_link_warns_then_saves_anyway() =
+        runBlocking {
+            stored()
+            val other = Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock)
+            other.createWithItem(BANDCAMP, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            val model = loaded()
+            model.onLinkChange("HTTPS://artist.bandcamp.com/track/2")
+
+            model.save()
+
+            val warned = model.uiState.first { it.form.duplicateOf != null }
+            assertThat(warned.form.duplicateOf).isEqualTo(OTHER_ID)
+            assertThat(warned.form.link).isEqualTo("HTTPS://artist.bandcamp.com/track/2")
+            assertThat(warned.saved).isFalse()
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+
+            model.saveAnyway()
+
+            model.uiState.first { it.saved }
+            assertThat(
+                requireNotNull(database.itemDao().find(ITEM_ID)).url,
+            ).isEqualTo("HTTPS://artist.bandcamp.com/track/2")
+        }
+
     private companion object {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
         const val SPOTIFY = "https://open.spotify.com/track/1"
+        const val BANDCAMP = "https://artist.bandcamp.com/track/2"
+        const val OTHER_ID = "00000000-0000-4000-8000-000000000002"
     }
 }
 

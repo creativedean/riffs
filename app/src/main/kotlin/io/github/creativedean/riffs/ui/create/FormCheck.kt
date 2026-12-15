@@ -30,6 +30,12 @@ internal sealed interface FormCheck {
     ) : FormCheck
 }
 
+/** What the user already confirmed on this form: the unknown host, and the duplicate warning. */
+internal data class Confirmed(
+    val unknownDomain: Boolean = false,
+    val duplicate: Boolean = false,
+)
+
 /** What the user typed in the create and edit forms. */
 internal data class FormInput(
     val rawLink: String,

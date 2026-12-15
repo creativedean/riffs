@@ -32,6 +32,10 @@
     <string name="domain_unknown_title">Este serviço não está na lista de serviços suportados.</string>
     <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
     <string name="domain_unknown_confirm">Guardar mesmo assim</string>
+    <string name="duplicate_title">Este conteúdo já está guardado.</string>
+    <string name="duplicate_body">Podes abrir o lembrete existente ou guardar mesmo assim.</string>
+    <string name="duplicate_open_existing">Abrir lembrete existente</string>
+    <string name="duplicate_save_anyway">Guardar mesmo assim</string>
 
     <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
     <string name="edit_title">Editar lembrete</string>

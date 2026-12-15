@@ -17,6 +17,10 @@ internal interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :itemId")
     suspend fun find(itemId: String): ItemEntity?
 
+    /** Oldest first, so the duplicate warning always names the same item. */
+    @Query("SELECT id, url FROM items ORDER BY createdAt, id")
+    suspend fun readLinks(): List<ItemLink>
+
     /** Stable snapshot order for the backup document (docs/api.md §4). */
     @Query("SELECT * FROM items ORDER BY id")
     suspend fun readAll(): List<ItemEntity>

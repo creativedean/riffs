@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,6 +29,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +46,7 @@ import java.time.LocalTime
 internal fun CreateReminderRoute(
     viewModel: CreateReminderViewModel,
     onCreated: (itemId: String) -> Unit,
+    onOpenExisting: (itemId: String) -> Unit,
     onCancel: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +65,8 @@ internal fun CreateReminderRoute(
                 viewModel::confirmUnknownHost,
                 viewModel::dismissUnknownHost,
                 onCancel,
+                viewModel::saveAnyway,
+                onOpenExisting,
             ),
     )
 }
@@ -71,12 +78,14 @@ internal class FormCallbacks(
     val onTimeChange: (LocalTime) -> Unit,
 )
 
-/** What the action bar and the unknown-service dialog can ask for. */
+/** What the action bar, the duplicate warning and the unknown-service dialog can ask for. */
 internal class SubmitCallbacks(
     val onSave: () -> Unit,
     val onConfirmUnknownHost: () -> Unit,
     val onDismissUnknownHost: () -> Unit,
     val onCancel: () -> Unit,
+    val onSaveAnyway: () -> Unit,
+    val onOpenExisting: (itemId: String) -> Unit,
 )
 
 /** The create form; the edit screen reuses it with its own title and storage-error message (SCR-007). */
@@ -105,6 +114,7 @@ internal fun CreateReminderScreen(
             if (uiState.navigationWarning) {
                 Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)
             }
+            uiState.duplicateOf?.let { DuplicateWarning(it, submit.onOpenExisting, submit.onSaveAnyway) }
             ScheduleFields(uiState, form.onDateChange, form.onTimeChange)
         }
     }
@@ -183,6 +193,29 @@ internal fun scheduleMessage(error: ScheduleError?): String =
         ScheduleError.PastDate -> stringResource(R.string.past_date)
         null -> ""
     }
+
+/** CMP-009: non-blocking; the form's Save stays the only filled button. */
+@Composable
+private fun DuplicateWarning(
+    existingItemId: String,
+    onOpenExisting: (String) -> Unit,
+    onSaveAnyway: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.duplicate_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.duplicate_body), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(
+            onClick = { onOpenExisting(existingItemId) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.duplicate_open_existing)) }
+        TextButton(onClick = onSaveAnyway, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.duplicate_save_anyway))
+        }
+    }
+}
 
 @Composable
 private fun UnknownHostDialog(

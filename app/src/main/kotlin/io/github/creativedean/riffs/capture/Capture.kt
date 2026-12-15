@@ -57,6 +57,40 @@ internal class Capture {
         }
     }
 
+    /**
+     * True when [saved] and [typed] are the same link for the duplicate warning (PRD FR-CAP-006): spaces
+     * around the text and the case of the scheme and the host are ignored; the path, the parameters and
+     * the fragment are compared as written, and tracking parameters are not removed.
+     */
+    fun isSameLink(
+        saved: String,
+        typed: String,
+    ): Boolean = comparisonKey(saved) == comparisonKey(typed)
+
+    private fun comparisonKey(raw: String): String {
+        val text = raw.trim()
+        val uri =
+            try {
+                URI(text)
+            } catch (_: URISyntaxException) {
+                null
+            }
+        val host = uri?.host
+        return if (uri == null || uri.scheme == null || host == null) {
+            text
+        } else {
+            buildString {
+                append(uri.scheme.lowercase(Locale.ROOT)).append("://")
+                uri.rawUserInfo?.let { append(it).append('@') }
+                append(host.lowercase(Locale.ROOT))
+                if (uri.port != -1) append(':').append(uri.port)
+                append(uri.rawPath.orEmpty())
+                uri.rawQuery?.let { append('?').append(it) }
+                uri.rawFragment?.let { append('#').append(it) }
+            }
+        }
+    }
+
     /** Null when [url] is not an absolute `http(s)` URL with a host, or is above the 64 KiB cap. */
     private fun parse(url: String): URI? {
         val uri =

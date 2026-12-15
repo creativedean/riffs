@@ -60,7 +60,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 - **Owns:** nothing persisted.
 - **Depends on:** `items` to look for duplicates.
 - **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
-- **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; `duplicateOf` and the dependency on `items` arrive with the duplicate-link warning. The empty Link field is reported as `link_required` by the form, not by `capture`.
+- **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; the duplicate warning is not part of `Accepted`: `Capture.isSameLink` holds the comparison and `Duplicates.find(url, excludingItemId)` reads the saved links through `reminders` (`items` stays behind it), so create and edit warn alike and an edit never matches its own item. The empty Link field is reported as `link_required` by the form, not by `capture`.
 
 ### `items`
 

@@ -60,7 +60,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 - **Possui:** nada persistido.
 - **Depende de:** `items` para procurar duplicados.
 - **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
-- **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; `duplicateOf` e a dependência de `items` chegam com o aviso de ligação duplicada. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`.
+- **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; o aviso de duplicado não faz parte de `Accepted`: `Capture.isSameLink` guarda a comparação e `Duplicates.find(url, excludingItemId)` lê as ligações guardadas através de `reminders` (`items` fica por trás), pelo que criar e editar avisam da mesma forma e uma edição nunca coincide com o próprio item. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`.
 
 ### `items`
 

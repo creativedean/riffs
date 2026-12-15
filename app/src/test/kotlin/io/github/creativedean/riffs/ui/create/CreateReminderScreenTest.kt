@@ -44,6 +44,8 @@ class CreateReminderScreenTest {
                         onConfirmUnknownHost = { calls += "confirm" },
                         onDismissUnknownHost = { calls += "dismiss" },
                         onCancel = { calls += "cancel" },
+                        onSaveAnyway = { calls += "saveAnyway" },
+                        onOpenExisting = { calls += "open:$it" },
                     ),
             )
         }
@@ -145,6 +147,26 @@ class CreateReminderScreenTest {
         compose.onNodeWithText(text(R.string.save)).performClick()
 
         assertThat(calls).isEmpty()
+    }
+
+    @Test
+    fun a_duplicate_shows_a_non_blocking_warning_with_open_existing_and_save_anyway() {
+        show(filled.copy(duplicateOf = "existing-id"))
+
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertExists()
+        compose.onNodeWithText(text(R.string.duplicate_body)).assertExists()
+        compose.onNodeWithText(text(R.string.duplicate_open_existing)).performClick()
+        compose.onNodeWithText(text(R.string.duplicate_save_anyway)).performClick()
+        compose.onNodeWithText(text(R.string.save)).performClick()
+
+        assertThat(calls).containsExactly("open:existing-id", "saveAnyway", "save").inOrder()
+    }
+
+    @Test
+    fun without_a_duplicate_the_warning_is_not_shown() {
+        show(filled)
+
+        compose.onNodeWithText(text(R.string.duplicate_title)).assertDoesNotExist()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String): Int =

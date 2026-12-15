@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.ui.create
 import android.database.SQLException
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CaptureResult
+import io.github.creativedean.riffs.capture.Duplicates
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
@@ -27,6 +28,11 @@ internal sealed interface CreateReminderResult {
         val host: String,
     ) : CreateReminderResult
 
+    /** Nothing is stored; the screen warns that [existingItemId] has an equivalent link and lets the user go on. */
+    data class DuplicateFound(
+        val existingItemId: String,
+    ) : CreateReminderResult
+
     /** Nothing is stored; the form keeps what was typed and shows the errors that are not null. */
     data class Rejected(
         val link: UrlError?,
@@ -47,25 +53,43 @@ internal class CreateReminder(
     private val reminders: Reminders,
     private val clock: Clock,
 ) {
+    private val duplicates = Duplicates(capture, reminders)
+
     suspend fun create(
         rawLink: String,
         date: LocalDate?,
         time: LocalTime?,
-        allowUnknownDomain: Boolean = false,
-    ): CreateReminderResult =
-        when (val checked = checkForm(capture, schedule, FormInput(rawLink, date, time, allowUnknownDomain))) {
+        confirmed: Confirmed = Confirmed(),
+    ): CreateReminderResult {
+        // A duplicate is reported before the unknown host is confirmed, so "save anyway" asks nothing twice.
+        return when (
+            val checked =
+                checkForm(
+                    capture,
+                    schedule,
+                    FormInput(rawLink, date, time, confirmed.unknownDomain),
+                )
+        ) {
             is FormCheck.Rejected -> {
                 CreateReminderResult.Rejected(checked.link, checked.schedule)
             }
 
             is FormCheck.NeedsDomainConfirmation -> {
-                CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+                duplicate(checked.url, confirmed.duplicate)
+                    ?: CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
             }
 
             is FormCheck.Valid -> {
-                store(checked.link, checked.local)
+                duplicate(checked.link.url, confirmed.duplicate) ?: store(checked.link, checked.local)
             }
         }
+    }
+
+    private suspend fun duplicate(
+        url: String,
+        allowed: Boolean,
+    ): CreateReminderResult.DuplicateFound? =
+        if (allowed) null else duplicates.find(url)?.let { CreateReminderResult.DuplicateFound(it) }
 
     /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
     fun hasNavigationWarning(rawLink: String): Boolean =
