@@ -42,6 +42,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun ReminderDetailRoute(
     viewModel: ReminderDetailViewModel,
+    onEdit: () -> Unit,
     onGone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,6 +55,7 @@ internal fun ReminderDetailRoute(
             ReminderDetailActions(
                 onOpenContent = viewModel::openContent,
                 onRetry = viewModel::retry,
+                onEdit = onEdit,
                 onRequestDelete = viewModel::requestDelete,
                 onDismissDelete = viewModel::dismissDelete,
                 onConfirmDelete = viewModel::confirmDelete,
@@ -122,6 +124,9 @@ private fun Facts(
         HorizontalDivider()
         OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
         if (detail.openFailed) OpenContentMessage()
+        OutlinedButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.edit))
+        }
         HorizontalDivider()
         // Outlined, never filled: the destructive action must not look like the primary one.
         OutlinedButton(

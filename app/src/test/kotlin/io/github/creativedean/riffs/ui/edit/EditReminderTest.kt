@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.edit
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.MAX_LINK_BYTES
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.ScheduleError
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [EDIT_TEST_SDK])
+class EditReminderTest {
+    private lateinit var database: RiffsDatabase
+    private lateinit var reminders: Reminders
+    private lateinit var editReminder: EditReminder
+    private val zone = ZoneId.of("Europe/Lisbon")
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    RiffsDatabase::class.java,
+                ).build()
+        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun changing_the_date_and_the_time_replaces_the_schedule_of_the_same_reminder() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            val result = editReminder.edit(ITEM_ID, SPOTIFY, LocalDate.parse("2026-12-24"), LocalTime.parse("21:30"))
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-12-24T21:30"))
+            assertThat(database.reminderDao().readAll()).hasSize(1)
+        }
+
+    @Test
+    fun changing_the_link_keeps_the_schedule_and_the_identifier() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            val result =
+                editReminder.edit(ITEM_ID, "  $BANDCAMP ", LocalDate.parse("2026-11-20"), LocalTime.parse("09:00"))
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(BANDCAMP)
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-20T09:00"))
+        }
+
+    @Test
+    fun a_navigation_path_is_saved_and_asks_the_screen_for_a_warning() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            val result =
+                editReminder.edit(ITEM_ID, "https://open.spotify.com/", LocalDate.parse("2026-11-20"), LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = true))
+        }
+
+    @Test
+    fun an_unknown_host_asks_for_confirmation_and_changes_nothing_until_confirmed() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            val url = "https://example.com/song"
+
+            val asked = editReminder.edit(ITEM_ID, url, LocalDate.parse("2026-11-20"), LocalTime.NOON)
+
+            assertThat(asked).isEqualTo(EditReminderResult.NeedsDomainConfirmation(url, "example.com"))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+
+            val date = LocalDate.parse("2026-11-20")
+            val confirmed =
+                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, allowUnknownDomain = true)
+
+            assertThat(confirmed).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(url)
+        }
+
+    @Test
+    fun an_invalid_or_oversized_link_is_rejected_and_nothing_is_saved() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            val oversized = "https://open.spotify.com/" + "a".repeat(MAX_LINK_BYTES)
+
+            val invalid = editReminder.edit(ITEM_ID, "not a link", LocalDate.parse("2026-12-01"), LocalTime.NOON)
+            val tooBig = editReminder.edit(ITEM_ID, oversized, LocalDate.parse("2026-12-01"), LocalTime.NOON)
+            val empty = editReminder.edit(ITEM_ID, " ", LocalDate.parse("2026-12-01"), LocalTime.NOON)
+
+            assertThat(invalid).isEqualTo(EditReminderResult.Rejected(UrlError.InvalidUrl, schedule = null))
+            assertThat(tooBig).isEqualTo(EditReminderResult.Rejected(UrlError.InvalidUrl, schedule = null))
+            assertThat(empty).isEqualTo(EditReminderResult.Rejected(UrlError.LinkRequired, schedule = null))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-20T09:00"))
+        }
+
+    @Test
+    fun a_past_or_missing_date_is_rejected_and_nothing_is_saved() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            val past = editReminder.edit(ITEM_ID, SPOTIFY, LocalDate.parse("2026-11-14"), LocalTime.NOON)
+            val missing = editReminder.edit(ITEM_ID, SPOTIFY, null, LocalTime.NOON)
+
+            assertThat(past).isEqualTo(EditReminderResult.Rejected(link = null, schedule = ScheduleError.PastDate))
+            assertThat(missing)
+                .isEqualTo(EditReminderResult.Rejected(link = null, schedule = ScheduleError.DateRequired))
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-20T09:00"))
+        }
+
+    @Test
+    fun an_overdue_reminder_can_change_its_link_while_keeping_its_past_date() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-10T09:00"), zone)
+
+            val result =
+                editReminder.edit(ITEM_ID, BANDCAMP, LocalDate.parse("2026-11-10"), LocalTime.parse("09:00"))
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(BANDCAMP)
+        }
+
+    @Test
+    fun an_item_that_does_not_exist_is_reported_and_nothing_is_created() =
+        runBlocking {
+            val result = editReminder.edit("missing", SPOTIFY, LocalDate.parse("2026-11-20"), LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.NotFound)
+            assertThat(database.itemDao().readAll()).isEmpty()
+        }
+
+    @Test
+    fun a_storage_failure_is_reported_and_keeps_the_previous_link_and_schedule() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            database.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_reminder BEFORE UPDATE ON reminders " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+
+            val result = editReminder.edit(ITEM_ID, BANDCAMP, LocalDate.parse("2026-12-01"), LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.StorageFailed)
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-20T09:00"))
+        }
+
+    private companion object {
+        const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
+        const val SPOTIFY = "https://open.spotify.com/track/1"
+        const val BANDCAMP = "https://artist.bandcamp.com/track/2"
+    }
+}
+
+private const val EDIT_TEST_SDK = 35

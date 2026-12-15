@@ -84,6 +84,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - Unknown host confirmation is requested on every link, including after a previous confirmation; `itunes.apple.com` is accepted; `amazon.com/music/...` requires confirmation.
 - Create, edit, delete and cascade delete.
 - `reminders.createWithItem` creates item and reminder in a single transaction: a failure halfway leaves no item without a reminder.
+- `reminders.edit` replaces the link and the schedule in a single transaction, keeps the identifier and the save date, never adds a second reminder, and a failure keeps the previous link and schedule.
 - `reminders.complete` commits or rolls back both tables together.
 - `items.insert` and `items.restoreAll` are internal and are not a test surface outside the owner.
 - A postponed occurrence later than the regular one is replaced when the regular one fires; an alarm for the postponed one never comes to exist, only the regular one's.
@@ -126,6 +127,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - Postpone shows a single effective date and keeps the rule.
 - Complete shows the next regular date or the completed item.
 - The detail shows the link, the save date, the next date, the state and the open-content row; a completed item has no next date.
+- The edit form opens filled with the stored link, date and time, uses `edit_title` and `edit_error`, applies the same link and date checks as creation (an invalid or oversized link shows `invalid_url`, a past date `past_date`), asks for the unknown-service confirmation, keeps an unchanged past schedule valid, and returns to the updated detail after saving; the detail offers the `edit` action.
 - Open content hands the saved link to Android; a failed open shows `open_content_error` (no connectivity check, since the app holds no network permission), and the reminder stays unchanged.
 - Delete asks for confirmation naming the reminder; "Keep reminder" is the filled button with first focus, "Delete" is outlined, and keeping deletes nothing. A confirmed delete removes the reminder and the detail leaves for the list; a storage failure shows `delete_error`, keeps the reminder and allows another attempt; a second confirmation while deleting is ignored. First focus on "Keep reminder" is checked on a device, because Robolectric gives the dialog window no focus.
 - Accessibility: TalkBack labels, text at 200%, contrast, 48 dp targets.

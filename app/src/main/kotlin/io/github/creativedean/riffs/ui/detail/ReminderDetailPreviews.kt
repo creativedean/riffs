@@ -75,5 +75,5 @@ private fun ReminderDetailDeleteFailedPreview() {
 
 @Composable
 private fun PreviewContent(state: ReminderDetailUiState) {
-    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, {}))
+    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, {}, {}))
 }

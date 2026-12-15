@@ -33,7 +33,12 @@
     <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
     <string name="domain_unknown_confirm">Guardar mesmo assim</string>
 
+    <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
+    <string name="edit_title">Editar lembrete</string>
+    <string name="edit_error">Não foi possível guardar as alterações. Tenta novamente.</string>
+
     <!-- Reminder detail. Keys and text follow docs/ui-copy.md. -->
+    <string name="edit">Editar</string>
     <string name="open_content">Abrir conteúdo</string>
     <string name="open_content_error">Não foi possível abrir o conteúdo. O lembrete mantém-se.</string>
     <string name="label_saved">Guardado</string>

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.edit
+
+import android.database.SQLException
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.CaptureResult
+import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.ui.create.FormCheck
+import io.github.creativedean.riffs.ui.create.FormInput
+import io.github.creativedean.riffs.ui.create.checkForm
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+
+internal sealed interface EditReminderResult {
+    /** The link and the schedule are replaced; the screen returns to the updated detail. */
+    data class Saved(
+        val navigationWarning: Boolean,
+    ) : EditReminderResult
+
+    /** Nothing is stored; the screen shows [host] and asks again with `allowUnknownDomain = true`. */
+    data class NeedsDomainConfirmation(
+        val url: String,
+        val host: String,
+    ) : EditReminderResult
+
+    /** Nothing is stored; the form keeps what was typed and shows the errors that are not null. */
+    data class Rejected(
+        val link: UrlError?,
+        val schedule: ScheduleError?,
+    ) : EditReminderResult
+
+    /** The item was deleted meanwhile; there is nothing to edit. */
+    data object NotFound : EditReminderResult
+
+    /** The write failed; the previous link and schedule are kept. */
+    data object StorageFailed : EditReminderResult
+}
+
+/**
+ * The save action of the edit screen (SCR-007): the same checks as the create form, then one
+ * transaction that replaces the link and the schedule of the existing reminder, never adding one.
+ */
+internal class EditReminder(
+    private val capture: Capture,
+    private val schedule: FirstReminderSchedule,
+    private val reminders: Reminders,
+    private val clock: Clock,
+) {
+    suspend fun edit(
+        itemId: String,
+        rawLink: String,
+        date: LocalDate?,
+        time: LocalTime?,
+        allowUnknownDomain: Boolean = false,
+    ): EditReminderResult {
+        val current = reminders.find(itemId) ?: return EditReminderResult.NotFound
+        return when (
+            val checked =
+                checkForm(
+                    capture,
+                    schedule,
+                    FormInput(rawLink, date, time, allowUnknownDomain),
+                    current.effectiveLocal,
+                )
+        ) {
+            is FormCheck.Rejected -> {
+                EditReminderResult.Rejected(checked.link, checked.schedule)
+            }
+
+            is FormCheck.NeedsDomainConfirmation -> {
+                EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
+            }
+
+            is FormCheck.Valid -> {
+                store(itemId, checked)
+            }
+        }
+    }
+
+    /** True when [rawLink] is a home, feed, search or results page: a non-blocking notice, never an error. */
+    fun hasNavigationWarning(rawLink: String): Boolean =
+        (capture.validate(rawLink, allowUnknownDomain = true) as? CaptureResult.Accepted)?.navigationWarning == true
+
+    private suspend fun store(
+        itemId: String,
+        valid: FormCheck.Valid,
+    ): EditReminderResult =
+        try {
+            if (reminders.edit(itemId, valid.link.url, valid.local, clock.zone)) {
+                EditReminderResult.Saved(valid.link.navigationWarning)
+            } else {
+                EditReminderResult.NotFound
+            }
+        } catch (_: SQLException) {
+            EditReminderResult.StorageFailed
+        }
+}
