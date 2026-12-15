@@ -114,6 +114,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - O nome sugerido é `riffs-AAAA-MM-DD-HHmm.json` com a hora local do dispositivo, e a exportação declara `application/json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
 - Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma, eliminando o ficheiro parcial e avisando quando a eliminação também falha.
+- Uma falha ao escrever o ficheiro temporário devolve `export_error` e deixa intacto um backup existente no destino; uma permissão revogada (`SecurityException`) em qualquer operação do gateway é mapeada para um erro de exportação ou importação em vez de falhar a aplicação.
 - O round-trip restaura itens, lembretes, regras e preferências.
 - JSON inválido, versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
 - O seletor de importação aceita `application/json` e `text/plain`; um documento válido é aceite independentemente do tipo MIME declarado.

@@ -817,7 +817,7 @@ Each item should have a persistent identifier, independent of the title and the 
 
 The user should be able to export the data to a JSON file. If the document exceeds 5 MiB, the export fails with a message and does not write a partial file.
 
-The export serialises and validates the whole document before opening the destination. It writes a temporary file, copies it to the chosen URI and deletes the temporary file. If the copy fails, it reports `export_error`, never `export_success`, and leaves no partial destination file. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails, it deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain.
+The export serialises and validates the whole document before opening the destination. If writing the temporary file fails, it reports `export_error` and leaves an existing destination file untouched. It copies the temporary file to the chosen URI and deletes the temporary file. If the copy fails, it reports `export_error`, never `export_success`, and leaves no partial destination file. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails, it deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain. Platform failures such as a revoked storage permission report `export_error` and never crash.
 
 The file should include:
 - Schema version.
@@ -833,6 +833,7 @@ The file should include:
 - The file matches `api/backup.schema.json`.
 - Export above 5 MiB fails with `export_too_large` and leaves no partial file.
 - A failed copy reports `export_error` and never reports success.
+- A failed temporary write reports `export_error` and leaves an existing destination backup untouched; a platform failure is reported as an export or import error and never crashes.
 - A failed direct write deletes the partial file; if it cannot, the error warns that a partial file may remain.
 - The exported data includes items, reminders, rules and preferences.
 
@@ -1340,7 +1341,7 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-014 | In the MVP, every item created has a date; there is no creation of an item without a reminder. | FR-CAP-001, `CONTEXT.md` |
 | D-015 | The licence is **AGPL-3.0-or-later**. The MVP is for personal use; public distribution follows the same licence. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | Share extraction prefers `EXTRA_TEXT`, falls back to decoded `EXTRA_HTML_TEXT`, takes the first `http(s)` URL, trims trailing punctuation and stops at 64 KiB. | FR-CAP-003 |
-| D-017 | Export validates the whole document, writes a temporary file, copies it to the chosen URI and deletes the temporary file; a failed copy reports `export_error` and never claims success, with a direct-write fallback when no temporary file is available. | FR-BKP-001 |
+| D-017 | Export validates the whole document, writes a temporary file, copies it to the chosen URI and deletes the temporary file; a failed temporary write leaves the destination untouched, a failed copy reports `export_error` and never claims success, and platform failures map to errors, with a direct-write fallback when no temporary file is available. | FR-BKP-001 |
 | D-018 | Import commits the restored data first and rebuilds alarms afterwards; a rebuild failure keeps the data and retries. | FR-BKP-005 |
 | D-019 | A corrupt item database shows a recovery screen with retry and a confirmed destructive delete; the corrupt file is kept until confirmation, and backup restore is the P1 recovery path. | FR-BKP-007 |
 | D-020 | The notification rationale is shown when the first reminder is created, before `POST_NOTIFICATIONS`; the channel is `reminders` at default importance, private on the lock screen, and no exact-alarm permission is requested. | FR-NOT-006 |

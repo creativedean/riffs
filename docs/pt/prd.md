@@ -817,7 +817,7 @@ Cada item deverá possuir um identificador persistente, independente do título 
 
 O utilizador deverá poder exportar os dados para um ficheiro JSON. Se o documento exceder 5 MiB, a exportação falha com uma mensagem e não escreve um ficheiro parcial.
 
-A exportação serializa e valida o documento inteiro antes de abrir o destino. Escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário. Se a cópia falhar, devolve `export_error`, nunca `export_success`, e não deixa um ficheiro parcial no destino. Quando não existe ficheiro temporário disponível, escreve diretamente e valida o resultado antes de declarar sucesso. Se a escrita direta falhar, elimina o ficheiro parcial no destino; se a eliminação também falhar, devolve `export_error` e avisa que pode ter ficado um ficheiro parcial.
+A exportação serializa e valida o documento inteiro antes de abrir o destino. Se a escrita do ficheiro temporário falhar, devolve `export_error` e deixa intacto um ficheiro já existente no destino. Copia o ficheiro temporário para o URI escolhido e elimina o temporário. Se a cópia falhar, devolve `export_error`, nunca `export_success`, e não deixa um ficheiro parcial no destino. Quando não existe ficheiro temporário disponível, escreve diretamente e valida o resultado antes de declarar sucesso. Se a escrita direta falhar, elimina o ficheiro parcial no destino; se a eliminação também falhar, devolve `export_error` e avisa que pode ter ficado um ficheiro parcial. Falhas da plataforma, como uma permissão de armazenamento revogada, devolvem `export_error` e nunca terminam a aplicação.
 
 O ficheiro deverá incluir:
 - Versão do esquema.
@@ -833,6 +833,7 @@ O ficheiro deverá incluir:
 - O ficheiro cumpre `api/backup.schema.json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
 - Uma cópia falhada devolve `export_error` e nunca declara sucesso.
+- Uma escrita falhada do temporário devolve `export_error` e deixa intacto um backup já existente no destino; uma falha da plataforma é reportada como erro de exportação ou importação e nunca termina a aplicação.
 - Uma escrita direta falhada elimina o ficheiro parcial; se não conseguir, o erro avisa que pode ter ficado um ficheiro parcial.
 - Os dados exportados incluem itens, lembretes, regras e preferências.
 
@@ -1340,7 +1341,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-014 | No MVP, todo o item criado tem data; não há criação de item sem lembrete. | FR-CAP-001, `CONTEXT.pt.md` |
 | D-015 | A licença é **AGPL-3.0-or-later**. O MVP é de uso pessoal; a distribuição pública segue a mesma licença. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | A extração da partilha prefere `EXTRA_TEXT`, recorre ao `EXTRA_HTML_TEXT` descodificado, retira o primeiro URL `http(s)`, remove a pontuação final e para aos 64 KiB. | FR-CAP-003 |
-| D-017 | A exportação valida o documento inteiro, escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário; uma cópia falhada devolve `export_error` e nunca declara sucesso, com escrita direta quando não há temporário. | FR-BKP-001 |
+| D-017 | A exportação valida o documento inteiro, escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário; uma escrita falhada do temporário deixa o destino intacto, uma cópia falhada devolve `export_error` e nunca declara sucesso, e falhas da plataforma são mapeadas para erros, com escrita direta quando não há temporário. | FR-BKP-001 |
 | D-018 | A importação confirma primeiro os dados restaurados e só depois reconstrói os alarmes; uma falha na reconstrução mantém os dados e tenta novamente. | FR-BKP-005 |
 | D-019 | Uma base de dados de itens corrompida mostra um ecrã de recuperação com nova tentativa e eliminação destrutiva confirmada; o ficheiro é mantido até à confirmação, e restaurar um backup é o caminho de recuperação P1. | FR-BKP-007 |
 | D-020 | O racional da notificação é mostrado quando o primeiro lembrete é criado, antes de `POST_NOTIFICATIONS`; o canal é `reminders` com importância predefinida, privado no ecrã bloqueado, e não é pedida permissão de alarmes exatos. | FR-NOT-006 |
