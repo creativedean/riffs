@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.backup
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.OutputStream
 
@@ -11,8 +12,9 @@ import java.io.OutputStream
  * Storage Access Framework adapter for [FileGateway]. It writes a temporary file, copies it to the
  * chosen URI and deletes the temporary file; when a temporary file is unavailable it writes
  * directly and reads the bytes back before claiming success (docs/api.md §4). A failed temporary
- * write leaves the destination untouched; platform failures such as a revoked permission are
- * mapped to a failed outcome instead of escaping.
+ * write or a destination that cannot be opened leaves the existing destination untouched; only a
+ * failure after the destination is opened reports it as touched. Platform failures such as a
+ * revoked permission are mapped to a failed outcome instead of escaping.
  */
 internal class AndroidFileGateway(
     private val context: Context,
@@ -22,6 +24,8 @@ internal class AndroidFileGateway(
     override fun read(source: Uri): ByteArray? =
         try {
             context.contentResolver.openInputStream(source)?.use { it.readBytes() }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             null
         }
@@ -40,6 +44,8 @@ internal class AndroidFileGateway(
     override fun delete(destination: Uri): Boolean =
         try {
             context.contentResolver.delete(destination, null, null) > 0
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             false
         }
@@ -53,7 +59,7 @@ internal class AndroidFileGateway(
             if (stageTemporary(temporary, bytes)) {
                 copyToDestination(temporary, destination)
             } else {
-                WriteOutcome.COPY_FAILED
+                WriteOutcome.Failed(destinationTouched = false)
             }
         } finally {
             discard(temporary)
@@ -66,6 +72,8 @@ internal class AndroidFileGateway(
         try {
             writeTemporary(temporary, bytes)
             true
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             false
         }
@@ -74,19 +82,22 @@ internal class AndroidFileGateway(
         temporary: File,
         destination: Uri,
     ): WriteOutcome {
-        val output = openDestination(destination) ?: return WriteOutcome.COPY_FAILED
+        val output = openDestination(destination) ?: return WriteOutcome.Failed(destinationTouched = false)
         return try {
             output.use { stream -> temporary.inputStream().use { it.copyTo(stream) } }
-            WriteOutcome.WRITTEN
+            WriteOutcome.Written
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
-            delete(destination)
-            WriteOutcome.COPY_FAILED
+            WriteOutcome.Failed(destinationTouched = true)
         }
     }
 
     private fun openDestination(destination: Uri): OutputStream? =
         try {
             context.contentResolver.openOutputStream(destination, WRITE_TRUNCATE)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             null
         }
@@ -94,6 +105,8 @@ internal class AndroidFileGateway(
     private fun discard(temporary: File) {
         try {
             temporary.delete()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             return
         }
@@ -102,18 +115,17 @@ internal class AndroidFileGateway(
     private fun writeDirect(
         destination: Uri,
         bytes: ByteArray,
-    ): WriteOutcome =
-        try {
-            val output = context.contentResolver.openOutputStream(destination, WRITE_TRUNCATE)
-            if (output == null) {
-                WriteOutcome.DIRECT_WRITE_FAILED
-            } else {
-                output.use { it.write(bytes) }
-                if (verify(destination, bytes)) WriteOutcome.WRITTEN else WriteOutcome.DIRECT_WRITE_FAILED
-            }
+    ): WriteOutcome {
+        val output = openDestination(destination) ?: return WriteOutcome.Failed(destinationTouched = false)
+        return try {
+            output.use { it.write(bytes) }
+            if (verify(destination, bytes)) WriteOutcome.Written else WriteOutcome.Failed(destinationTouched = true)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
-            WriteOutcome.DIRECT_WRITE_FAILED
+            WriteOutcome.Failed(destinationTouched = true)
         }
+    }
 
     private fun verify(
         destination: Uri,
@@ -124,6 +136,8 @@ internal class AndroidFileGateway(
                 .openInputStream(destination)
                 ?.use { it.readBytes() }
                 ?.contentEquals(bytes) ?: false
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             false
         }
@@ -131,6 +145,8 @@ internal class AndroidFileGateway(
     private fun createTemporaryFile(): File? =
         try {
             File.createTempFile(TEMPORARY_PREFIX, TEMPORARY_SUFFIX, temporaryDirectory)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (_: Exception) {
             null
         }

@@ -52,18 +52,14 @@ internal class Backup(
         destination: Uri,
         bytes: ByteArray,
     ): ExportResult =
-        when (fileGateway.write(destination, bytes)) {
-            WriteOutcome.WRITTEN -> {
+        when (val outcome = fileGateway.write(destination, bytes)) {
+            WriteOutcome.Written -> {
                 ExportResult.Success
             }
 
-            WriteOutcome.COPY_FAILED -> {
-                ExportResult.Failure(partialFileMayRemain = false)
-            }
-
-            WriteOutcome.DIRECT_WRITE_FAILED -> {
+            is WriteOutcome.Failed -> {
                 ExportResult.Failure(
-                    partialFileMayRemain = !fileGateway.delete(destination),
+                    partialFileMayRemain = outcome.destinationTouched && !fileGateway.delete(destination),
                 )
             }
         }

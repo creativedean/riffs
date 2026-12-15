@@ -258,6 +258,27 @@ class BackupImportTest {
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
         }
 
+    @Test
+    fun a_revoked_permission_reading_the_source_rejects_with_io_error() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val resolver = org.robolectric.Shadows.shadowOf(context.contentResolver)
+            resolver.registerInputStreamSupplier(SOURCE) { throw SecurityException("revoked") }
+            val gateway = AndroidFileGateway(context, context.cacheDir)
+
+            val result =
+                BackupImport(
+                    database = database,
+                    items = items,
+                    reminders = reminders,
+                    clock = CLOCK,
+                    fileGateway = gateway,
+                    schedule = RecordingSchedule(),
+                ).import(SOURCE)
+
+            assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.IO_ERROR))
+        }
+
     private suspend fun importFrom(
         bytes: ByteArray,
         reschedule: ScheduleRebuilder = RecordingSchedule(),
@@ -354,7 +375,7 @@ private class SourceFileGateway(
     override fun write(
         destination: Uri,
         bytes: ByteArray,
-    ): WriteOutcome = WriteOutcome.WRITTEN
+    ): WriteOutcome = WriteOutcome.Written
 
     override fun delete(destination: Uri): Boolean = true
 }
@@ -370,7 +391,7 @@ private class RecordingFileGateway : FileGateway {
         bytes: ByteArray,
     ): WriteOutcome {
         written = bytes
-        return WriteOutcome.WRITTEN
+        return WriteOutcome.Written
     }
 
     override fun delete(destination: Uri): Boolean = true

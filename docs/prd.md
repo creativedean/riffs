@@ -817,7 +817,7 @@ Each item should have a persistent identifier, independent of the title and the 
 
 The user should be able to export the data to a JSON file. If the document exceeds 5 MiB, the export fails with a message and does not write a partial file.
 
-The export serialises and validates the whole document before opening the destination. If writing the temporary file fails, it reports `export_error` and leaves an existing destination file untouched. It copies the temporary file to the chosen URI and deletes the temporary file. If the copy fails, it reports `export_error`, never `export_success`, and leaves no partial destination file. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails, it deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain. Platform failures such as a revoked storage permission report `export_error` and never crash.
+The export serialises and validates the whole document before opening the destination. If writing the temporary file fails, it reports `export_error` and leaves an existing destination file untouched. It copies the temporary file to the chosen URI and deletes the temporary file. If the copy fails after the destination is opened, it reports `export_error`, never `export_success`, and deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails before the destination is opened, it reports `export_error` and leaves an existing destination file untouched; if it fails after opening, it deletes the partial destination file and warns when deletion also fails. Platform failures such as a revoked storage permission report `export_error` and never crash.
 
 The file should include:
 - Schema version.
@@ -834,7 +834,7 @@ The file should include:
 - Export above 5 MiB fails with `export_too_large` and leaves no partial file.
 - A failed copy reports `export_error` and never reports success.
 - A failed temporary write reports `export_error` and leaves an existing destination backup untouched; a platform failure is reported as an export or import error and never crashes.
-- A failed direct write deletes the partial file; if it cannot, the error warns that a partial file may remain.
+- A failed direct write before the destination is opened leaves an existing destination backup untouched; a failure after opening deletes the partial file, and if it cannot, the error warns that a partial file may remain.
 - The exported data includes items, reminders, rules and preferences.
 
 ### FR-BKP-002 — File destination
@@ -1350,7 +1350,7 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-023 | The unknown-host confirmation is requested every time; it is not remembered between links or sessions. | FR-CAP-007 |
 | D-024 | The allow-list includes the legacy Apple Music hosts `itunes.apple.com` and its subdomains. | FR-CAP-007 |
 | D-025 | Only `music.amazon.*` is treated as Amazon Music; other Amazon hosts, including `amazon.com/music/...`, require confirmation. | FR-CAP-007 |
-| D-026 | A failed direct export write deletes the partial destination file; if deletion also fails, `export_error` warns that a partial file may remain. | FR-BKP-001 |
+| D-026 | A failed direct export write deletes the partial destination file only after the destination is opened; if opening fails, an existing backup stays untouched, and if deletion also fails, `export_error` warns that a partial file may remain. | FR-BKP-001 |
 | D-027 | Recovery deletion removes the database and the preferences and returns the application to first launch. | FR-BKP-007 |
 | D-028 | The non-blocking duplicate warning also applies when an edit changes the link to an equivalent URL. | FR-CAP-006 |
 | D-029 | The manual Link field is capped at 64 KiB; above that it shows `invalid_url` and does not save. | FR-CAP-001 |
