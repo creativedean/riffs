@@ -208,7 +208,10 @@ class BackupImportTest {
     @Test
     fun an_uppercase_uuid_is_rejected() =
         runBlocking {
-            val item = validDocument().items.single().copy(id = ITEM_ID.uppercase())
+            val item =
+                validDocument().items.single().copy(
+                    id = "00000000-0000-4000-8000-00000000000A",
+                )
             val invalid = validDocument().copy(items = listOf(item))
 
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
@@ -253,11 +256,15 @@ class BackupImportTest {
     @Test
     fun a_url_without_a_host_is_rejected() =
         runBlocking {
+            seedExisting()
             listOf("http:foo", "https:///album").forEach { url ->
                 val item = validDocument().items.single().copy(url = url)
                 val invalid = validDocument().copy(items = listOf(item))
 
-                assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+                val result = importFrom(BackupCodec.encode(invalid).toByteArray())
+
+                assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.INVALID_DOCUMENT))
+                assertExistingUnchanged()
             }
         }
 
