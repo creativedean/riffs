@@ -121,6 +121,14 @@ class BackupImportTest {
         }
 
     @Test
+    fun malformed_utf8_is_rejected_as_invalid_json() =
+        runBlocking {
+            val bytes = byteArrayOf(0x7B, 0x22, 0xC3.toByte(), 0x22, 0x7D)
+
+            assertRejected(bytes, ImportError.INVALID_JSON)
+        }
+
+    @Test
     fun an_unsupported_schema_version_is_rejected_and_leaves_the_data_intact() =
         runBlocking {
             val bytes = BackupCodec.encode(validDocument().copy(schemaVersion = 2)).toByteArray()
@@ -185,6 +193,37 @@ class BackupImportTest {
         }
 
     @Test
+    fun a_reminder_updated_before_created_is_rejected() =
+        runBlocking {
+            val reminder =
+                validDocument().reminders.single().copy(
+                    createdAt = "2026-11-15T09:00:00Z",
+                    updatedAt = "2026-11-15T08:00:00Z",
+                )
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun an_uppercase_uuid_is_rejected() =
+        runBlocking {
+            val item = validDocument().items.single().copy(id = ITEM_ID.uppercase())
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_fixed_offset_zone_id_is_rejected() =
+        runBlocking {
+            val reminder = validDocument().reminders.single().copy(zoneId = "+01:00")
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
     fun a_url_above_the_sixty_four_kib_limit_is_rejected() =
         runBlocking {
             val item = validDocument().items.single().copy(url = "https://example.com/" + "a".repeat(70_000))
@@ -197,6 +236,36 @@ class BackupImportTest {
     fun a_url_that_is_not_absolute_http_is_rejected() =
         runBlocking {
             val item = validDocument().items.single().copy(url = "ftp://example.com/album")
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun an_uppercase_scheme_is_rejected_like_the_schema_pattern() =
+        runBlocking {
+            val item = validDocument().items.single().copy(url = "HTTPS://example.com/album")
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_url_without_a_host_is_rejected() =
+        runBlocking {
+            listOf("http:foo", "https:///album").forEach { url ->
+                val item = validDocument().items.single().copy(url = url)
+                val invalid = validDocument().copy(items = listOf(item))
+
+                assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+            }
+        }
+
+    @Test
+    fun the_url_limit_counts_utf8_bytes_not_characters() =
+        runBlocking {
+            val url = "https://example.com/" + "ã".repeat(33_000)
+            val item = validDocument().items.single().copy(url = url)
             val invalid = validDocument().copy(items = listOf(item))
 
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
@@ -349,7 +418,15 @@ class BackupImportTest {
 private class SourceFileGateway(
     private val bytes: ByteArray?,
 ) : FileGateway {
-    override fun read(source: Uri): ByteArray? = bytes
+    override fun read(
+        source: Uri,
+        limit: Int,
+    ): ReadOutcome =
+        when {
+            bytes == null -> ReadOutcome.Failed
+            bytes.size > limit -> ReadOutcome.TooLarge
+            else -> ReadOutcome.Content(bytes)
+        }
 
     override fun write(
         destination: Uri,
@@ -363,7 +440,10 @@ private class RecordingFileGateway : FileGateway {
     var written: ByteArray? = null
         private set
 
-    override fun read(source: Uri): ByteArray? = written
+    override fun read(
+        source: Uri,
+        limit: Int,
+    ): ReadOutcome = written?.let { ReadOutcome.Content(it) } ?: ReadOutcome.Failed
 
     override fun write(
         destination: Uri,

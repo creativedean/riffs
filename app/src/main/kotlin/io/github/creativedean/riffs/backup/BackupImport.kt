@@ -13,6 +13,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.time.Clock
 
 /**
@@ -35,25 +38,31 @@ internal class BackupImport(
         }
 
     private fun read(source: Uri): ReadResult =
-        when (val bytes = fileGateway.read(source)) {
-            null -> {
-                ReadResult.Failure(ImportError.IO_ERROR)
-            }
-
-            else -> {
-                if (bytes.size > Backup.MAX_DOCUMENT_BYTES) {
-                    ReadResult.Failure(ImportError.FILE_TOO_LARGE)
-                } else {
-                    decode(bytes.toString(Charsets.UTF_8))
-                }
-            }
+        when (val outcome = fileGateway.read(source, Backup.MAX_DOCUMENT_BYTES)) {
+            ReadOutcome.Failed -> ReadResult.Failure(ImportError.IO_ERROR)
+            ReadOutcome.TooLarge -> ReadResult.Failure(ImportError.FILE_TOO_LARGE)
+            is ReadOutcome.Content -> decode(outcome.bytes)
         }
 
-    private fun decode(text: String): ReadResult =
-        when (val root = rootObject(text)) {
+    private fun decode(bytes: ByteArray): ReadResult {
+        val text = strictUtf8(bytes) ?: return ReadResult.Failure(ImportError.INVALID_JSON)
+        return when (val root = rootObject(text)) {
             is RootResult.Malformed -> ReadResult.Failure(ImportError.INVALID_JSON)
             is RootResult.NotAnObject -> ReadResult.Failure(ImportError.INVALID_DOCUMENT)
             is RootResult.Document -> decodeDocument(text, root.value)
+        }
+    }
+
+    private fun strictUtf8(bytes: ByteArray): String? =
+        try {
+            Charsets.UTF_8
+                .newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (_: CharacterCodingException) {
+            null
         }
 
     private fun decodeDocument(

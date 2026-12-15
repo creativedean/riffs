@@ -81,7 +81,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - Duplicate comparison: spaces and case in the scheme/domain are equivalent; path, query and fragment are not; editing a link to an equivalent URL produces the same warning.
 - Share text without a URL fills the Link field and shows `invalid_url`; text above 64 KiB is rejected with `share_too_large`.
 - Manual Link field above 64 KiB shows `invalid_url` and does not save.
-- Unknown host confirmation is requested on every link, including after a previous confirmation; `itunes.apple.com` is accepted; `amazon.com/music/...` requires confirmation.
+- Unknown host confirmation is requested on every link, including after a previous confirmation; `itunes.apple.com` is accepted; `amazon.com/music/...` and look-alikes such as `music.amazon.evil.example` require confirmation.
 - Create, edit, delete and cascade delete.
 - `reminders.createWithItem` creates item and reminder in a single transaction: a failure halfway leaves no item without a reminder.
 - `reminders.edit` replaces the link and the schedule in a single transaction, keeps the identifier and the save date, never adds a second reminder, and a failure keeps the previous link and schedule.
@@ -112,10 +112,12 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - An export above 5 MiB fails with `export_too_large` and leaves no partial file.
 - A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same, deleting a partial destination file and warning when deletion also fails.
 - The round-trip restores items, reminders, rules and preferences.
-- Invalid JSON, unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
+- Invalid JSON, malformed UTF-8 (`invalid_json`), unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
+- The importer reads in bounded chunks and rejects a file above 5 MiB after the first extra byte, without buffering the whole file.
 - The import picker accepts `application/json` and `text/plain`; a valid document is accepted regardless of the declared MIME type.
-- A backup URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL.
-- A backup URL above 64 KiB rejects the file with `invalid_document` and leaves the data intact.
+- A backup URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL with a host.
+- A backup URL above 64 KiB in UTF-8 bytes, without a host, or with an uppercase scheme rejects the file with `invalid_document` and leaves the data intact.
+- An uppercase UUID, a fixed-offset `zoneId` or a reminder with `updatedAt < createdAt` rejects the file with `invalid_document` or `invalid_state`.
 - Import is atomic: a failure halfway rolls back.
 - Import commits the restored data before rebuilding the schedule; a rebuild failure keeps the restored data, reports `schedule_error` and retries without duplicating alarms.
 - Export and import do not run concurrently with a write that changes the exported set.

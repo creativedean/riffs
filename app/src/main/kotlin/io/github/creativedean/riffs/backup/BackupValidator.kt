@@ -191,6 +191,7 @@ private object BackupState {
             reminders.any { it.itemId !in itemsById } -> ImportError.DANGLING_REFERENCE
             reminders.any { it.lastCompletedAt?.isAfter(now) == true } -> ImportError.INVALID_STATE
             items.any { it.updatedAt < it.createdAt } -> ImportError.INVALID_STATE
+            reminders.any { it.updatedAt < it.createdAt } -> ImportError.INVALID_STATE
             items.any { !isCoherent(it, remindersByItem[it.id]) } -> ImportError.INVALID_STATE
             else -> null
         }
@@ -209,11 +210,11 @@ private object BackupState {
 }
 
 private object BackupValues {
-    private const val MAX_URL_LENGTH = 65_536
+    private const val MAX_URL_BYTES = 65_536
 
     private val UUID_PATTERN =
-        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-    private val HTTP_SCHEMES = setOf("http", "https")
+        Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    private val IANA_ZONES: Set<String> = ZoneId.getAvailableZoneIds()
     private val LOCAL_DATE_TIME =
         DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
     private val LOCAL_TIME =
@@ -222,12 +223,13 @@ private object BackupValues {
     fun isUuid(value: String): Boolean = UUID_PATTERN.matches(value)
 
     fun isHttpUrl(value: String): Boolean =
-        value.length <= MAX_URL_LENGTH &&
+        value.toByteArray(Charsets.UTF_8).size <= MAX_URL_BYTES &&
+            (value.startsWith("http://") || value.startsWith("https://")) &&
             runCatching { URI(value) }
                 .getOrNull()
-                ?.let { it.isAbsolute && it.scheme?.lowercase() in HTTP_SCHEMES } == true
+                ?.let { it.isAbsolute && !it.host.isNullOrEmpty() } == true
 
-    fun isZoneId(value: String): Boolean = value.isNotBlank() && runCatching { ZoneId.of(value) }.isSuccess
+    fun isZoneId(value: String): Boolean = value in IANA_ZONES
 
     fun instant(value: String): Instant? = runCatching { Instant.parse(value) }.getOrNull()
 

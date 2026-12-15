@@ -7,12 +7,12 @@ Riffs has no HTTP API and no server. Its public contract is the **backup file**:
 
 ## 1. Principles
 
-- **Format:** JSON UTF-8, one document, no compression.
+- **Format:** JSON UTF-8, one document, no compression. Malformed UTF-8 is rejected instead of substituted.
 - **Versioning:** `schemaVersion` is an integer. The MVP reads and writes version `1`; an unknown version is rejected. New recurrence frequencies (monthly or custom) or completion policies also require a new `schemaVersion`.
-- **Identifiers:** UUID strings, stable between export and restore.
+- **Identifiers:** canonical lowercase UUID strings, stable between export and restore.
 - **Times:** instants in RFC 3339 UTC (`2026-11-15T18:00:00Z`); wall-clock values in local ISO without offset (`2026-11-15T18:00:00`) plus an IANA `zoneId` when the entity requires it.
 - **No secrets:** the file contains no credentials or tokens.
-- **Size:** the importer rejects files above 5 MiB before parsing them.
+- **Size:** the importer reads at most 5 MiB, rejecting a larger file before parsing it without buffering the whole file.
 
 ## 2. Errors
 
@@ -20,7 +20,7 @@ The importer uses stable, machine-readable codes. The interface maps them to [`u
 
 | Code | Cause | Result | UI key |
 |---|---|---|---|
-| `invalid_json` | The file is not valid JSON | No data changes | `import_error` |
+| `invalid_json` | The file is not valid JSON or is not valid UTF-8 | No data changes | `import_error` |
 | `unsupported_schema_version` | `schemaVersion` is missing or is not `1` | No data changes | `import_error` |
 | `invalid_document` | The document fails the JSON Schema | No data changes | `import_error` |
 | `duplicate_id` | Two entities share an ID | No data changes | `import_error` |
@@ -59,7 +59,7 @@ Import runs in a transaction: validate the schema, validate the semantic state, 
 
 Until recurrence rules and preferences are persisted, the importer restores `items` and `reminders` only. A document with a non-empty `recurrenceRules` array, a reminder with a non-null `ruleId`, or a non-null P1 item field (`title`, `contentType` or `notes`) is rejected with `invalid_document` instead of dropping data silently; the `preferences` block is validated but not yet persisted. These limits are lifted when those columns and tables ship.
 
-Semantic validation covers what the JSON Schema cannot see across arrays: an active item has a reminder with `effectiveLocal`; a completed item has `effectiveLocal` null, `lastCompletedAt` filled and `ruleId` null; `isPostponed = true` requires `effectiveLocal` not null; the MVP accepts only `interval = 1`; `updatedAt >= createdAt`; `lastCompletedAt` is not in the future; the `zoneId` is a valid IANA zone; local dates and times are valid; there is no item without a reminder; each URL is an absolute `http(s)` URL and at most 64 KiB, and the capture allow-list is not applied; a longer URL rejects the file with `invalid_document`; IDs are unique and references resolve.
+Semantic validation covers what the JSON Schema cannot see across arrays: an active item has a reminder with `effectiveLocal`; a completed item has `effectiveLocal` null, `lastCompletedAt` filled and `ruleId` null; `isPostponed = true` requires `effectiveLocal` not null; the MVP accepts only `interval = 1`; `updatedAt >= createdAt` on both items and reminders; `lastCompletedAt` is not in the future; the `zoneId` is a valid IANA zone (a region identifier, not a fixed offset); local dates and times are valid; there is no item without a reminder; each URL is an absolute `http(s)` URL with a host and at most 64 KiB in UTF-8 bytes, and the capture allow-list is not applied; a longer or host-less URL rejects the file with `invalid_document`; IDs are canonical lowercase UUIDs, unique, and references resolve.
 
 ## 5. Compatibility
 

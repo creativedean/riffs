@@ -109,7 +109,7 @@ internal class Capture {
 
     private fun isSupported(host: String): Boolean =
         SUPPORTED_APEXES.any { host == it || host.endsWith(".$it") } ||
-            (host.startsWith(AMAZON_MUSIC_PREFIX) && host.length > AMAZON_MUSIC_PREFIX.length)
+            AMAZON_MUSIC_APEXES.any { host == "music.$it" }
 
     private fun isNavigationPath(path: String): Boolean =
         path.isEmpty() ||
@@ -117,7 +117,28 @@ internal class Capture {
             NAVIGATION_PREFIXES.any { path.startsWith(it) }
 
     private companion object {
-        const val AMAZON_MUSIC_PREFIX = "music.amazon."
+        /** Amazon Music is served per country domain; a look-alike host must not pass by prefix. */
+        val AMAZON_MUSIC_APEXES =
+            listOf(
+                "amazon.com",
+                "amazon.co.uk",
+                "amazon.de",
+                "amazon.fr",
+                "amazon.es",
+                "amazon.it",
+                "amazon.co.jp",
+                "amazon.in",
+                "amazon.com.br",
+                "amazon.com.mx",
+                "amazon.com.au",
+                "amazon.ca",
+                "amazon.nl",
+                "amazon.se",
+                "amazon.pl",
+                "amazon.com.tr",
+                "amazon.ae",
+                "amazon.sg",
+            )
 
         val SUPPORTED_APEXES =
             listOf(

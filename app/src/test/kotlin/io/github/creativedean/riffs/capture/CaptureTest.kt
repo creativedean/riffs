@@ -89,6 +89,7 @@ class CaptureTest {
             "https://notspotify.link/x",
             "https://open.spotify.com.evil.example/x",
             "https://open.spotify.com@evil.example/x",
+            "https://music.amazon.evil.example/x",
         ).forEach { url ->
             assertThat(capture.validate(url)).isInstanceOf(CaptureResult.NeedsDomainConfirmation::class.java)
         }

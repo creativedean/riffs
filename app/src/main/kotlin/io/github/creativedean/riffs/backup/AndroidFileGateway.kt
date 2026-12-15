@@ -16,10 +16,18 @@ internal class AndroidFileGateway(
     private val context: Context,
     private val temporaryDirectory: File,
 ) : FileGateway {
-    override fun read(source: Uri): ByteArray? =
-        runCatching {
-            context.contentResolver.openInputStream(source)?.use { it.readBytes() }
-        }.getOrNull()
+    override fun read(
+        source: Uri,
+        limit: Int,
+    ): ReadOutcome =
+        try {
+            context.contentResolver.openInputStream(source)?.use { it.readBounded(limit) }
+                ?: ReadOutcome.Failed
+        } catch (_: IOException) {
+            ReadOutcome.Failed
+        } catch (_: SecurityException) {
+            ReadOutcome.Failed
+        }
 
     override fun write(
         destination: Uri,

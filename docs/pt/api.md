@@ -7,12 +7,12 @@ O Riffs não tem API HTTP nem servidor. O seu contrato público é o **ficheiro 
 
 ## 1. Princípios
 
-- **Formato:** JSON UTF-8, um documento, sem compressão.
+- **Formato:** JSON UTF-8, um documento, sem compressão. UTF-8 malformado é rejeitado em vez de substituído.
 - **Versionamento:** `schemaVersion` é um inteiro. O MVP lê e escreve a versão `1`; uma versão desconhecida é rejeitada. Novas frequências de recorrência (mensal ou personalizada) ou políticas de conclusão também exigem um novo `schemaVersion`.
-- **Identificadores:** strings UUID, estáveis entre exportação e restauro.
+- **Identificadores:** strings UUID canónicas em minúsculas, estáveis entre exportação e restauro.
 - **Tempos:** instantes em RFC 3339 UTC (`2026-11-15T18:00:00Z`); valores de hora de parede em ISO local sem offset (`2026-11-15T18:00:00`) mais um `zoneId` IANA quando a entidade o exige.
 - **Sem segredos:** o ficheiro não contém credenciais nem tokens.
-- **Tamanho:** o importador rejeita ficheiros acima de 5 MiB antes de os analisar.
+- **Tamanho:** o importador lê no máximo 5 MiB, rejeitando um ficheiro maior antes de o analisar e sem o carregar por inteiro.
 
 ## 2. Erros
 
@@ -20,7 +20,7 @@ O importador usa códigos estáveis, legíveis por máquina. A interface mapeia-
 
 | Código | Causa | Resultado | Chave UI |
 |---|---|---|---|
-| `invalid_json` | O ficheiro não é JSON válido | Nenhum dado muda | `import_error` |
+| `invalid_json` | O ficheiro não é JSON válido ou não é UTF-8 válido | Nenhum dado muda | `import_error` |
 | `unsupported_schema_version` | `schemaVersion` falta ou não é `1` | Nenhum dado muda | `import_error` |
 | `invalid_document` | O documento falha o JSON Schema | Nenhum dado muda | `import_error` |
 | `duplicate_id` | Duas entidades partilham um ID | Nenhum dado muda | `import_error` |
@@ -59,7 +59,7 @@ A importação corre numa transação: validar o schema, validar o estado semân
 
 Enquanto as regras de recorrência e as preferências não forem persistidas, o importador restaura apenas `items` e `reminders`. Um documento com um array `recurrenceRules` não vazio, um lembrete com `ruleId` não nulo ou um campo P1 de item não nulo (`title`, `contentType` ou `notes`) é rejeitado com `invalid_document` em vez de perder dados em silêncio; o bloco `preferences` é validado mas ainda não é persistido. Estes limites desaparecem quando essas colunas e tabelas forem adicionadas.
 
-A validação semântica cobre o que o JSON Schema não consegue ver entre arrays: um item ativo tem um lembrete com `effectiveLocal`; um item concluído tem `effectiveLocal` nulo, `lastCompletedAt` preenchido e `ruleId` nulo; `isPostponed = true` exige `effectiveLocal` não nulo; o MVP aceita apenas `interval = 1`; `updatedAt >= createdAt`; `lastCompletedAt` não está no futuro; o `zoneId` é uma zona IANA válida; datas e horas locais são válidas; não há item sem lembrete; cada URL é um URL absoluto `http(s)` e tem no máximo 64 KiB, e a allow-list de captura não é aplicada; um URL maior rejeita o ficheiro com `invalid_document`; os IDs são únicos e as referências resolvem.
+A validação semântica cobre o que o JSON Schema não consegue ver entre arrays: um item ativo tem um lembrete com `effectiveLocal`; um item concluído tem `effectiveLocal` nulo, `lastCompletedAt` preenchido e `ruleId` nulo; `isPostponed = true` exige `effectiveLocal` não nulo; o MVP aceita apenas `interval = 1`; `updatedAt >= createdAt` em itens e lembretes; `lastCompletedAt` não está no futuro; o `zoneId` é uma zona IANA válida (um identificador de região, não um offset fixo); datas e horas locais são válidas; não há item sem lembrete; cada URL é um URL absoluto `http(s)` com host e tem no máximo 64 KiB em bytes UTF-8, e a allow-list de captura não é aplicada; um URL maior ou sem host rejeita o ficheiro com `invalid_document`; os IDs são UUID canónicos em minúsculas, únicos, e as referências resolvem.
 
 ## 5. Compatibilidade
 

@@ -334,7 +334,7 @@ O sistema valida o host contra uma allow-list fixa de serviços musicais:
 - SoundCloud: `soundcloud.com`, `*.soundcloud.com`
 - Deezer: `deezer.com`, `*.deezer.com`, `deezer.page.link`
 - Tidal: `tidal.com`, `*.tidal.com`
-- Amazon Music: um host que comece por `music.amazon.`; outros hosts da Amazon, incluindo `amazon.com/music/...`, estão fora da lista e exigem confirmação
+- Amazon Music: os hosts fixos de país `music.amazon.com`, `music.amazon.co.uk`, `music.amazon.de`, `music.amazon.fr`, `music.amazon.es`, `music.amazon.it`, `music.amazon.co.jp`, `music.amazon.in`, `music.amazon.com.br`, `music.amazon.com.mx`, `music.amazon.com.au`, `music.amazon.ca`, `music.amazon.nl`, `music.amazon.se`, `music.amazon.pl`, `music.amazon.com.tr`, `music.amazon.ae`, `music.amazon.sg`; outros hosts da Amazon, incluindo `amazon.com/music/...`, estão fora da lista e exigem confirmação
 - Mixcloud: `mixcloud.com`, `*.mixcloud.com`
 
 Um host corresponde quando é igual a um apex ou termina em `.` mais um apex. Um URL fora da lista exige confirmação explícita antes de guardar. A confirmação é pedida sempre; não é memorizada entre links ou sessões.
@@ -892,13 +892,13 @@ A importação é executada numa transação e confirma antes de `schedule.resch
 
 **Prioridade:** P1
 
-O sistema deverá verificar se os registos importados possuem identificadores, URLs e campos obrigatórios válidos. A validação de URL aceita qualquer URL absoluto `http` ou `https` e rejeita um URL acima de 64 KiB com `invalid_document`; a allow-list de captura não é aplicada na importação, para que um backup mantenha links que o utilizador já confirmou.
+O sistema deverá verificar se os registos importados possuem identificadores, URLs e campos obrigatórios válidos. A validação de URL aceita qualquer URL absoluto `http` ou `https` com host e rejeita um URL acima de 64 KiB em bytes UTF-8 com `invalid_document`; a allow-list de captura não é aplicada na importação, para que um backup mantenha links que o utilizador já confirmou.
 
 **Critérios de aceitação:**
 - Campos obrigatórios em falta ou referências pendentes rejeitam o ficheiro.
 - Nenhum dado parcial é escrito.
-- Um URL fora da allow-list atual é aceite quando é um URL absoluto `http(s)` válido.
-- Um URL acima de 64 KiB rejeita o ficheiro com `invalid_document`.
+- Um URL fora da allow-list atual é aceite quando é um URL absoluto `http(s)` com host.
+- Um URL sem host ou acima de 64 KiB em bytes UTF-8 rejeita o ficheiro com `invalid_document`.
 
 ### FR-BKP-007 — Corrupção da base de dados local
 
@@ -1348,7 +1348,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-022 | Texto partilhado sem URL preenche o campo Link com o texto recebido e mostra `invalid_url`; o utilizador pode corrigi-lo. | FR-CAP-003 |
 | D-023 | A confirmação de host desconhecido é pedida sempre; não é memorizada entre links ou sessões. | FR-CAP-007 |
 | D-024 | A allow-list inclui os hosts antigos da Apple Music `itunes.apple.com` e os seus subdomínios. | FR-CAP-007 |
-| D-025 | Só `music.amazon.*` é tratado como Amazon Music; outros hosts da Amazon, incluindo `amazon.com/music/...`, exigem confirmação. | FR-CAP-007 |
+| D-025 | Só os hosts fixos de país da Amazon Music listados no FR-CAP-007 são tratados como Amazon Music; o prefixo `music.amazon.` sozinho não corresponde, e outros hosts da Amazon, incluindo `amazon.com/music/...`, exigem confirmação. | FR-CAP-007 |
 | D-026 | Se a escrita direta da exportação falhar, o ficheiro parcial no destino é eliminado; se a eliminação também falhar, `export_error` avisa que pode ter ficado um ficheiro parcial. | FR-BKP-001 |
 | D-027 | A eliminação de recuperação remove a base de dados e as preferências e devolve a aplicação ao primeiro arranque. | FR-BKP-007 |
 | D-028 | O aviso de duplicado não bloqueante também se aplica quando uma edição altera o link para um URL equivalente. | FR-CAP-006 |
@@ -1360,7 +1360,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-034 | A importação aceita qualquer URL absoluto `http(s)`; a allow-list de captura não é aplicada ao conteúdo do backup. | FR-BKP-006 |
 | D-035 | O MVP não envia notificação de recuperação quando a entrega é atrasada ou falhada; a ocorrência fica atrasada na abertura seguinte. Um resumo de recuperação é P1. | FR-NOT-001 |
 | D-036 | Até a importação chegar em 0.2.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
-| D-037 | A importação rejeita um URL acima de 64 KiB com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
+| D-037 | A importação rejeita um URL sem host ou acima de 64 KiB em bytes UTF-8 com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
 | D-038 | Um item pontual concluído não tem ação «Rever» no MVP; o utilizador cria um novo item. «Rever» é P1. | FR-OCC-002, SCR-005 |
 | D-039 | A recuperação é acionada por falha de abertura ou migração e por `SQLITE_CORRUPT`/`SQLITE_NOTADB`; sem `quick_check` em cada arranque. | FR-BKP-007 |
 | D-040 | O backup encriptado é P2 e opcional; o MVP e o P1 exportam JSON não encriptado, e a password nunca é guardada. | FR-BKP-009, `security.md` |
