@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package io.github.creativedean.riffs.ui.create
+package io.github.creativedean.riffs.capture
 
 import android.database.SQLException
-import io.github.creativedean.riffs.capture.Capture
-import io.github.creativedean.riffs.capture.CaptureResult
-import io.github.creativedean.riffs.capture.Duplicates
-import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError

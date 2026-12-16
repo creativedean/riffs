@@ -14,9 +14,9 @@ import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
-import io.github.creativedean.riffs.ui.create.CreateReminder
+import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.ui.create.CreateReminderResult
-import io.github.creativedean.riffs.ui.edit.EditReminder
+import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.ui.edit.EditReminderResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After

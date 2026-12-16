@@ -60,7 +60,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 - **Possui:** nada persistido.
 - **Depende de:** `reminders` para procurar duplicados (`items` fica por trás).
 - **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
-- **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; o aviso de duplicado não faz parte de `Accepted`: `Capture.isSameLink` guarda a comparação e `Duplicates.find(url, excludingItemId)` lê as ligações guardadas através de `reminders` (`items` fica por trás), pelo que criar e editar avisam da mesma forma e uma edição nunca coincide com o próprio item. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`.
+- **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; o aviso de duplicado não faz parte de `Accepted`: `Capture.isSameLink` guarda a comparação e `Duplicates.find(url, excludingItemId)` lê as ligações guardadas através de `reminders` (`items` fica por trás), pelo que criar e editar avisam da mesma forma e uma edição nunca coincide com o próprio item. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`. Os casos de uso por trás dos formulários (`CreateReminder`, `EditReminder`, a verificação do formulário) vivem neste pacote, sem tipos de UI do `android.*`; os view models apenas os chamam.
 
 ### `items`
 
@@ -175,6 +175,8 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 - **Esconde:** layout, semântica de acessibilidade, textos e navegação.
 - **Tempo e falhas:** o estado que depende da hora do dia (em atraso, hoje, amanhã, adiado) é derivado do `Clock` injetado e derivado de novo a cada minuto, e não apenas quando os dados guardados mudam. Um guardar que falha com qualquer coisa que não seja cancelamento termina no estado de erro de armazenamento, nunca num `saving` preso.
 
+A navegação é uma `BackStack` imutável de `Destination` (lista, criar, detalhe, editar) cuja base é sempre a lista. O `RiffsApp` aloja-a: é guardada entre reinícios do processo, Voltar retira o topo, um lembrete criado substitui o formulário pelo seu detalhe e um eliminado remove todos os seus ecrãs. O `ScreenStores` dá a cada ecrã da pilha o seu próprio `ViewModelStore`, para que um ecrã mantenha o estado enquanto outro está por cima e um ecrã novo nunca herde um formulário que o utilizador deixou. Os ecrãs reportam o que o utilizador fez; só o `RiffsApp` sabe para onde ir.
+
 ## Costuras
 
 Uma costura é onde o comportamento muda sem editar o chamador: um adaptador para algo fora do processo, ou uma estratégia substituível. Só costuras reais têm interface; os testes só usam falsos nas costuras.
@@ -199,6 +201,10 @@ Uma costura é onde o comportamento muda sem editar o chamador: um adaptador par
 5. **Backup:** `backup` lê através dos módulos donos numa única transação, valida o documento com o mesmo validador da importação → JSON → `FileGateway`; a importação valida → substitui e confirma → `schedule` reconstrói, tentando novamente sem reverter se a reconstrução falhar.
 
 A base de dados é a fonte de verdade. Os alarmes e as notificações são uma representação reconstruível, nunca armazenamento.
+
+### Raiz de composição
+
+O `RiffsApplication` guarda um `AppContainer` por processo, criado por `AppContainer.create(context)` a partir das costuras reais (relógio e fuso do dispositivo, UUID v4, abertor `ACTION_VIEW`, gateway do Storage Access Framework); os testes constroem a mesma classe com falsos. O `MainActivity` é a atividade de arranque e o único componente exportado até chegar o `share`; aloja o `RiffsApp` e lê o contentor da aplicação. A base de dados é `RiffsDatabase.open(context)`: o ficheiro privado `riffs.db`, todas as migrações registadas e sem recurso destrutivo. O Room abre o ficheiro na primeira consulta, por isso os caminhos de falha abaixo começam aí. O `ScheduleRebuilder` é um marcador vazio até ao marco de agendamento, e o backup ainda não tem ecrã: ambos estão ligados mas sem chamador na UI.
 
 ### Arranque e recuperação
 

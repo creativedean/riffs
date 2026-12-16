@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package io.github.creativedean.riffs.ui.edit
+package io.github.creativedean.riffs.capture
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
-import io.github.creativedean.riffs.capture.Capture
-import io.github.creativedean.riffs.capture.MAX_LINK_BYTES
-import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
@@ -17,7 +14,6 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
-import io.github.creativedean.riffs.ui.create.Confirmed
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
