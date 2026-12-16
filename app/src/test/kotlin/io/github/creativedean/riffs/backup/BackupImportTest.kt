@@ -2,7 +2,6 @@
 
 package io.github.creativedean.riffs.backup
 
-import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -359,8 +358,8 @@ class BackupImportTest {
         const val ITEM_ID_2 = "00000000-0000-4000-8000-000000000002"
         const val URL = "https://example.com/album"
         const val SECOND_URL = "https://example.com/song"
-        val SOURCE: Uri = Uri.parse("content://test/backup.json")
-        val DESTINATION: Uri = Uri.parse("content://test/export.json")
+        val SOURCE: FileLocation = FileLocation("content://test/backup.json")
+        val DESTINATION: FileLocation = FileLocation("content://test/export.json")
         val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
         val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
         val CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZONE_ID)
@@ -370,31 +369,31 @@ class BackupImportTest {
 private class SourceFileGateway(
     private val bytes: ByteArray?,
 ) : FileGateway {
-    override fun read(source: Uri): ByteArray? = bytes
+    override fun read(source: FileLocation): ByteArray? = bytes
 
     override fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): WriteOutcome = WriteOutcome.Written
 
-    override fun delete(destination: Uri): Boolean = true
+    override fun delete(destination: FileLocation): Boolean = true
 }
 
 private class RecordingFileGateway : FileGateway {
     var written: ByteArray? = null
         private set
 
-    override fun read(source: Uri): ByteArray? = written
+    override fun read(source: FileLocation): ByteArray? = written
 
     override fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): WriteOutcome {
         written = bytes
         return WriteOutcome.Written
     }
 
-    override fun delete(destination: Uri): Boolean = true
+    override fun delete(destination: FileLocation): Boolean = true
 }
 
 private class RecordingSchedule(

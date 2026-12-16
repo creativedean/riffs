@@ -41,7 +41,7 @@ class AndroidFileGatewayTest {
         }
         val gateway = AndroidFileGateway(context, temporaryFolder.root) { _, _ -> throw IOException("cache full") }
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = false))
         assertThat(destinationOpened).isFalse()
@@ -58,7 +58,7 @@ class AndroidFileGatewayTest {
                 throw SecurityException("revoked")
             }
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = false))
         assertThat(deletedUris(resolver)).doesNotContain(DESTINATION)
@@ -72,7 +72,7 @@ class AndroidFileGatewayTest {
         resolver.registerOutputStreamSupplier(DESTINATION) { FailingOutputStream(SecurityException("revoked")) }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = true))
         assertThat(deletedUris(resolver)).doesNotContain(DESTINATION)
@@ -86,7 +86,7 @@ class AndroidFileGatewayTest {
         resolver.registerOutputStreamSupplier(DESTINATION) { throw SecurityException("revoked") }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = false))
         assertThat(deletedUris(resolver)).doesNotContain(DESTINATION)
@@ -101,7 +101,7 @@ class AndroidFileGatewayTest {
         val missingDirectory = File(temporaryFolder.root, "missing")
         val gateway = AndroidFileGateway(context, missingDirectory)
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = false))
         assertThat(deletedUris(resolver)).doesNotContain(DESTINATION)
@@ -116,7 +116,7 @@ class AndroidFileGatewayTest {
         val missingDirectory = File(temporaryFolder.root, "missing")
         val gateway = AndroidFileGateway(context, missingDirectory)
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Failed(destinationTouched = true))
     }
@@ -128,7 +128,7 @@ class AndroidFileGatewayTest {
         ShadowContentResolver.registerProviderInternal(authority, ThrowingDeleteProvider())
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        val deleted = gateway.delete(Uri.parse("content://$authority/backup.json"))
+        val deleted = gateway.delete(FileLocation("content://$authority/backup.json"))
 
         assertThat(deleted).isFalse()
     }
@@ -140,7 +140,7 @@ class AndroidFileGatewayTest {
         resolver.registerInputStreamSupplier(DESTINATION) { throw SecurityException("revoked") }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        assertThat(gateway.read(DESTINATION)).isNull()
+        assertThat(gateway.read(LOCATION)).isNull()
     }
 
     @Test
@@ -150,7 +150,7 @@ class AndroidFileGatewayTest {
         resolver.registerInputStreamSupplier(DESTINATION) { throw CancellationException("cancelled") }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        assertThrows(CancellationException::class.java) { gateway.read(DESTINATION) }
+        assertThrows(CancellationException::class.java) { gateway.read(LOCATION) }
     }
 
     @Test
@@ -161,7 +161,7 @@ class AndroidFileGatewayTest {
                 throw CancellationException("cancelled")
             }
 
-        assertThrows(CancellationException::class.java) { gateway.write(DESTINATION, BYTES) }
+        assertThrows(CancellationException::class.java) { gateway.write(LOCATION, BYTES) }
     }
 
     @Test
@@ -172,7 +172,7 @@ class AndroidFileGatewayTest {
         val missingDirectory = File(temporaryFolder.root, "missing")
         val gateway = AndroidFileGateway(context, missingDirectory)
 
-        assertThrows(CancellationException::class.java) { gateway.write(DESTINATION, BYTES) }
+        assertThrows(CancellationException::class.java) { gateway.write(LOCATION, BYTES) }
     }
 
     @Test
@@ -183,7 +183,7 @@ class AndroidFileGatewayTest {
         resolver.registerOutputStreamSupplier(DESTINATION) { destination }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        val outcome = gateway.write(DESTINATION, BYTES)
+        val outcome = gateway.write(LOCATION, BYTES)
 
         assertThat(outcome).isEqualTo(WriteOutcome.Written)
         assertThat(destination.toByteArray()).isEqualTo(BYTES)
@@ -192,6 +192,7 @@ class AndroidFileGatewayTest {
 
     private companion object {
         val DESTINATION: Uri = Uri.parse("content://test/backup.json")
+        val LOCATION: FileLocation = FileLocation(DESTINATION.toString())
         val BYTES: ByteArray = """{"schemaVersion":1}""".toByteArray(Charsets.UTF_8)
     }
 }

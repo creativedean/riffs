@@ -2,7 +2,6 @@
 
 package io.github.creativedean.riffs.backup
 
-import android.net.Uri
 import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
@@ -28,13 +27,13 @@ internal class BackupImport(
     private val fileGateway: FileGateway,
     private val schedule: ScheduleRebuilder,
 ) {
-    suspend fun import(source: Uri): ImportResult =
+    suspend fun import(source: FileLocation): ImportResult =
         when (val read = read(source)) {
             is ReadResult.Failure -> ImportResult.Rejected(read.error)
             is ReadResult.Success -> replace(read.document)
         }
 
-    private fun read(source: Uri): ReadResult =
+    private fun read(source: FileLocation): ReadResult =
         when (val bytes = fileGateway.read(source)) {
             null -> {
                 ReadResult.Failure(ImportError.IO_ERROR)

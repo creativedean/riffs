@@ -64,7 +64,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Success)
             assertThat(
@@ -86,7 +86,7 @@ class BackupExportTest {
             ordered.createWithItem(URL_2, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            val result = Backup(items, ordered, EXPORT_CLOCK, gateway).export(DESTINATION)
+            val result = Backup(items, ordered, EXPORT_CLOCK, gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Success)
             val document = parse(requireNotNull(gateway.written)).jsonObject
@@ -114,7 +114,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            backup(gateway).export(DESTINATION)
+            backup(gateway).export(LOCATION)
 
             val document = parse(requireNotNull(gateway.written)).jsonObject
             val item = document["items"]!!.jsonArray.single().jsonObject
@@ -130,7 +130,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            backup(gateway).export(DESTINATION)
+            backup(gateway).export(LOCATION)
 
             val document = parse(requireNotNull(gateway.written)).jsonObject
             assertThat(document.getValue("schemaVersion").jsonPrimitive.content).isEqualTo("1")
@@ -149,7 +149,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway()
 
-            val result = backup(gateway, maxDocumentBytes = 10).export(DESTINATION)
+            val result = backup(gateway, maxDocumentBytes = 10).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.TooLarge)
             assertThat(gateway.written).isNull()
@@ -161,7 +161,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway(outcome = WriteOutcome.Failed(destinationTouched = false))
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
             assertThat(gateway.deleted).isFalse()
@@ -173,7 +173,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway(outcome = WriteOutcome.Failed(destinationTouched = true))
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
             assertThat(gateway.deleted).isTrue()
@@ -185,7 +185,7 @@ class BackupExportTest {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val gateway = FakeFileGateway(outcome = WriteOutcome.Failed(destinationTouched = true))
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
             assertThat(gateway.deleted).isTrue()
@@ -198,7 +198,7 @@ class BackupExportTest {
             val gateway =
                 FakeFileGateway(outcome = WriteOutcome.Failed(destinationTouched = true), deleteSucceeds = false)
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = true))
         }
@@ -212,7 +212,7 @@ class BackupExportTest {
             resolver.registerOutputStreamSupplier(DESTINATION) { throw SecurityException("revoked") }
             val gateway = AndroidFileGateway(context, File(temporaryFolder.root, "missing"))
 
-            val result = backup(gateway).export(DESTINATION)
+            val result = backup(gateway).export(LOCATION)
 
             assertThat(result).isEqualTo(ExportResult.Failure(partialFileMayRemain = false))
             @Suppress("DEPRECATION")
@@ -255,6 +255,7 @@ class BackupExportTest {
         const val URL = "https://example.com/album"
         const val URL_2 = "https://example.com/song"
         val DESTINATION: Uri = Uri.parse("content://test/backup.json")
+        val LOCATION: FileLocation = FileLocation(DESTINATION.toString())
         val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
         val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
         val CREATE_CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), ZONE_ID)
@@ -271,17 +272,17 @@ private class FakeFileGateway(
     var deleted: Boolean = false
         private set
 
-    override fun read(source: Uri): ByteArray? = null
+    override fun read(source: FileLocation): ByteArray? = null
 
     override fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): WriteOutcome {
         written = bytes
         return outcome
     }
 
-    override fun delete(destination: Uri): Boolean {
+    override fun delete(destination: FileLocation): Boolean {
         deleted = true
         return deleteSucceeds
     }
