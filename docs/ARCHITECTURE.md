@@ -173,6 +173,7 @@ The channel identifier is `reminders`, with default importance and private visib
 - **Owns:** only transient interface state.
 - **Depends on:** all domain modules.
 - **Hides:** layout, accessibility semantics, texts and navigation.
+- **Time and failures:** state that depends on the time of day (overdue, today, tomorrow, postponed) is derived from the injected `Clock` and re-derived on a minute tick, not only when the stored data changes. A save that fails with anything but cancellation ends in the storage-error state, never in a stuck `saving`.
 
 ## Seams
 

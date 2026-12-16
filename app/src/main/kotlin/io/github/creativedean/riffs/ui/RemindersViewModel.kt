@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -20,12 +21,13 @@ import kotlinx.coroutines.flow.update
 import java.time.Clock
 
 /**
- * State of the reminders list. The list is re-grouped each time the agenda emits, so an overdue
- * boundary crossed while the screen stays open shows on the next change.
+ * State of the reminders list. The list is re-grouped each time the agenda emits and on every
+ * tick, so an overdue or day boundary crossed while the screen stays open shows within a minute.
  */
 internal class RemindersViewModel(
     agenda: Flow<List<AgendaEntry>>,
     clock: Clock,
+    ticks: Flow<Unit> = minuteTicks(clock),
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
 
@@ -33,8 +35,7 @@ internal class RemindersViewModel(
     val uiState: StateFlow<RemindersUiState> =
         attempt
             .flatMapLatest {
-                agenda
-                    .map { entries -> entries.toUiState(clock) }
+                combine(agenda, ticks) { entries, _ -> entries.toUiState(clock) }
                     // `catch` never intercepts cancellation, so a cancelled collector still stops.
                     .catch { emit(RemindersUiState.Error) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RemindersUiState.Loading)

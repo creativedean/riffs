@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.ui.create.Confirmed
 import io.github.creativedean.riffs.ui.create.CreateReminderUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,13 +109,20 @@ internal class EditReminderViewModel(
         }
         viewModelScope.launch {
             val result =
-                editReminder.edit(
-                    itemId,
-                    form.link,
-                    form.date,
-                    form.time,
-                    Confirmed(allowUnknownDomain, form.duplicateAccepted),
-                )
+                try {
+                    editReminder.edit(
+                        itemId,
+                        form.link,
+                        form.date,
+                        form.time,
+                        Confirmed(allowUnknownDomain, form.duplicateAccepted),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Whatever the failure, the button must be free again and the form kept as typed.
+                    EditReminderResult.StorageFailed
+                }
             mutableUiState.update { it.after(result) }
         }
     }

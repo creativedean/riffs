@@ -41,7 +41,16 @@ class EditReminderViewModelTest {
     private lateinit var reminders: Reminders
     private lateinit var editReminder: EditReminder
     private val zone = ZoneId.of("Europe/Lisbon")
-    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+    private val fixed = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+    private var clockFails = false
+    private val clock =
+        object : Clock() {
+            override fun getZone(): ZoneId = fixed.zone
+
+            override fun withZone(zone: ZoneId): Clock = fixed.withZone(zone)
+
+            override fun instant(): Instant = if (clockFails) error("boom") else fixed.instant()
+        }
 
     @Before
     fun setUp() {
@@ -192,6 +201,22 @@ class EditReminderViewModelTest {
             assertThat(model.uiState.value.form.storageFailed).isTrue()
             assertThat(model.uiState.value.saved).isFalse()
             assertThat(model.uiState.value.form.date).isEqualTo(LocalDate.parse("2026-12-24"))
+        }
+
+    @Test
+    fun an_unexpected_failure_while_saving_frees_the_button_and_reports_it() =
+        runBlocking {
+            stored()
+            val model = loaded()
+            model.onDateChange(LocalDate.parse("2026-12-24"))
+            clockFails = true
+
+            model.save()
+
+            val form = model.uiState.first { it.form.storageFailed }.form
+            assertThat(form.saving).isFalse()
+            assertThat(model.uiState.value.saved).isFalse()
+            assertThat(form.date).isEqualTo(LocalDate.parse("2026-12-24"))
         }
 
     @Test

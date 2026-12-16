@@ -173,6 +173,7 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 - **Possui:** apenas estado transitório de interface.
 - **Depende de:** todos os módulos de domínio.
 - **Esconde:** layout, semântica de acessibilidade, textos e navegação.
+- **Tempo e falhas:** o estado que depende da hora do dia (em atraso, hoje, amanhã, adiado) é derivado do `Clock` injetado e derivado de novo a cada minuto, e não apenas quando os dados guardados mudam. Um guardar que falha com qualquer coisa que não seja cancelamento termina no estado de erro de armazenamento, nunca num `saving` preso.
 
 ## Costuras
 

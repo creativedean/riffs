@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.occurrenceState
+import io.github.creativedean.riffs.ui.minuteTicks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,20 +26,22 @@ import java.time.LocalDateTime
 /**
  * State of the reminder detail. Opening the content never changes the reminder: a failed open only
  * marks the shown detail as failed, and the next open replaces it. Deleting needs a confirmation
- * first; a storage failure keeps the reminder and allows another attempt.
+ * first; a storage failure keeps the reminder and allows another attempt. The occurrence state is
+ * derived again on every tick, so a reminder that comes due while the detail is open turns overdue.
  */
 internal class ReminderDetailViewModel(
     detail: Flow<ReminderDetail?>,
     private val opener: ContentOpener,
     private val deleter: ReminderDeleter,
     private val clock: Clock,
+    ticks: Flow<Unit> = minuteTicks(clock),
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
     private val openFailed = MutableStateFlow(false)
     private val deletion = MutableStateFlow(DeletionState.IDLE)
 
     val uiState: StateFlow<ReminderDetailUiState> =
-        combine(storedDetail(detail), openFailed, deletion) { state, failed, deletion ->
+        combine(storedDetail(detail, ticks), openFailed, deletion) { state, failed, deletion ->
             if (state is ReminderDetailUiState.Content) {
                 ReminderDetailUiState.Content(state.detail.copy(openFailed = failed, deletion = deletion))
             } else {
@@ -86,10 +89,13 @@ internal class ReminderDetailViewModel(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun storedDetail(detail: Flow<ReminderDetail?>): Flow<ReminderDetailUiState> =
+    private fun storedDetail(
+        detail: Flow<ReminderDetail?>,
+        ticks: Flow<Unit>,
+    ): Flow<ReminderDetailUiState> =
         attempt.flatMapLatest {
-            detail
-                .map { reminder -> reminder.toBaseState() }
+            // The occurrence state depends on the time, so it is derived again on every tick.
+            combine(detail, ticks) { reminder, _ -> reminder.toBaseState() }
                 // `catch` never intercepts cancellation, so a cancelled collector still stops.
                 .catch { emit(ReminderDetailUiState.Error) }
         }
