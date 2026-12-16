@@ -58,7 +58,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 - **Propósito:** transformar texto partilhado ou escrito num link validado e detetar um link equivalente já guardado, na criação e na edição.
 - **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` ou `Rejected(urlError)`.
 - **Possui:** nada persistido.
-- **Depende de:** `items` para procurar duplicados.
+- **Depende de:** `reminders` para procurar duplicados (`items` fica por trás).
 - **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
 - **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; o aviso de duplicado não faz parte de `Accepted`: `Capture.isSameLink` guarda a comparação e `Duplicates.find(url, excludingItemId)` lê as ligações guardadas através de `reminders` (`items` fica por trás), pelo que criar e editar avisam da mesma forma e uma edição nunca coincide com o próprio item. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`.
 
@@ -148,7 +148,7 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 ### `backup`
 
 - **Propósito:** exportar e importar o backup JSON.
-- **Interface:** `export(destination: Uri): ExportResult`, `import(source: Uri): ImportResult`; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
+- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
 - **Possui:** o codec JSON e a versão do esquema.
 - **Depende de:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
 - **Esconde:** validação, integridade referencial, substituição atómica e compatibilidade de esquema.
@@ -210,7 +210,7 @@ Ao abrir, uma base de dados que não pode ser lida ou migrada, ou uma consulta q
 - **Tempo e aleatoriedade:** `Clock`, `TimeZoneSource` e `IdGenerator` são injetados. `java.time` é a única biblioteca de datas.
 - **Fuso:** a hora local é a fonte e o cálculo usa `TimeZoneSource.current()`. O `zoneId` guardado é a zona da última interpretação; numa mudança de fuso, a hora local mantém-se, o `zoneId` é atualizado e o instante é recalculado antes de reagendar. Decisões: [ADR 0003](./adr/0003-wall-clock-recurrence.md) e [ADR 0007](./adr/0007-calculation-zone.md).
 - **Concorrência:** corrotinas e `Flow`; transações Room para escritas de várias linhas; um escritor por tabela; I/O em `Dispatchers.IO`. Um alarme que dispara durante uma edição, adiamento, eliminação ou importação relê o item e a data efetiva: se o item foi eliminado ou a data mudou, não apresenta notificação; se ainda coincide, apresenta. A importação cancela e reconstrói os alarmes só depois do commit.
-- **Fronteiras verificáveis:** as fronteiras de pacote deste documento são verificadas por um teste de arquitetura (Konsist na JVM, `make test`) que falha quando um pacote de domínio importa `android.*` ou quando um pacote depende de outro que não possui; ver [`conventions.md`](./conventions.md) §1.17. Se o Konsist for rejeitado, uma regra de import equivalente do detekt corre em `make lint`.
+- **Fronteiras verificáveis:** as fronteiras de pacote deste documento são verificadas por um teste de arquitetura (Konsist na JVM, `make test`) que falha quando um pacote de domínio importa `android.*` ou quando um pacote depende de outro que não possui; apenas ficheiros de adaptador de plataforma com nome `Android*` podem importar `android.*`. Ver [`conventions.md`](./conventions.md) §1.17. Se o Konsist for rejeitado, uma regra de import equivalente do detekt corre em `make lint`.
 - **Configuração:** [`configuration.md`](./configuration.md).
 - **Segurança:** [`security.md`](./security.md).
 - **Offline:** não há rede no MVP. Os fornecedores de metadados futuros são opcionais e falham sem bloquear as operações locais.

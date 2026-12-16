@@ -2,7 +2,6 @@
 
 package io.github.creativedean.riffs.backup
 
-import android.net.Uri
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.ReminderEntity
@@ -28,7 +27,7 @@ internal class Backup(
         return "riffs-${FILE_NAME.format(local)}.json"
     }
 
-    suspend fun export(destination: Uri): ExportResult {
+    suspend fun export(destination: FileLocation): ExportResult {
         val text = BackupCodec.encode(buildDocument(clock.instant()))
         val bytes = text.toByteArray(Charsets.UTF_8)
         return when {
@@ -49,7 +48,7 @@ internal class Backup(
         )
 
     private fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): ExportResult =
         when (val outcome = fileGateway.write(destination, bytes)) {
