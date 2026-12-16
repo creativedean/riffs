@@ -10,8 +10,11 @@ import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.MAX_LINK_BYTES
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
 import io.github.creativedean.riffs.ui.create.Confirmed
@@ -242,6 +245,28 @@ class EditReminderTest {
 
             assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
         }
+
+    @Test
+    fun a_completed_item_is_not_edited_and_nothing_changes() =
+        runBlocking {
+            storeCompleted()
+
+            val result = editReminder.edit(ITEM_ID, BANDCAMP, LocalDate.parse("2026-12-24"), LocalTime.NOON)
+
+            assertThat(result).isEqualTo(EditReminderResult.NotEditable)
+            assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
+            val reminder = requireNotNull(reminders.find(ITEM_ID))
+            assertThat(reminder.effectiveLocal).isNull()
+            assertThat(reminder.lastCompletedAt).isNotNull()
+        }
+
+    private suspend fun storeCompleted() {
+        val now = clock.instant()
+        database.itemDao().insert(ItemEntity(ITEM_ID, SPOTIFY, ItemStatus.COMPLETED, now, now))
+        database.reminderDao().insert(
+            ReminderEntity(ITEM_ID, null, null, zone, false, now, now, now),
+        )
+    }
 
     private suspend fun saveOther(url: String) {
         val other = Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock)

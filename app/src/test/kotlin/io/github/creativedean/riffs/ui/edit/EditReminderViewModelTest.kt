@@ -9,8 +9,11 @@ import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
 import kotlinx.coroutines.Dispatchers
@@ -242,6 +245,47 @@ class EditReminderViewModelTest {
             assertThat(
                 requireNotNull(database.itemDao().find(ITEM_ID)).url,
             ).isEqualTo("HTTPS://artist.bandcamp.com/track/2")
+        }
+
+    @Test
+    fun a_postponed_reminder_opens_with_the_postponed_notice() =
+        runBlocking {
+            stored()
+            val reminder = requireNotNull(reminders.find(ITEM_ID))
+            reminders.update(reminder.copy(isPostponed = true))
+
+            assertThat(loaded().uiState.value.postponed).isTrue()
+        }
+
+    @Test
+    fun a_reminder_that_is_not_postponed_shows_no_notice() =
+        runBlocking {
+            stored()
+
+            assertThat(loaded().uiState.value.postponed).isFalse()
+        }
+
+    @Test
+    fun a_completed_item_cannot_be_edited_and_the_form_does_not_open() =
+        runBlocking {
+            val now = clock.instant()
+            database.itemDao().insert(ItemEntity(ITEM_ID, SPOTIFY, ItemStatus.COMPLETED, now, now))
+            database.reminderDao().insert(ReminderEntity(ITEM_ID, null, null, zone, false, now, now, now))
+
+            assertThat(loaded().uiState.value.status).isEqualTo(EditStatus.COMPLETED)
+        }
+
+    @Test
+    fun a_storage_failure_while_loading_is_an_error() =
+        runBlocking {
+            stored()
+            val failing = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+            database.close()
+            val model = EditReminderViewModel(ITEM_ID, editReminder, failing, LocalTime.parse("09:00"))
+
+            model.uiState.first { it.status != EditStatus.LOADING }
+
+            assertThat(model.uiState.value.status).isEqualTo(EditStatus.ERROR)
         }
 
     private companion object {

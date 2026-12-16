@@ -124,8 +124,11 @@ private fun Facts(
         HorizontalDivider()
         OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
         if (detail.openFailed) OpenContentMessage()
-        OutlinedButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.edit))
+        // A completed item has no schedule to change (docs/ARCHITECTURE.md, `reminders`).
+        if (detail.state != OccurrenceState.COMPLETED) {
+            OutlinedButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.edit))
+            }
         }
         HorizontalDivider()
         // Outlined, never filled: the destructive action must not look like the primary one.

@@ -39,6 +39,9 @@
 
     <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
     <string name="edit_title">Editar lembrete</string>
+    <string name="save_changes">Guardar alterações</string>
+    <string name="edit_postponed_notice">Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva.</string>
+    <string name="edit_completed_notice">Este lembrete está concluído e não pode ser editado.</string>
     <string name="edit_error">Não foi possível guardar as alterações. Tenta novamente.</string>
 
     <!-- Reminder detail. Keys and text follow docs/ui-copy.md. -->

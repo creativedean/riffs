@@ -24,9 +24,10 @@ import java.time.LocalDateTime
 
 /**
  * State of the reminder detail. Opening the content never changes the reminder: a failed open only
- * marks the shown detail as failed, and the next open replaces it. Deleting needs a confirmation
- * first; a storage failure keeps the reminder and allows another attempt. The occurrence state is
- * derived again on every tick, so a reminder that comes due while the detail is open turns overdue.
+ * marks the shown detail as failed, until the next open or a change of the link. Deleting needs a
+ * confirmation first; a storage failure keeps the reminder and allows another attempt. The occurrence
+ * state is derived again on every tick, so a reminder that comes due while the detail is open turns
+ * overdue.
  */
 internal class ReminderDetailViewModel(
     detail: Flow<ReminderDetail?>,
@@ -36,13 +37,15 @@ internal class ReminderDetailViewModel(
     ticks: Flow<Unit> = minuteTicks(clock),
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
-    private val openFailed = MutableStateFlow(false)
+    private val failedUrl = MutableStateFlow<String?>(null)
     private val deletion = MutableStateFlow(DeletionState.IDLE)
 
     val uiState: StateFlow<ReminderDetailUiState> =
-        combine(storedDetail(detail, ticks), openFailed, deletion) { state, failed, deletion ->
+        combine(storedDetail(detail, ticks), failedUrl, deletion) { state, failedUrl, deletion ->
             if (state is ReminderDetailUiState.Content) {
-                ReminderDetailUiState.Content(state.detail.copy(openFailed = failed, deletion = deletion))
+                ReminderDetailUiState.Content(
+                    state.detail.copy(openFailed = failedUrl == state.detail.url, deletion = deletion),
+                )
             } else {
                 state
             }
@@ -56,7 +59,7 @@ internal class ReminderDetailViewModel(
     /** Hands the saved link to Android; does nothing while no reminder is shown. */
     fun openContent() {
         val url = (uiState.value as? ReminderDetailUiState.Content)?.detail?.url ?: return
-        openFailed.value = opener.open(url) == OpenOutcome.FAILED
+        failedUrl.value = url.takeIf { opener.open(url) == OpenOutcome.FAILED }
     }
 
     /** Opens the confirmation; nothing is deleted until [confirmDelete]. */
