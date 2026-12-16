@@ -130,6 +130,26 @@ class RemindersViewModelTest {
         }
 
     @Test
+    fun an_entry_becomes_overdue_when_the_clock_passes_it_without_a_new_agenda() =
+        runTest {
+            val adjustable = AdjustableClock(Instant.parse("2026-11-15T12:00:00Z"), ZoneOffset.UTC)
+            val ticks = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+            val source = MutableSharedFlow<List<AgendaEntry>>(replay = 1)
+            source.emit(listOf(entry("soon", "2026-11-15T18:00")))
+            val model = RemindersViewModel(source, adjustable, ticks)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect { } }
+            assertThat((model.uiState.value as RemindersUiState.Content).sections.single().group)
+                .isEqualTo(AgendaGroup.TODAY)
+
+            adjustable.now = Instant.parse("2026-11-15T18:01:00Z")
+            ticks.emit(Unit)
+
+            val section = (model.uiState.value as RemindersUiState.Content).sections.single()
+            assertThat(section.group).isEqualTo(AgendaGroup.OVERDUE)
+            assertThat(section.cards.single().isOverdue).isTrue()
+        }
+
+    @Test
     fun a_storage_failure_shows_the_error_state() =
         runTest {
             val model = viewModel(flow { error("disk") })
