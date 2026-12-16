@@ -16,7 +16,7 @@ Como correr, construir, testar e depurar o Riffs numa máquina limpa.
 - `gitleaks` no path para `make secrets`.
 - Sem variáveis de ambiente e sem segredos.
 
-O Gradle wrapper é versionado e fixa o Gradle com o seu checksum; as versões de AGP, Kotlin, KSP e bibliotecas vivem em `gradle/libs.versions.toml`. O projeto é um único módulo `:app` com os pacotes de [`ARCHITECTURE.md`](./ARCHITECTURE.md); o manifesto desativa o backup automático do Android e `data_extraction_rules.xml` exclui todos os domínios. Os quality gates são verificações reais que falham, sem baseline: o Kotlin compila com `allWarningsAsErrors`; o Android Lint corre com `warningsAsErrors`, `abortOnError` e `checkReleaseBuilds`; o detekt lê `config/detekt/detekt.yml` e corre com resolução de tipos (`detektMain`, `detektTest`), por isso `!!`, `println` e `System.out` falham; o Spotless corre o ktlint a partir de `.editorconfig` e exige o cabeçalho SPDX em todo arquivo-fonte Kotlin. O ktlint e o detekt aceitam nomes em PascalCase nas funções `@Composable`, e o detekt não assinala como não usadas as funções `@Preview`. `make fmt` aplica a formatação; `make lint` verifica-a e corre a análise estática; `make check` corre docs, schema do backup, verificação de segredos, formatação, lint e testes unitários. O `explicitApi()` continua adiado enquanto o projeto for o único módulo `:app`.
+O Gradle wrapper é versionado e fixa o Gradle com o seu checksum; as versões de AGP, Kotlin, KSP e bibliotecas vivem em `gradle/libs.versions.toml`. O projeto é um único módulo `:app` com os pacotes de [`ARCHITECTURE.md`](./ARCHITECTURE.md); o manifesto desativa o backup automático do Android e `data_extraction_rules.xml` exclui todos os domínios. Os quality gates são verificações reais que falham, sem baseline: o Kotlin compila com `allWarningsAsErrors`; o Android Lint corre com `warningsAsErrors`, `abortOnError` e `checkReleaseBuilds`; o detekt lê `config/detekt/detekt.yml` e corre com resolução de tipos (`detektMain`, `detektTest`), por isso `!!`, `println` e `System.out` falham; o Spotless corre o ktlint a partir de `.editorconfig` e exige o cabeçalho SPDX em todo arquivo-fonte Kotlin. O ktlint e o detekt aceitam nomes em PascalCase nas funções `@Composable`, e o detekt não assinala como não usadas as funções `@Preview`. `make fmt` aplica a formatação; `make lint` verifica-a e corre a análise estática; `make check` corre docs, schema do backup, verificação de segredos, formatação, lint e testes unitários. `make test` corre também o teste de arquitetura Konsist e verifica pelo menos 80% de cobertura de linhas nos pacotes de domínio com Kover; a UI Compose, o código gerado e os adaptadores ficam excluídos. O `explicitApi()` continua adiado enquanto o projeto for o único módulo `:app`.
 
 ## Primeira execução
 
@@ -35,8 +35,8 @@ Se o SDK não for encontrado, criar `local.properties` com `sdk.dir=/caminho/par
 
 | Comando | Faz |
 |---|---|
-| `make check` | Docs, schema do backup, verificação de formato, lint e testes unitários; correr antes de cada commit |
-| `make test` | Testes unitários e de integração |
+| `make check` | Docs, schema do backup, verificação de formato, lint e testes; correr antes de cada commit |
+| `make test` | Testes unitários e de integração, teste de arquitetura e limiar de cobertura |
 | `make lint` | Verificação de formato, detekt e Android lint |
 | `make secrets` | Verificar a árvore de trabalho com gitleaks |
 | `make fmt` | Aplicar formatação |

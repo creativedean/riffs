@@ -36,7 +36,7 @@ Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e co
 
 Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; a suite prova que as entidades correspondem ao `<versão>.json` mais recente e que os dados da versão 1 sobrevivem à migração do lembrete. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
 
-O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
+O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Os ficheiros de adaptador de plataforma com nome `Android*` (atualmente `AndroidFileGateway`) são os únicos ficheiros de um pacote de domínio autorizados a importar `android.*`. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 
 Os nomes dos testes seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case`, a descrever o comportamento, sem backticks nem espaços para que os testes instrumentados também os executem.
 
@@ -56,7 +56,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 
 ## 5. Execução
 
-`make test` corre os testes unitários e de integração. A partir do 0.1.0 o Gradle wrapper acrescenta o relatório Kover; o alvo de cobertura de linhas do domínio da secção 7 só falha o build a partir do 0.2.0. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+`make test` corre os testes unitários e de integração, gera o relatório HTML do Kover para `debug` e impõe o limiar de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
 
 ## 6. O que tem de ser coberto de propósito
 
@@ -140,4 +140,4 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 
 Uma alteração está pronta quando cada linha «Done when» é verificada por um teste ou um registo, `make check` passa, o documento dono e o seu espelho português estão atualizados e nenhum dado real está incluído; o checklist completo está em [`conventions.md`](./conventions.md) §8.
 
-A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. O Gradle wrapper chega no 0.1.0 e liga o relatório ao `make test`; o limiar só falha o build a partir do **0.2.0**. Até lá, o relatório corre sem falhar.
+A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. `make test` corre `koverVerifyDebug` com o limiar de 80% de linhas, por isso um resultado abaixo dele falha `make check`.

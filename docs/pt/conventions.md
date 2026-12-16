@@ -345,7 +345,7 @@ fun get(id: ItemId): Result<Item>
 
 ### 1.17 Arquitetura verificável
 
-**Regra.** As fronteiras de pacote são verificadas por um teste de arquitetura (Konsist na JVM) que falha o build quando um pacote de domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se a dependência Konsist for rejeitada, uma regra de import equivalente do detekt corre em `make lint`. A regra é declarada agora e ligada quando o build do 0.1.0 existir.
+**Regra.** As fronteiras de pacote são verificadas por um teste de arquitetura (Konsist na JVM, `ArchitectureTest`) que falha o build quando um pacote de domínio importa `android.*` ou quando um pacote depende de outro que não possui. Os ficheiros de adaptador de plataforma com nome `Android*` são os únicos ficheiros de um pacote de domínio autorizados a importar `android.*`. Se a dependência Konsist for rejeitada, uma regra de import equivalente do detekt corre em `make lint`.
 
 **Porquê.** Uma fronteira imposta só por revisão desvia-se; um teste que falha é uma fronteira que se mantém.
 
@@ -538,11 +538,11 @@ Uma alteração está pronta quando:
 
 ### 8.2 Cobertura
 
-**Regra.** A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**. A UI Compose, o código gerado e os adaptadores ficam excluídos. O Gradle wrapper chega no 0.1.0 e liga o relatório ao `make test`; o limiar de 80% só falha o build a partir do **0.2.0**, quando o código de domínio existir. Até lá, o relatório corre sem falhar.
+**Regra.** A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**. A UI Compose, o código gerado e os adaptadores ficam excluídos. `make test` gera o relatório e corre `koverVerifyDebug`; um resultado abaixo de 80% falha o build.
 
 **Porquê.** O domínio guarda as regras de recorrência e de backup, onde uma regressão silenciosa custa mais.
 
-**Verificação.** o relatório Kover do `make test`; a partir do 0.2.0, um resultado abaixo do limiar falha o build.
+**Verificação.** o relatório Kover do `make test`; um resultado abaixo do limiar falha o build.
 
 ## 9. Alterar estas regras
 

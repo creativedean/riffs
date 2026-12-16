@@ -36,7 +36,7 @@ For the `Scheduler`, the contract suite runs against the fake in JVM tests and a
 
 Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; the suite proves that the entities match the latest `<version>.json` and that version 1 data survives the reminder migration. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
 
-The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
+The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. Platform adapter files named `Android*` (currently `AndroidFileGateway`) are the only domain-package files allowed to import `android.*`. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 
 Test names follow the naming table in [`conventions.md`](./conventions.md) §1.18: `snake_case`, describing the behaviour, without backticks or spaces so that instrumented tests run them too.
 
@@ -56,7 +56,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 
 ## 5. Running
 
-`make test` runs the unit and integration tests. From 0.1.0 the Gradle wrapper adds the Kover report; the domain line-coverage target in section 7 only fails the build from 0.2.0. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
+`make test` runs the unit and integration tests, writes the Kover HTML report for `debug` and enforces the domain line-coverage threshold in section 7. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
 
 ## 6. What must be covered on purpose
 
@@ -137,4 +137,4 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 
 A change is done when every "Done when" line is verified by a test or a recorded check, `make check` passes, the owning document and its Portuguese mirror are updated, and no real data is included; the full checklist is in [`conventions.md`](./conventions.md) §8.
 
-Line coverage is measured with **Kover** and is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. The Gradle wrapper lands in 0.1.0 and wires the report into `make test`; the threshold only fails the build from **0.2.0**. Before that, the report runs without failing.
+Line coverage is measured with **Kover** and is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. `make test` runs `koverVerifyDebug` with the 80% line threshold, so a result below it fails `make check`.
