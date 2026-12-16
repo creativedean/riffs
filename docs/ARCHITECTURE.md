@@ -60,7 +60,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 - **Owns:** nothing persisted.
 - **Depends on:** `items` to look for duplicates.
 - **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
-- **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; the duplicate warning is not part of `Accepted`: `Capture.isSameLink` holds the comparison and `Duplicates.find(url, excludingItemId)` reads the saved links through `reminders` (`items` stays behind it), so create and edit warn alike and an edit never matches its own item. The empty Link field is reported as `link_required` by the form, not by `capture`.
+- **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; the duplicate warning is not part of `Accepted`: `Capture.isSameLink` holds the comparison and `Duplicates.find(url, excludingItemId)` reads the saved links through `reminders` (`items` stays behind it), so create and edit warn alike and an edit never matches its own item. The empty Link field is reported as `link_required` by the form, not by `capture`. The use cases behind the forms (`CreateReminder`, `EditReminder`, the form check) live in this package, free of `android.*` UI types; the view models only call them.
 
 ### `items`
 
@@ -148,7 +148,7 @@ The channel identifier is `reminders`, with default importance and private visib
 ### `backup`
 
 - **Purpose:** export and import the JSON backup.
-- **Interface:** `export(destination: Uri): ExportResult`, `import(source: Uri): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
+- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
 - **Owns:** the JSON codec and the schema version.
 - **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
 - **Hides:** validation, referential integrity, atomic replacement and schema compatibility.
@@ -174,6 +174,8 @@ The channel identifier is `reminders`, with default importance and private visib
 - **Depends on:** all domain modules.
 - **Hides:** layout, accessibility semantics, texts and navigation.
 
+The navigation is an immutable `BackStack` of `Destination`s (list, create, detail, edit) whose bottom is always the list. `RiffsApp` hosts it: it is saved across a process restart, Back pops it, a created reminder replaces the form with its detail and a deleted one removes every screen of it. `ScreenStores` gives each screen on the stack its own `ViewModelStore`, so a screen keeps its state while another is above it and a new screen never inherits a form the user left. The screens report what the user did; only `RiffsApp` knows where to go.
+
 ## Seams
 
 A seam is where behaviour changes without editing the caller: an adapter for something outside the process, or a substitutable strategy. Only real seams have an interface; tests only use fakes at the seams.
@@ -198,6 +200,10 @@ A seam is where behaviour changes without editing the caller: an adapter for som
 5. **Backup:** `backup` reads through the owning modules → JSON → `FileGateway`; import validates → replaces and commits → `schedule` rebuilds, retrying without rolling back if the rebuild fails.
 
 The database is the source of truth. The alarms and the notifications are a rebuildable representation, never storage.
+
+### Composition root
+
+`RiffsApplication` holds one `AppContainer` per process, built by `AppContainer.create(context)` from the real seams (device clock and zone, UUID v4, `ACTION_VIEW` opener, Storage Access Framework gateway); tests build the same class from fakes. `MainActivity` is the launcher activity and the only exported component until `share` arrives; it hosts `RiffsApp` and reads the container from the application. The database is `RiffsDatabase.open(context)`: the private file `riffs.db`, every migration registered and no destructive fallback. Room opens the file on the first query, so the failure paths below start there. `ScheduleRebuilder` is an empty placeholder until the scheduling milestone, and the backup has no screen yet: both are wired but have no caller in the UI.
 
 ### Startup and recovery
 

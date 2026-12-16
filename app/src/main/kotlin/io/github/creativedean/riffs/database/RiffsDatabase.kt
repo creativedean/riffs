@@ -2,7 +2,9 @@
 
 package io.github.creativedean.riffs.database
 
+import android.content.Context
 import androidx.room.Database
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
@@ -33,6 +35,20 @@ internal abstract class RiffsDatabase : RoomDatabase() {
     companion object {
         const val VERSION = 2
 
+        /** The one database file of the application, in its private storage. */
+        const val FILE_NAME = "riffs.db"
+
         val MIGRATIONS: Array<Migration> = arrayOf(Schema1To2Migration)
+
+        /**
+         * Opens the application database. Room opens the file on the first query, so a file that
+         * cannot be read or migrated fails there, never silently as an empty list (docs/ARCHITECTURE.md,
+         * Startup and recovery). Every version bump is covered by [MIGRATIONS].
+         */
+        fun open(context: Context): RiffsDatabase =
+            Room
+                .databaseBuilder(context.applicationContext, RiffsDatabase::class.java, FILE_NAME)
+                .addMigrations(*MIGRATIONS)
+                .build()
     }
 }
