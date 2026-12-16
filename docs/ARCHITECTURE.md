@@ -150,7 +150,7 @@ The channel identifier is `reminders`, with default importance and private visib
 - **Purpose:** export and import the JSON backup.
 - **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
 - **Owns:** the JSON codec and the schema version.
-- **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
+- **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `database`, `FileGateway`.
 - **Hides:** validation, referential integrity, atomic replacement and schema compatibility.
 
 `export(destination)` serialises and validates the whole document before touching the destination. It delegates the bytes to `FileGateway`, which writes a temporary file, copies it to the chosen URI and deletes the temporary file; when no temporary file is available it writes directly and validates the result. A failed temporary write or a destination that cannot be opened leaves an existing destination untouched; only a failure after the destination is opened marks it as touched, and `backup` deletes the partial destination file; when deletion also fails, the error warns that a partial file may remain. Adapter failures, including a `SecurityException` from a revoked permission, are mapped to export/import errors and never escape. A failed write is mapped by `backup` to `export_error` and never reports success.

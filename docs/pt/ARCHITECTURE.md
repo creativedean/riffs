@@ -150,7 +150,7 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 - **Propósito:** exportar e importar o backup JSON.
 - **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
 - **Possui:** o codec JSON e a versão do esquema.
-- **Depende de:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
+- **Depende de:** `items`, `reminders`, `preferences`, `schedule`, `database`, `FileGateway`.
 - **Esconde:** validação, integridade referencial, substituição atómica e compatibilidade de esquema.
 
 `export(destination)` serializa e valida o documento inteiro antes de tocar no destino. Delega os bytes no `FileGateway`, que escreve um ficheiro temporário, o copia para o URI escolhido e elimina o temporário; quando não há temporário disponível, escreve diretamente e valida o resultado. Uma escrita falhada do temporário ou um destino que não pode ser aberto deixa intacto um backup existente; só uma falha depois de o destino ser aberto o marca como tocado, e `backup` elimina o ficheiro parcial no destino; quando a eliminação também falha, o erro avisa que pode ter ficado um ficheiro parcial. Falhas do adaptador, incluindo uma `SecurityException` por permissão revogada, são mapeadas para erros de exportação/importação e nunca escapam. Uma escrita falhada é mapeada por `backup` para `export_error` e nunca declara sucesso.
