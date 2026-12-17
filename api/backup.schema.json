@@ -140,11 +140,14 @@
           "$ref": "#/$defs/uuid"
         },
         "ruleId": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "effectiveLocal": {
           "type": [
