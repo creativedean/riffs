@@ -52,7 +52,7 @@ class BackupImportTest {
         runBlocking {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val exported = RecordingFileGateway()
-            Backup(items, reminders, CLOCK, exported).export(DESTINATION)
+            Backup(items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
             Items(database, CLOCK, IdGenerator { ITEM_ID_2 }).insert(SECOND_URL)
 
             val reschedule = RecordingSchedule()
@@ -308,7 +308,7 @@ class BackupImportTest {
 
             val result =
                 BackupImport(database, items, reminders, CLOCK, SourceFileGateway(null), RecordingSchedule())
-                    .import(SOURCE)
+                    .import(SOURCE_LOCATION)
 
             assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.IO_ERROR))
             assertExistingUnchanged()
@@ -334,6 +334,27 @@ class BackupImportTest {
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
         }
 
+    @Test
+    fun a_revoked_permission_reading_the_source_rejects_with_io_error() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val resolver = org.robolectric.Shadows.shadowOf(context.contentResolver)
+            resolver.registerInputStreamSupplier(SOURCE) { throw SecurityException("revoked") }
+            val gateway = AndroidFileGateway(context, context.cacheDir)
+
+            val result =
+                BackupImport(
+                    database = database,
+                    items = items,
+                    reminders = reminders,
+                    clock = CLOCK,
+                    fileGateway = gateway,
+                    schedule = RecordingSchedule(),
+                ).import(SOURCE_LOCATION)
+
+            assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.IO_ERROR))
+        }
+
     private suspend fun importFrom(
         bytes: ByteArray,
         reschedule: ScheduleRebuilder = RecordingSchedule(),
@@ -345,7 +366,7 @@ class BackupImportTest {
             clock = CLOCK,
             fileGateway = SourceFileGateway(bytes),
             schedule = reschedule,
-        ).import(SOURCE)
+        ).import(SOURCE_LOCATION)
 
     private suspend fun assertRejected(
         bytes: ByteArray,
@@ -416,6 +437,8 @@ class BackupImportTest {
         const val SECOND_URL = "https://example.com/song"
         val SOURCE: Uri = Uri.parse("content://test/backup.json")
         val DESTINATION: Uri = Uri.parse("content://test/export.json")
+        val SOURCE_LOCATION: FileLocation = FileLocation(SOURCE.toString())
+        val DESTINATION_LOCATION: FileLocation = FileLocation(DESTINATION.toString())
         val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
         val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
         val CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZONE_ID)
@@ -426,7 +449,7 @@ private class SourceFileGateway(
     private val bytes: ByteArray?,
 ) : FileGateway {
     override fun read(
-        source: Uri,
+        source: FileLocation,
         limit: Int,
     ): ReadOutcome =
         when {
@@ -436,11 +459,11 @@ private class SourceFileGateway(
         }
 
     override fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
-    ): WriteOutcome = WriteOutcome.WRITTEN
+    ): WriteOutcome = WriteOutcome.Written
 
-    override fun delete(destination: Uri): Boolean = true
+    override fun delete(destination: FileLocation): Boolean = true
 }
 
 private class RecordingFileGateway : FileGateway {
@@ -448,19 +471,19 @@ private class RecordingFileGateway : FileGateway {
         private set
 
     override fun read(
-        source: Uri,
+        source: FileLocation,
         limit: Int,
     ): ReadOutcome = written?.let { ReadOutcome.Content(it) } ?: ReadOutcome.Failed
 
     override fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): WriteOutcome {
         written = bytes
-        return WriteOutcome.WRITTEN
+        return WriteOutcome.Written
     }
 
-    override fun delete(destination: Uri): Boolean = true
+    override fun delete(destination: FileLocation): Boolean = true
 }
 
 private class RecordingSchedule(

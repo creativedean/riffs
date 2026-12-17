@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
 }
 
 // SemVer; versionCode = major * 10000 + minor * 100 + patch (0.1.0 -> 100).
@@ -78,6 +79,36 @@ detekt {
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
 }
 
+// Line coverage of the domain packages only; Compose UI, generated code and adapters stay out (testing.md §7).
+kover {
+    reports {
+        filters {
+            includes {
+                packages(
+                    "io.github.creativedean.riffs.capture",
+                    "io.github.creativedean.riffs.items",
+                    "io.github.creativedean.riffs.reminders",
+                    "io.github.creativedean.riffs.recurrence",
+                    "io.github.creativedean.riffs.backup",
+                    "io.github.creativedean.riffs.preferences",
+                )
+            }
+            excludes {
+                classes(
+                    "io.github.creativedean.riffs.backup.AndroidFileGateway",
+                    "*_Impl",
+                )
+                androidGeneratedClasses()
+            }
+        }
+        verify {
+            rule("domain line coverage") {
+                minBound(80)
+            }
+        }
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -93,6 +124,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    testImplementation(libs.konsist)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)

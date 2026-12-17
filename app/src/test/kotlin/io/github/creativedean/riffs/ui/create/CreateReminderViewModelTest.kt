@@ -41,6 +41,7 @@ class CreateReminderViewModelTest {
     private lateinit var viewModel: CreateReminderViewModel
     private val zone = ZoneId.of("Europe/Lisbon")
     private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+    private var idGeneratorFails = false
 
     @Before
     fun setUp() {
@@ -51,7 +52,12 @@ class CreateReminderViewModelTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(
+                database,
+                Items(database, clock, IdGenerator { if (idGeneratorFails) error("boom") else ITEM_ID }),
+                clock,
+            )
         val schedule = FirstReminderSchedule(clock)
         viewModel =
             CreateReminderViewModel(
@@ -215,6 +221,20 @@ class CreateReminderViewModelTest {
             assertThat(state.link).isEqualTo(SPOTIFY)
             assertThat(state.saving).isFalse()
             assertThat(state.createdItemId).isNull()
+        }
+
+    @Test
+    fun an_unexpected_failure_while_saving_frees_the_button_and_reports_it() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+            idGeneratorFails = true
+
+            viewModel.save()
+
+            val state = viewModel.uiState.first { it.storageFailed }
+            assertThat(state.saving).isFalse()
+            assertThat(state.createdItemId).isNull()
+            assertThat(state.link).isEqualTo(SPOTIFY)
         }
 
     @Test

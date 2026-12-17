@@ -58,7 +58,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 - **Purpose:** turn shared or typed text into a validated link, check the supported-service list and detect an equivalent link already stored, on creation and on edit.
 - **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` or `Rejected(urlError)`.
 - **Owns:** nothing persisted.
-- **Depends on:** `items` to look for duplicates.
+- **Depends on:** `reminders` to look for duplicates (`items` stays behind it).
 - **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
 - **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; the duplicate warning is not part of `Accepted`: `Capture.isSameLink` holds the comparison and `Duplicates.find(url, excludingItemId)` reads the saved links through `reminders` (`items` stays behind it), so create and edit warn alike and an edit never matches its own item. The empty Link field is reported as `link_required` by the form, not by `capture`.
 
@@ -148,12 +148,12 @@ The channel identifier is `reminders`, with default importance and private visib
 ### `backup`
 
 - **Purpose:** export and import the JSON backup.
-- **Interface:** `export(destination: Uri): ExportResult`, `import(source: Uri): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
+- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
 - **Owns:** the JSON codec and the schema version.
-- **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `FileGateway`.
+- **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `database`, `FileGateway`.
 - **Hides:** validation, referential integrity, atomic replacement and schema compatibility.
 
-`export(destination)` serialises and validates the whole document before touching the destination. It delegates the bytes to `FileGateway`, which writes a temporary file, copies it to the chosen URI and deletes the temporary file; when no temporary file is available it writes directly and validates the result. A failed copy is mapped by `backup` to `export_error` and never reports success. If the direct-write fallback fails, `backup` deletes the partial destination file; when deletion also fails, the error warns that a partial file may remain.
+`export(destination)` serialises and validates the whole document before touching the destination. It delegates the bytes to `FileGateway`, which writes a temporary file, copies it to the chosen URI and deletes the temporary file; when no temporary file is available it writes directly and validates the result. A failed temporary write or a destination that cannot be opened leaves an existing destination untouched; only a failure after the destination is opened marks it as touched, and `backup` deletes the partial destination file; when deletion also fails, the error warns that a partial file may remain. Adapter failures, including a `SecurityException` from a revoked permission, are mapped to export/import errors and never escape. A failed write is mapped by `backup` to `export_error` and never reports success.
 
 `import` opens a Room transaction and calls `items.restoreAll`, `reminders.restoreAll` and `preferences.restore`, which replace the tables and preserve IDs and all exported fields. The transaction commits before `schedule.rescheduleAll()` runs, so a reschedule failure keeps the restored data, returns `schedule_error` and retries. The three methods are internal to the graph and are not called by the UI.
 
@@ -173,6 +173,7 @@ The channel identifier is `reminders`, with default importance and private visib
 - **Owns:** only transient interface state.
 - **Depends on:** all domain modules.
 - **Hides:** layout, accessibility semantics, texts and navigation.
+- **Time and failures:** state that depends on the time of day (overdue, today, tomorrow, postponed) is derived from the injected `Clock` and re-derived on a minute tick, not only when the stored data changes. A save that fails with anything but cancellation ends in the storage-error state, never in a stuck `saving`.
 
 ## Seams
 
@@ -210,7 +211,7 @@ On open, a database that cannot be read or migrated, or a query that returns `SQ
 - **Time and randomness:** `Clock`, `TimeZoneSource` and `IdGenerator` are injected. `java.time` is the only date library.
 - **Time zone:** local time is the source and the calculation uses `TimeZoneSource.current()`. The stored `zoneId` is the zone of the last interpretation; on a time zone change, the local time is kept, the `zoneId` is updated and the instant is recalculated before rescheduling. Decisions: [ADR 0003](./adr/0003-wall-clock-recurrence.md) and [ADR 0007](./adr/0007-calculation-zone.md).
 - **Concurrency:** coroutines and `Flow`; Room transactions for multi-row writes; one writer per table; I/O on `Dispatchers.IO`. An alarm that fires during an edit, postponement, deletion or import re-reads the item and the effective date: if the item was deleted or the date changed, it does not present a notification; if it still matches, it presents. Import cancels and rebuilds the alarms only after the commit.
-- **Verifiable boundaries:** the package boundaries in this document are checked by an architecture test (Konsist on the JVM, `make test`) that fails when a domain package imports `android.*` or when a package depends on one it does not own; see [`conventions.md`](./conventions.md) §1.17. If Konsist is rejected, an equivalent detekt import rule runs in `make lint`.
+- **Verifiable boundaries:** the package boundaries in this document are checked by an architecture test (Konsist on the JVM, `make test`) that fails when a domain package imports `android.*` or when a package depends on one it does not own; only platform adapter files named `Android*` may import `android.*`. See [`conventions.md`](./conventions.md) §1.17. If Konsist is rejected, an equivalent detekt import rule runs in `make lint`.
 - **Configuration:** [`configuration.md`](./configuration.md).
 - **Security:** [`security.md`](./security.md).
 - **Offline:** there is no network in the MVP. Future metadata providers are optional and fail without blocking local operations.

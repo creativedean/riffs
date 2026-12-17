@@ -6,11 +6,13 @@ import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import io.github.creativedean.riffs.reminders.ReminderDetail
+import io.github.creativedean.riffs.ui.AdjustableClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -116,6 +118,43 @@ class ReminderDetailViewModelTest {
 
             assertThat(overdue.state).isEqualTo(OccurrenceState.OVERDUE)
             assertThat(postponed.state).isEqualTo(OccurrenceState.POSTPONED)
+        }
+
+    @Test
+    fun a_pending_reminder_becomes_overdue_when_the_clock_passes_it() =
+        runTest {
+            val adjustable = AdjustableClock(Instant.parse("2026-11-20T18:00:00Z"), zone)
+            val ticks = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+            val viewModel =
+                ReminderDetailViewModel(MutableStateFlow(detail()), opener, deleter, adjustable, ticks)
+            content(viewModel)
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.state)
+                .isEqualTo(OccurrenceState.PENDING)
+
+            adjustable.now = Instant.parse("2026-11-20T18:31:00Z")
+            ticks.emit(Unit)
+
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.state)
+                .isEqualTo(OccurrenceState.OVERDUE)
+        }
+
+    @Test
+    fun a_postponed_reminder_that_is_reached_becomes_overdue_and_keeps_the_open_failure() =
+        runTest {
+            val adjustable = AdjustableClock(Instant.parse("2026-11-20T18:00:00Z"), zone)
+            val ticks = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
+            outcome = OpenOutcome.FAILED
+            val viewModel =
+                ReminderDetailViewModel(MutableStateFlow(detail(postponed = true)), opener, deleter, adjustable, ticks)
+            content(viewModel)
+            viewModel.openContent()
+
+            adjustable.now = Instant.parse("2026-11-20T18:31:00Z")
+            ticks.emit(Unit)
+
+            val ui = (viewModel.uiState.value as ReminderDetailUiState.Content).detail
+            assertThat(ui.state).isEqualTo(OccurrenceState.OVERDUE)
+            assertThat(ui.openFailed).isTrue()
         }
 
     @Test

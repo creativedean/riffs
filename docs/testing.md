@@ -36,7 +36,7 @@ For the `Scheduler`, the contract suite runs against the fake in JVM tests and a
 
 Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; the suite proves that the entities match the latest `<version>.json` and that version 1 data survives the reminder migration. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
 
-The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
+The architecture test runs with the JVM tests in `make test`; it sees the package boundaries of [`conventions.md`](./conventions.md) §1.17 and fails the build when the domain imports `android.*` or when a package depends on one it does not own. Platform adapter files named `Android*` (currently `AndroidFileGateway`) are the only domain-package files allowed to import `android.*`. If Konsist is rejected, the equivalent detekt import rule runs in `make lint` instead.
 
 Test names follow the naming table in [`conventions.md`](./conventions.md) §1.18: `snake_case`, describing the behaviour, without backticks or spaces so that instrumented tests run them too.
 
@@ -56,7 +56,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 
 ## 5. Running
 
-`make test` runs the unit and integration tests. From 0.1.0 the Gradle wrapper adds the Kover report; the domain line-coverage target in section 7 only fails the build from 0.2.0. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and unit tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
+`make test` runs the unit and integration tests, writes the Kover HTML report for `debug` and enforces the domain line-coverage threshold in section 7. `make check` runs docs, backup schema validation, the secret scan, format verification, lint and tests, and is what CI runs. Instrumented tests run with `./gradlew connectedDebugAndroidTest` on a connected device.
 
 ## 6. What must be covered on purpose
 
@@ -110,7 +110,8 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - The export meets the schema and the golden document.
 - The suggested file name is `riffs-YYYY-MM-DD-HHmm.json` with the device's local time, and the export declares `application/json`.
 - An export above 5 MiB fails with `export_too_large` and leaves no partial file.
-- A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same, deleting a partial destination file and warning when deletion also fails.
+- A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same after the destination is opened, deleting a partial destination file and warning when deletion also fails; a failed temporary write or a destination that cannot be opened leaves an existing backup untouched.
+- A failed temporary-file write reports `export_error` and leaves an existing destination backup untouched; a revoked permission (`SecurityException`) in any gateway operation maps to an export or import error instead of crashing.
 - The round-trip restores items, reminders, rules and preferences.
 - Invalid JSON, malformed UTF-8 (`invalid_json`), unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
 - The importer reads in bounded chunks and rejects a file above 5 MiB after the first extra byte, without buffering the whole file.
@@ -132,10 +133,11 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - The edit form opens filled with the stored link, date and time, uses `edit_title` and `edit_error`, applies the same link and date checks as creation (an invalid or oversized link shows `invalid_url`, a past date `past_date`), asks for the unknown-service confirmation, keeps an unchanged past schedule valid, and returns to the updated detail after saving; the detail offers the `edit` action.
 - Open content hands the saved link to Android; a failed open shows `open_content_error` (no connectivity check, since the app holds no network permission), and the reminder stays unchanged.
 - Delete asks for confirmation naming the reminder; "Keep reminder" is the filled button with first focus, "Delete" is outlined, and keeping deletes nothing. A confirmed delete removes the reminder and the detail leaves for the list; a storage failure shows `delete_error`, keeps the reminder and allows another attempt; a second confirmation while deleting is ignored. First focus on "Keep reminder" is checked on a device, because Robolectric gives the dialog window no focus.
+- Saving from the create or edit form never leaves the button stuck: any failure other than cancellation, expected or not, frees the button, keeps the form as typed and shows the storage error. Derived state follows the clock: the list, the detail and the groups are derived again every minute, so a reminder that comes due while its screen stays open turns overdue (and a postponed one that is reached stops being postponed) without a change in the stored data; tests drive the tick and a clock they control.
 - Accessibility: TalkBack labels, text at 200%, contrast, 48 dp targets.
 
 ## 7. Definition of Done and coverage
 
 A change is done when every "Done when" line is verified by a test or a recorded check, `make check` passes, the owning document and its Portuguese mirror are updated, and no real data is included; the full checklist is in [`conventions.md`](./conventions.md) §8.
 
-Line coverage is measured with **Kover** and is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. The Gradle wrapper lands in 0.1.0 and wires the report into `make test`; the threshold only fails the build from **0.2.0**. Before that, the report runs without failing.
+Line coverage is measured with **Kover** and is at least **80% in the domain modules**; Compose UI, generated code and adapters are excluded. `make test` runs `koverVerifyDebug` with the 80% line threshold, so a result below it fails `make check`.

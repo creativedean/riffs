@@ -345,7 +345,7 @@ fun get(id: ItemId): Result<Item>
 
 ### 1.17 Verifiable architecture
 
-**Rule.** Package boundaries are checked by an architecture test (Konsist on the JVM) that fails the build when a domain package imports `android.*` or when a package depends on one it does not own. If the Konsist dependency is rejected, an equivalent detekt import rule runs in `make lint`. The rule is declared now and wired when the 0.1.0 build exists.
+**Rule.** Package boundaries are checked by an architecture test (Konsist on the JVM, `ArchitectureTest`) that fails the build when a domain package imports `android.*` or when a package depends on one it does not own. Platform adapter files named `Android*` are the only domain-package files allowed to import `android.*`. If the Konsist dependency is rejected, an equivalent detekt import rule runs in `make lint`.
 
 **Why.** A boundary enforced only by review drifts; a failing test is a boundary that holds.
 
@@ -538,11 +538,11 @@ A change is done when:
 
 ### 8.2 Coverage
 
-**Rule.** Line coverage is measured with **Kover** and is at least **80% in the domain modules**. Compose UI, generated code and adapters are excluded. The Gradle wrapper lands in 0.1.0 and wires the report into `make test`; the 80% threshold only fails the build from **0.2.0**, once the domain code exists. Before that, the report runs without failing.
+**Rule.** Line coverage is measured with **Kover** and is at least **80% in the domain modules**. Compose UI, generated code and adapters are excluded. `make test` generates the report and runs `koverVerifyDebug`; a result below 80% fails the build.
 
 **Why.** The domain holds the recurrence and backup rules where a quiet regression costs the most.
 
-**Check.** the Kover report from `make test`; from 0.2.0 a result below the threshold fails the build.
+**Check.** the Kover report from `make test`; a result below the threshold fails the build.
 
 ## 9. Changing these rules
 

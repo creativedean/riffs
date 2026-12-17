@@ -21,8 +21,8 @@ fmt:             ## apply formatting
 lint:            ## format check, static analysis (with type resolution) and Android lint
 	@./gradlew spotlessCheck detekt detektMain detektTest lint
 
-test:            ## unit and integration tests
-	@./gradlew testDebugUnitTest
+test:            ## unit and integration tests with the coverage threshold
+	@./gradlew testDebugUnitTest koverHtmlReportDebug koverVerifyDebug
 
 connected-test:  ## instrumented tests on a connected device
 	@./gradlew connectedDebugAndroidTest

@@ -2,9 +2,17 @@
 
 package io.github.creativedean.riffs.backup
 
-import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+
+/**
+ * Where a backup file lives, as the opaque text of the location the user picked. The domain never
+ * parses it; the Android adapter turns it into a `content://` URI.
+ */
+@JvmInline
+internal value class FileLocation(
+    val value: String,
+)
 
 /**
  * The Storage Access Framework seam. The real adapter writes a temporary file, copies it to the
@@ -13,16 +21,16 @@ import java.io.InputStream
 internal interface FileGateway {
     /** Reads at most [limit] bytes, so an oversized document is never buffered whole. */
     fun read(
-        source: Uri,
+        source: FileLocation,
         limit: Int,
     ): ReadOutcome
 
     fun write(
-        destination: Uri,
+        destination: FileLocation,
         bytes: ByteArray,
     ): WriteOutcome
 
-    fun delete(destination: Uri): Boolean
+    fun delete(destination: FileLocation): Boolean
 }
 
 internal sealed interface ReadOutcome {
@@ -35,10 +43,12 @@ internal sealed interface ReadOutcome {
     data object Failed : ReadOutcome
 }
 
-internal enum class WriteOutcome {
-    WRITTEN,
-    COPY_FAILED,
-    DIRECT_WRITE_FAILED,
+internal sealed interface WriteOutcome {
+    data object Written : WriteOutcome
+
+    data class Failed(
+        val destinationTouched: Boolean,
+    ) : WriteOutcome
 }
 
 /**

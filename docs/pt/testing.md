@@ -36,7 +36,7 @@ Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e co
 
 Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; a suite prova que as entidades correspondem ao `<versão>.json` mais recente e que os dados da versão 1 sobrevivem à migração do lembrete. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
 
-O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
+O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Os ficheiros de adaptador de plataforma com nome `Android*` (atualmente `AndroidFileGateway`) são os únicos ficheiros de um pacote de domínio autorizados a importar `android.*`. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
 
 Os nomes dos testes seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case`, a descrever o comportamento, sem backticks nem espaços para que os testes instrumentados também os executem.
 
@@ -56,7 +56,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 
 ## 5. Execução
 
-`make test` corre os testes unitários e de integração. A partir do 0.1.0 o Gradle wrapper acrescenta o relatório Kover; o alvo de cobertura de linhas do domínio da secção 7 só falha o build a partir do 0.2.0. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+`make test` corre os testes unitários e de integração, gera o relatório HTML do Kover para `debug` e impõe o limiar de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
 
 ## 6. O que tem de ser coberto de propósito
 
@@ -113,7 +113,8 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - A exportação cumpre o schema e o documento golden.
 - O nome sugerido é `riffs-AAAA-MM-DD-HHmm.json` com a hora local do dispositivo, e a exportação declara `application/json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
-- Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma, eliminando o ficheiro parcial e avisando quando a eliminação também falha.
+- Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma depois de o destino ser aberto, eliminando o ficheiro parcial e avisando quando a eliminação também falha; uma escrita falhada do temporário ou um destino que não pode ser aberto deixa intacto um backup existente.
+- Uma falha ao escrever o ficheiro temporário devolve `export_error` e deixa intacto um backup existente no destino; uma permissão revogada (`SecurityException`) em qualquer operação do gateway é mapeada para um erro de exportação ou importação em vez de falhar a aplicação.
 - O round-trip restaura itens, lembretes, regras e preferências.
 - JSON inválido, UTF-8 malformado (`invalid_json`), versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
 - O importador lê em blocos limitados e rejeita um ficheiro acima de 5 MiB logo após o primeiro byte extra, sem o carregar por inteiro.
@@ -135,10 +136,11 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - O formulário de edição abre preenchido com o link, a data e a hora guardados, usa `edit_title` e `edit_error`, aplica as mesmas verificações de link e data da criação (um link inválido ou demasiado grande mostra `invalid_url`, uma data passada `past_date`), pede a confirmação de serviço desconhecido, mantém válido um agendamento passado que não mudou, e volta ao detalhe atualizado depois de guardar; o detalhe oferece a ação `edit`.
 - Abrir conteúdo entrega o link guardado ao Android; uma abertura falhada mostra `open_content_error` (sem verificação de ligação, porque a app não tem permissão de rede), e o lembrete fica inalterado.
 - Eliminar pede confirmação com o nome do lembrete; «Manter lembrete» é o botão preenchido com o primeiro foco, «Eliminar» é contornado, e manter não elimina nada. Uma eliminação confirmada remove o lembrete e o detalhe sai para a lista; uma falha de armazenamento mostra `delete_error`, mantém o lembrete e permite nova tentativa; uma segunda confirmação durante a eliminação é ignorada. O primeiro foco em «Manter lembrete» verifica-se num dispositivo, porque o Robolectric não dá foco à janela do diálogo.
+- Guardar a partir do formulário de criar ou editar nunca deixa o botão preso: qualquer falha que não seja cancelamento, esperada ou não, liberta o botão, mantém o formulário como foi escrito e mostra o erro de armazenamento. O estado derivado acompanha o relógio: a lista, o detalhe e os grupos são derivados de novo a cada minuto, de modo que um lembrete que vence com o ecrã aberto passa a em atraso (e um adiado que é alcançado deixa de estar adiado) sem alteração nos dados guardados; os testes controlam o tick e um relógio que eles dominam.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.
 
 ## 7. Definição de pronto e cobertura
 
 Uma alteração está pronta quando cada linha «Done when» é verificada por um teste ou um registo, `make check` passa, o documento dono e o seu espelho português estão atualizados e nenhum dado real está incluído; o checklist completo está em [`conventions.md`](./conventions.md) §8.
 
-A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. O Gradle wrapper chega no 0.1.0 e liga o relatório ao `make test`; o limiar só falha o build a partir do **0.2.0**. Até lá, o relatório corre sem falhar.
+A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. `make test` corre `koverVerifyDebug` com o limiar de 80% de linhas, por isso um resultado abaixo dele falha `make check`.
