@@ -52,7 +52,7 @@ class BackupImportTest {
         runBlocking {
             reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
             val exported = RecordingFileGateway()
-            Backup(items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
+            Backup(database, items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
             Items(database, CLOCK, IdGenerator { ITEM_ID_2 }).insert(SECOND_URL)
 
             val reschedule = RecordingSchedule()

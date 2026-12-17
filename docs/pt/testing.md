@@ -111,6 +111,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 **Backup**
 
 - A exportação cumpre o schema e o documento golden.
+- A exportação usa a mesma validação da importação: um instantâneo que a importação rejeitaria é reportado como `export_error` e nada é escrito.
 - O nome sugerido é `riffs-AAAA-MM-DD-HHmm.json` com a hora local do dispositivo, e a exportação declara `application/json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
 - Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma depois de o destino ser aberto, eliminando o ficheiro parcial e avisando quando a eliminação também falha; uma escrita falhada do temporário ou um destino que não pode ser aberto deixa intacto um backup existente.
