@@ -118,7 +118,8 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - The importer reads in bounded chunks and rejects a file above 5 MiB after the first extra byte, without buffering the whole file.
 - The import picker accepts `application/json` and `text/plain`; a valid document is accepted regardless of the declared MIME type.
 - A backup URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL with a host.
-- A backup URL above 64 KiB in UTF-8 bytes, without a host, or with an uppercase scheme rejects the file with `invalid_document` and leaves the data intact.
+- A backup URL above 64 KiB in UTF-8 bytes or without a host rejects the file with `invalid_document` and leaves the data intact.
+- An uppercase scheme is accepted end to end: capture, create/edit, export and import preserve the URL as typed, and the RFC 3986 scheme comparison is case-insensitive in both the validator and the schema.
 - An uppercase UUID, a fixed-offset `zoneId` or a reminder with `updatedAt < createdAt` rejects the file with `invalid_document` or `invalid_state`.
 - Import is atomic: a failure halfway rolls back.
 - Import commits the restored data before rebuilding the schedule; a rebuild failure keeps the restored data, reports `schedule_error` and retries without duplicating alarms.

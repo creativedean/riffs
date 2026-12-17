@@ -121,7 +121,8 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - O importador lê em blocos limitados e rejeita um ficheiro acima de 5 MiB logo após o primeiro byte extra, sem o carregar por inteiro.
 - O seletor de importação aceita `application/json` e `text/plain`; um documento válido é aceite independentemente do tipo MIME declarado.
 - Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` com host.
-- Um URL do backup acima de 64 KiB em bytes UTF-8, sem host ou com esquema em maiúsculas rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um URL do backup acima de 64 KiB em bytes UTF-8 ou sem host rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um esquema em maiúsculas é aceite de ponta a ponta: a captura, a criação/edição, a exportação e a importação preservam o URL tal como foi escrito, e a comparação do esquema é insensível à caixa tanto no validador como no schema, segundo a RFC 3986.
 - Um UUID em maiúsculas, um `zoneId` de offset fixo ou um lembrete com `updatedAt < createdAt` rejeita o ficheiro com `invalid_document` ou `invalid_state`.
 - A importação é atómica: uma falha a meio volta atrás.
 - A importação confirma os dados restaurados antes de reconstruir o agendamento; uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente sem duplicar alarmes.

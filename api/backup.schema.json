@@ -80,8 +80,9 @@
         },
         "url": {
           "type": "string",
+          "description": "Absolute http(s) URL with a host; the scheme is compared case-insensitively. JSON Schema counts maxLength in code points; the importer also enforces the 64 KiB cap in UTF-8 bytes and rejects a longer URL with invalid_document.",
           "format": "uri",
-          "pattern": "^https?://",
+          "pattern": "^[hH][tT][tT][pP][sS]?://",
           "maxLength": 65536
         },
         "title": {

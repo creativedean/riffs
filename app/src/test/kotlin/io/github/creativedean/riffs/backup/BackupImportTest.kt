@@ -7,10 +7,17 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.CaptureResult
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
+import io.github.creativedean.riffs.ui.create.CreateReminder
+import io.github.creativedean.riffs.ui.create.CreateReminderResult
+import io.github.creativedean.riffs.ui.edit.EditReminder
+import io.github.creativedean.riffs.ui.edit.EditReminderResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -20,7 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -245,12 +254,44 @@ class BackupImportTest {
         }
 
     @Test
-    fun an_uppercase_scheme_is_rejected_like_the_schema_pattern() =
+    fun an_uppercase_scheme_is_accepted_and_preserved() =
         runBlocking {
             val item = validDocument().items.single().copy(url = "HTTPS://example.com/album")
-            val invalid = validDocument().copy(items = listOf(item))
+            val document = validDocument().copy(items = listOf(item))
 
-            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+            val result = importFrom(BackupCodec.encode(document).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo("HTTPS://example.com/album")
+        }
+
+    @Test
+    fun capture_create_edit_export_and_import_preserve_an_uppercase_scheme() =
+        runBlocking {
+            val createdUrl = "HTTPS://Open.Spotify.COM/track/1"
+            val editedUrl = "HTTPS://Artist.Bandcamp.COM/track/2"
+            val capture = Capture()
+            assertThat(capture.validate(createdUrl))
+                .isEqualTo(CaptureResult.Accepted(createdUrl, navigationWarning = false))
+
+            val create = CreateReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK)
+            assertThat(create.create(createdUrl, LocalDate.parse("2026-11-22"), LocalTime.parse("09:00")))
+                .isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+
+            val edit = EditReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK)
+            assertThat(edit.edit(ITEM_ID, editedUrl, LocalDate.parse("2026-11-23"), LocalTime.parse("09:00")))
+                .isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(items.readAll().single().url).isEqualTo(editedUrl)
+
+            val exported = RecordingFileGateway()
+            val export =
+                Backup(database, items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
+            assertThat(export).isEqualTo(ExportResult.Success)
+
+            val result = importFrom(requireNotNull(exported.written))
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo(editedUrl)
         }
 
     @Test

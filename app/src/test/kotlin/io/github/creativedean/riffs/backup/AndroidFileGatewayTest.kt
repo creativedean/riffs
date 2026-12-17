@@ -134,7 +134,7 @@ class AndroidFileGatewayTest {
     }
 
     @Test
-    fun a_revoked_permission_reading_the_source_maps_to_null() {
+    fun a_revoked_permission_reading_the_source_maps_to_failed() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val resolver = shadowOf(context.contentResolver)
         resolver.registerInputStreamSupplier(DESTINATION) { throw SecurityException("revoked") }

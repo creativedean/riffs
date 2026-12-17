@@ -224,10 +224,14 @@ private object BackupValues {
 
     fun isHttpUrl(value: String): Boolean =
         value.toByteArray(Charsets.UTF_8).size <= MAX_URL_BYTES &&
-            (value.startsWith("http://") || value.startsWith("https://")) &&
             runCatching { URI(value) }
                 .getOrNull()
-                ?.let { it.isAbsolute && !it.host.isNullOrEmpty() } == true
+                ?.let { uri ->
+                    val scheme = uri.scheme
+                    (scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)) &&
+                        uri.isAbsolute &&
+                        !uri.host.isNullOrEmpty()
+                } == true
 
     fun isZoneId(value: String): Boolean = value in IANA_ZONES
 
