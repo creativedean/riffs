@@ -44,7 +44,7 @@ internal fun RiffsApp(
     var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack()) }
     val navigate = { next: BackStack ->
         stack = next
-        stores.trim(next.entries.size)
+        stores.reconcile(next.entries)
     }
     BackHandler(enabled = stack.canPop) { navigate(stack.pop()) }
 

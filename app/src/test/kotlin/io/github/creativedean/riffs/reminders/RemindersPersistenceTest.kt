@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
 import kotlinx.coroutines.flow.first
@@ -76,7 +77,7 @@ class RemindersPersistenceTest {
                     "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
             )
 
-            assertThrows(SQLiteException::class.java) {
+            assertThrows(StorageFailure::class.java) {
                 runBlocking { reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID) }
             }
             assertThat(database.itemDao().find(ITEM_ID)).isNull()

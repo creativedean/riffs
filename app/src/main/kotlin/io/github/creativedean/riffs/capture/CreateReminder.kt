@@ -2,7 +2,7 @@
 
 package io.github.creativedean.riffs.capture
 
-import android.database.SQLException
+import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -98,7 +98,7 @@ internal class CreateReminder(
         try {
             val itemId = reminders.createWithItem(accepted.url, first, clock.zone)
             CreateReminderResult.Created(itemId, accepted.navigationWarning)
-        } catch (_: SQLException) {
+        } catch (_: StorageFailure) {
             CreateReminderResult.StorageFailed
         }
 }

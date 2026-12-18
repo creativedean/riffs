@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.backup
 
+import androidx.core.net.toUri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -262,7 +263,7 @@ class BackupImportTest {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()
             val resolver = org.robolectric.Shadows.shadowOf(context.contentResolver)
-            resolver.registerInputStreamSupplier(SOURCE) { throw SecurityException("revoked") }
+            resolver.registerInputStreamSupplier(SOURCE.value.toUri()) { throw SecurityException("revoked") }
             val gateway = AndroidFileGateway(context, context.cacheDir)
 
             val result =
