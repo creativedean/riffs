@@ -7,10 +7,17 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.CaptureResult
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
+import io.github.creativedean.riffs.ui.create.CreateReminder
+import io.github.creativedean.riffs.ui.create.CreateReminderResult
+import io.github.creativedean.riffs.ui.edit.EditReminder
+import io.github.creativedean.riffs.ui.edit.EditReminderResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -20,7 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -121,6 +130,14 @@ class BackupImportTest {
         }
 
     @Test
+    fun malformed_utf8_is_rejected_as_invalid_json() =
+        runBlocking {
+            val bytes = byteArrayOf(0x7B, 0x22, 0xC3.toByte(), 0x22, 0x7D)
+
+            assertRejected(bytes, ImportError.INVALID_JSON)
+        }
+
+    @Test
     fun an_unsupported_schema_version_is_rejected_and_leaves_the_data_intact() =
         runBlocking {
             val bytes = BackupCodec.encode(validDocument().copy(schemaVersion = 2)).toByteArray()
@@ -185,6 +202,40 @@ class BackupImportTest {
         }
 
     @Test
+    fun a_reminder_updated_before_created_is_rejected() =
+        runBlocking {
+            val reminder =
+                validDocument().reminders.single().copy(
+                    createdAt = "2026-11-15T09:00:00Z",
+                    updatedAt = "2026-11-15T08:00:00Z",
+                )
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun an_uppercase_uuid_is_rejected() =
+        runBlocking {
+            val item =
+                validDocument().items.single().copy(
+                    id = "00000000-0000-4000-8000-00000000000A",
+                )
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_fixed_offset_zone_id_is_rejected() =
+        runBlocking {
+            val reminder = validDocument().reminders.single().copy(zoneId = "+01:00")
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
     fun a_url_above_the_sixty_four_kib_limit_is_rejected() =
         runBlocking {
             val item = validDocument().items.single().copy(url = "https://example.com/" + "a".repeat(70_000))
@@ -197,6 +248,72 @@ class BackupImportTest {
     fun a_url_that_is_not_absolute_http_is_rejected() =
         runBlocking {
             val item = validDocument().items.single().copy(url = "ftp://example.com/album")
+            val invalid = validDocument().copy(items = listOf(item))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun an_uppercase_scheme_is_accepted_and_preserved() =
+        runBlocking {
+            val item = validDocument().items.single().copy(url = "HTTPS://example.com/album")
+            val document = validDocument().copy(items = listOf(item))
+
+            val result = importFrom(BackupCodec.encode(document).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo("HTTPS://example.com/album")
+        }
+
+    @Test
+    fun capture_create_edit_export_and_import_preserve_an_uppercase_scheme() =
+        runBlocking {
+            val createdUrl = "HTTPS://Open.Spotify.COM/track/1"
+            val editedUrl = "HTTPS://Artist.Bandcamp.COM/track/2"
+            val capture = Capture()
+            assertThat(capture.validate(createdUrl))
+                .isEqualTo(CaptureResult.Accepted(createdUrl, navigationWarning = false))
+
+            val create = CreateReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK)
+            assertThat(create.create(createdUrl, LocalDate.parse("2026-11-22"), LocalTime.parse("09:00")))
+                .isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+
+            val edit = EditReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK)
+            assertThat(edit.edit(ITEM_ID, editedUrl, LocalDate.parse("2026-11-23"), LocalTime.parse("09:00")))
+                .isEqualTo(EditReminderResult.Saved(navigationWarning = false))
+            assertThat(items.readAll().single().url).isEqualTo(editedUrl)
+
+            val exported = RecordingFileGateway()
+            val export =
+                Backup(database, items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
+            assertThat(export).isEqualTo(ExportResult.Success)
+
+            val result = importFrom(requireNotNull(exported.written))
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo(editedUrl)
+        }
+
+    @Test
+    fun a_url_without_a_host_is_rejected() =
+        runBlocking {
+            seedExisting()
+            listOf("http:foo", "https:///album").forEach { url ->
+                val item = validDocument().items.single().copy(url = url)
+                val invalid = validDocument().copy(items = listOf(item))
+
+                val result = importFrom(BackupCodec.encode(invalid).toByteArray())
+
+                assertThat(result).isEqualTo(ImportResult.Rejected(ImportError.INVALID_DOCUMENT))
+                assertExistingUnchanged()
+            }
+        }
+
+    @Test
+    fun the_url_limit_counts_utf8_bytes_not_characters() =
+        runBlocking {
+            val url = "https://example.com/" + "ã".repeat(33_000)
+            val item = validDocument().items.single().copy(url = url)
             val invalid = validDocument().copy(items = listOf(item))
 
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
@@ -372,7 +489,15 @@ class BackupImportTest {
 private class SourceFileGateway(
     private val bytes: ByteArray?,
 ) : FileGateway {
-    override fun read(source: FileLocation): ByteArray? = bytes
+    override fun read(
+        source: FileLocation,
+        limit: Int,
+    ): ReadOutcome =
+        when {
+            bytes == null -> ReadOutcome.Failed
+            bytes.size > limit -> ReadOutcome.TooLarge
+            else -> ReadOutcome.Content(bytes)
+        }
 
     override fun write(
         destination: FileLocation,
@@ -386,7 +511,10 @@ private class RecordingFileGateway : FileGateway {
     var written: ByteArray? = null
         private set
 
-    override fun read(source: FileLocation): ByteArray? = written
+    override fun read(
+        source: FileLocation,
+        limit: Int,
+    ): ReadOutcome = written?.let { ReadOutcome.Content(it) } ?: ReadOutcome.Failed
 
     override fun write(
         destination: FileLocation,

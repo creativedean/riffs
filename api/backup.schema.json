@@ -45,7 +45,8 @@
   "$defs": {
     "uuid": {
       "type": "string",
-      "format": "uuid"
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
     "localDateTime": {
       "type": "string",
@@ -79,8 +80,9 @@
         },
         "url": {
           "type": "string",
+          "description": "Absolute http(s) URL with a host; the scheme is compared case-insensitively. JSON Schema counts maxLength in code points; the importer also enforces the 64 KiB cap in UTF-8 bytes and rejects a longer URL with invalid_document.",
           "format": "uri",
-          "pattern": "^https?://",
+          "pattern": "^[hH][tT][tT][pP][sS]?://",
           "maxLength": 65536
         },
         "title": {
@@ -139,11 +141,14 @@
           "$ref": "#/$defs/uuid"
         },
         "ruleId": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "format": "uuid"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "effectiveLocal": {
           "type": [

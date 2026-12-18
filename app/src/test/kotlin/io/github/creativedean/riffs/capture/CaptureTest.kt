@@ -31,6 +31,22 @@ class CaptureTest {
                 "listen.tidal.com",
                 "music.amazon.com",
                 "music.amazon.co.uk",
+                "music.amazon.de",
+                "music.amazon.fr",
+                "music.amazon.es",
+                "music.amazon.it",
+                "music.amazon.co.jp",
+                "music.amazon.in",
+                "music.amazon.com.br",
+                "music.amazon.com.mx",
+                "music.amazon.com.au",
+                "music.amazon.ca",
+                "music.amazon.nl",
+                "music.amazon.se",
+                "music.amazon.pl",
+                "music.amazon.com.tr",
+                "music.amazon.ae",
+                "music.amazon.sg",
                 "mixcloud.com",
                 "www.mixcloud.com",
             )
@@ -89,6 +105,7 @@ class CaptureTest {
             "https://notspotify.link/x",
             "https://open.spotify.com.evil.example/x",
             "https://open.spotify.com@evil.example/x",
+            "https://music.amazon.evil.example/x",
         ).forEach { url ->
             assertThat(capture.validate(url)).isInstanceOf(CaptureResult.NeedsDomainConfirmation::class.java)
         }

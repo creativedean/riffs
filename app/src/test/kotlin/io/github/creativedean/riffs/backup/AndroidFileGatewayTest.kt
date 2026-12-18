@@ -134,13 +134,13 @@ class AndroidFileGatewayTest {
     }
 
     @Test
-    fun a_revoked_permission_reading_the_source_maps_to_null() {
+    fun a_revoked_permission_reading_the_source_maps_to_failed() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val resolver = shadowOf(context.contentResolver)
         resolver.registerInputStreamSupplier(DESTINATION) { throw SecurityException("revoked") }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        assertThat(gateway.read(LOCATION)).isNull()
+        assertThat(gateway.read(LOCATION, READ_LIMIT)).isEqualTo(ReadOutcome.Failed)
     }
 
     @Test
@@ -150,7 +150,7 @@ class AndroidFileGatewayTest {
         resolver.registerInputStreamSupplier(DESTINATION) { throw CancellationException("cancelled") }
         val gateway = AndroidFileGateway(context, temporaryFolder.root)
 
-        assertThrows(CancellationException::class.java) { gateway.read(LOCATION) }
+        assertThrows(CancellationException::class.java) { gateway.read(LOCATION, READ_LIMIT) }
     }
 
     @Test
@@ -194,6 +194,7 @@ class AndroidFileGatewayTest {
         val DESTINATION: Uri = Uri.parse("content://test/backup.json")
         val LOCATION: FileLocation = FileLocation(DESTINATION.toString())
         val BYTES: ByteArray = """{"schemaVersion":1}""".toByteArray(Charsets.UTF_8)
+        const val READ_LIMIT: Int = 64
     }
 }
 

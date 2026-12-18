@@ -82,7 +82,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Comparação de duplicados: espaços e caixa no esquema/domínio são equivalentes; caminho, query e fragmento não são; editar um link para um URL equivalente produz o mesmo aviso.
 - Texto partilhado sem URL preenche o campo Link e mostra `invalid_url`; texto acima de 64 KiB é rejeitado com `share_too_large`.
 - Campo Link manual acima de 64 KiB mostra `invalid_url` e não guarda.
-- A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` exige confirmação.
+- A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` e imitações como `music.amazon.evil.example` exigem confirmação.
 - Criar, editar, eliminar e eliminar em cascata.
 - `reminders.createWithItem` cria item e lembrete numa só transação: uma falha a meio não deixa item sem lembrete.
 - `EditReminder` não guarda nada e devolve `NotEditable` para um item concluído; o detalhe esconde Editar nesse caso e o ecrã de edição mostra `edit_completed_notice`.
@@ -118,10 +118,13 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma depois de o destino ser aberto, eliminando o ficheiro parcial e avisando quando a eliminação também falha; uma escrita falhada do temporário ou um destino que não pode ser aberto deixa intacto um backup existente.
 - Uma falha ao escrever o ficheiro temporário devolve `export_error` e deixa intacto um backup existente no destino; uma permissão revogada (`SecurityException`) em qualquer operação do gateway é mapeada para um erro de exportação ou importação em vez de falhar a aplicação.
 - O round-trip restaura itens, lembretes, regras e preferências.
-- JSON inválido, versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
+- JSON inválido, UTF-8 malformado (`invalid_json`), versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
+- O importador lê em blocos limitados e rejeita um ficheiro acima de 5 MiB logo após o primeiro byte extra, sem o carregar por inteiro.
 - O seletor de importação aceita `application/json` e `text/plain`; um documento válido é aceite independentemente do tipo MIME declarado.
-- Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` válido.
-- Um URL do backup acima de 64 KiB rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` com host.
+- Um URL do backup acima de 64 KiB em bytes UTF-8 ou sem host rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um esquema em maiúsculas é aceite de ponta a ponta: a captura, a criação/edição, a exportação e a importação preservam o URL tal como foi escrito, e a comparação do esquema é insensível à caixa tanto no validador como no schema, segundo a RFC 3986.
+- Um UUID em maiúsculas, um `zoneId` de offset fixo ou um lembrete com `updatedAt < createdAt` rejeita o ficheiro com `invalid_document` ou `invalid_state`.
 - A importação é atómica: uma falha a meio volta atrás.
 - A importação confirma os dados restaurados antes de reconstruir o agendamento; uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente sem duplicar alarmes.
 - Exportar e importar não correm em simultâneo com uma escrita que altere o conjunto exportado.

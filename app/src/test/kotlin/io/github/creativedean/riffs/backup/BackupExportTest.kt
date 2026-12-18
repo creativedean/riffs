@@ -297,7 +297,10 @@ private class FakeFileGateway(
     var deleted: Boolean = false
         private set
 
-    override fun read(source: FileLocation): ByteArray? = null
+    override fun read(
+        source: FileLocation,
+        limit: Int,
+    ): ReadOutcome = ReadOutcome.Failed
 
     override fun write(
         destination: FileLocation,
