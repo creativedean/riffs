@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.reminders
 
 import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.database.storageGuarded
 import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +27,7 @@ internal class Reminders(
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
     ): String =
-        database.withTransaction {
+        database.guardedTransaction {
             val now = clock.instant()
             val itemId =
                 items.insert(url).also { id ->
@@ -56,7 +57,7 @@ internal class Reminders(
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
     ): Boolean =
-        database.withTransaction {
+        database.guardedTransaction {
             val current = database.reminderDao().find(itemId)
             if (current == null || !items.updateUrl(itemId, url)) {
                 false
@@ -98,3 +99,7 @@ internal class Reminders(
     /** Read-only snapshot for the backup export; only the `backup` module calls it. */
     suspend fun readAll(): List<ReminderEntity> = database.reminderDao().readAll()
 }
+
+/** One transaction whose platform failure leaves as a [io.github.creativedean.riffs.database.StorageFailure]. */
+private suspend fun <T> RiffsDatabase.guardedTransaction(block: suspend () -> T): T =
+    storageGuarded { withTransaction(block) }

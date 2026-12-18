@@ -48,7 +48,7 @@ internal abstract class RiffsDatabase : RoomDatabase() {
         fun open(context: Context): RiffsDatabase =
             Room
                 .databaseBuilder(context.applicationContext, RiffsDatabase::class.java, FILE_NAME)
-                .addMigrations(*MIGRATIONS)
+                .also { builder -> MIGRATIONS.forEach { builder.addMigrations(it) } }
                 .build()
     }
 }

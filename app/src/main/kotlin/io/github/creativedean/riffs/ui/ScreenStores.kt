@@ -9,7 +9,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 /**
  * One [ViewModelStore] per screen on the stack, so a screen keeps its state across rotation and
  * while another screen is above it, and a new screen never inherits the form of one the user left.
- * A slot is cleared when the stack gets shorter than its depth or another destination takes it.
+ * A slot is cleared by [reconcile] when the stack gets shorter than its depth or another destination takes it.
  */
 internal class ScreenStores : ViewModel() {
     private class Slot(
@@ -21,19 +21,23 @@ internal class ScreenStores : ViewModel() {
 
     private val slots = mutableMapOf<Int, Slot>()
 
+    /** The owner of the screen at [depth]; composition only reads it, a missing slot is created lazily. */
     fun ownerAt(
         depth: Int,
         destination: Destination,
-    ): ViewModelStoreOwner {
-        val slot = slots[depth]
-        if (slot != null && slot.destination == destination) return slot
-        slot?.store?.clear()
-        return Slot(destination).also { slots[depth] = it }
-    }
+    ): ViewModelStoreOwner = slots.getOrPut(depth) { Slot(destination) }
 
-    /** Clears the screens above a stack of [size] entries, after a pop or a removal. */
-    fun trim(size: Int) {
-        slots.keys.filter { it >= size }.forEach { slots.remove(it)?.store?.clear() }
+    /**
+     * Clears every slot the new [stack] no longer shows: those above its top and those another
+     * destination took. Called when the stack changes, never during composition.
+     */
+    fun reconcile(stack: List<Destination>) {
+        slots.entries
+            .filter { (depth, slot) -> stack.getOrNull(depth) != slot.destination }
+            .forEach { (depth, slot) ->
+                slots.remove(depth)
+                slot.store.clear()
+            }
     }
 
     override fun onCleared() {

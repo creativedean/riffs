@@ -3,7 +3,6 @@
 package io.github.creativedean.riffs.ui
 
 import android.content.Context
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -44,7 +43,7 @@ class RiffsAppTest {
     private val zone = ZoneId.of("Europe/Lisbon")
     private val opened = mutableListOf<String>()
     private val database =
-        Room.inMemoryDatabaseBuilder(context, RiffsDatabase::class.java).allowMainThreadQueries().build()
+        Room.inMemoryDatabaseBuilder(context, RiffsDatabase::class.java).build()
     private val container =
         AppContainer(
             database = database,
@@ -131,7 +130,7 @@ private object NoFiles : FileGateway {
     override fun write(
         destination: FileLocation,
         bytes: ByteArray,
-    ): WriteOutcome = WriteOutcome.COPY_FAILED
+    ): WriteOutcome = WriteOutcome.Failed(destinationTouched = false)
 
     override fun delete(destination: FileLocation): Boolean = false
 }
