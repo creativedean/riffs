@@ -84,6 +84,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - Unknown host confirmation is requested on every link, including after a previous confirmation; `itunes.apple.com` is accepted; `amazon.com/music/...` requires confirmation.
 - Create, edit, delete and cascade delete.
 - `reminders.createWithItem` creates item and reminder in a single transaction: a failure halfway leaves no item without a reminder.
+- `EditReminder` stores nothing and returns `NotEditable` for a completed item; the detail hides Edit for it and the edit screen shows `edit_completed_notice`.
 - `reminders.edit` replaces the link and the schedule in a single transaction, keeps the identifier and the save date, never adds a second reminder, and a failure keeps the previous link and schedule.
 - `reminders.complete` commits or rolls back both tables together.
 - `items.insert` and `items.restoreAll` are internal and are not a test surface outside the owner.

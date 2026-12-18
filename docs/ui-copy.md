@@ -152,6 +152,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `save_changes` | Guardar alterações | Edit |
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edit |
 | `edit_postponed_notice` | Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva. | Edit |
+| `edit_completed_notice` | Este lembrete está concluído e não pode ser editado. | Edit |
 | `save_first` | Guardar a primeira música | First launch |
 | `updated_success` | Lembrete atualizado. | Confirmation |
 | `export_data` | Exportar dados | Settings |

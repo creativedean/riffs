@@ -152,6 +152,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `save_changes` | Guardar alterações | Editar |
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edição |
 | `edit_postponed_notice` | Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva. | Edição |
+| `edit_completed_notice` | Este lembrete está concluído e não pode ser editado. | Edição |
 | `save_first` | Guardar a primeira música | Primeiro arranque |
 | `updated_success` | Lembrete atualizado. | Confirmação |
 | `export_data` | Exportar dados | Definições |

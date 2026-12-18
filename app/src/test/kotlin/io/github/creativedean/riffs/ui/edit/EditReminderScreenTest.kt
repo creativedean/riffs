@@ -35,6 +35,7 @@ class EditReminderScreenTest {
         compose.setContent {
             EditReminderScreen(
                 uiState = state,
+                onRetry = { calls += "retry" },
                 form = FormCallbacks({ calls += "link" }, { calls += "date" }, { calls += "time" }),
                 submit =
                     SubmitCallbacks(
@@ -73,7 +74,7 @@ class EditReminderScreenTest {
     fun save_and_cancel_are_reported() {
         show(ready)
 
-        compose.onNodeWithText(text(R.string.save)).performClick()
+        compose.onNodeWithText(text(R.string.save_changes)).performClick()
         compose.onNodeWithText(text(R.string.cancel)).performClick()
 
         assertThat(calls).containsExactly("save", "cancel").inOrder()
@@ -88,11 +89,49 @@ class EditReminderScreenTest {
     }
 
     @Test
+    fun the_edit_form_does_not_offer_the_creation_button_text() {
+        show(ready)
+
+        assertThat(compose.onAllNodesWithText(text(R.string.save)).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun a_postponed_reminder_shows_the_postponed_notice() {
+        show(ready.copy(postponed = true))
+
+        compose.onNodeWithText(text(R.string.edit_postponed_notice)).assertExists()
+    }
+
+    @Test
+    fun a_reminder_that_is_not_postponed_shows_no_notice() {
+        show(ready)
+
+        compose.onNodeWithText(text(R.string.edit_postponed_notice)).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_failed_load_shows_the_error_and_offers_a_retry() {
+        show(EditReminderUiState(status = EditStatus.ERROR))
+
+        compose.onNodeWithText(text(R.string.list_error)).assertExists()
+        compose.onNodeWithText(text(R.string.retry)).performClick()
+        assertThat(calls).containsExactly("retry")
+    }
+
+    @Test
+    fun a_completed_item_shows_that_it_cannot_be_edited() {
+        show(EditReminderUiState(status = EditStatus.COMPLETED))
+
+        compose.onNodeWithText(text(R.string.edit_completed_notice)).assertExists()
+        assertThat(compose.onAllNodesWithText(text(R.string.save_changes)).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
     fun the_form_is_not_shown_while_the_reminder_is_loading() {
         show(EditReminderUiState())
 
         compose.onNodeWithText(text(R.string.opening_data)).assertExists()
-        assertThat(compose.onAllNodesWithText(text(R.string.save)).fetchSemanticsNodes()).isEmpty()
+        assertThat(compose.onAllNodesWithText(text(R.string.save_changes)).fetchSemanticsNodes()).isEmpty()
     }
 }
 

@@ -85,6 +85,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` exige confirmação.
 - Criar, editar, eliminar e eliminar em cascata.
 - `reminders.createWithItem` cria item e lembrete numa só transação: uma falha a meio não deixa item sem lembrete.
+- `EditReminder` não guarda nada e devolve `NotEditable` para um item concluído; o detalhe esconde Editar nesse caso e o ecrã de edição mostra `edit_completed_notice`.
 - `reminders.edit` substitui o link e o agendamento numa só transação, mantém o identificador e a data de guardado, nunca acrescenta um segundo lembrete, e uma falha mantém o link e o agendamento anteriores.
 - `reminders.complete` faz commit ou rollback das duas tabelas em conjunto.
 - `items.insert` e `items.restoreAll` são internos e não são superfície de teste fora do dono.

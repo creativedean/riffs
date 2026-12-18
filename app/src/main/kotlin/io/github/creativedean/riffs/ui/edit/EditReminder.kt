@@ -7,6 +7,7 @@ import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CaptureResult
 import io.github.creativedean.riffs.capture.Duplicates
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -14,8 +15,10 @@ import io.github.creativedean.riffs.ui.create.Confirmed
 import io.github.creativedean.riffs.ui.create.FormCheck
 import io.github.creativedean.riffs.ui.create.FormInput
 import io.github.creativedean.riffs.ui.create.checkForm
+import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 internal sealed interface EditReminderResult {
@@ -40,6 +43,9 @@ internal sealed interface EditReminderResult {
         val link: UrlError?,
         val schedule: ScheduleError?,
     ) : EditReminderResult
+
+    /** Nothing is stored; a completed item has no schedule to edit (docs/ARCHITECTURE.md, `reminders`). */
+    data object NotEditable : EditReminderResult
 
     /** The item was deleted meanwhile; there is nothing to edit. */
     data object NotFound : EditReminderResult
@@ -67,16 +73,34 @@ internal class EditReminder(
         time: LocalTime?,
         confirmed: Confirmed = Confirmed(),
     ): EditReminderResult {
-        val current = reminders.find(itemId) ?: return EditReminderResult.NotFound
-        return when (
-            val checked =
-                checkForm(
-                    capture,
-                    schedule,
+        val current = reminders.observeDetail(itemId).first()
+        return when {
+            current == null -> {
+                EditReminderResult.NotFound
+            }
+
+            current.status == ItemStatus.COMPLETED -> {
+                EditReminderResult.NotEditable
+            }
+
+            else -> {
+                submit(
+                    itemId,
                     FormInput(rawLink, date, time, confirmed.unknownDomain),
                     current.effectiveLocal,
+                    confirmed,
                 )
-        ) {
+            }
+        }
+    }
+
+    private suspend fun submit(
+        itemId: String,
+        input: FormInput,
+        effectiveLocal: LocalDateTime?,
+        confirmed: Confirmed,
+    ): EditReminderResult =
+        when (val checked = checkForm(capture, schedule, input, effectiveLocal)) {
             is FormCheck.Rejected -> {
                 EditReminderResult.Rejected(checked.link, checked.schedule)
             }
@@ -90,7 +114,6 @@ internal class EditReminder(
                 duplicate(itemId, checked.link.url, confirmed.duplicate) ?: store(itemId, checked)
             }
         }
-    }
 
     /** The item itself never counts, so keeping the link, even with another case, saves without a warning. */
     private suspend fun duplicate(

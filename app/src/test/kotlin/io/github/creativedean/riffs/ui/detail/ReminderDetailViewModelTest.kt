@@ -259,6 +259,22 @@ class ReminderDetailViewModelTest {
         }
 
     @Test
+    fun a_failed_open_is_forgotten_when_the_link_changes() =
+        runTest {
+            outcome = OpenOutcome.FAILED
+            val stored = MutableStateFlow(detail())
+            val viewModel = viewModel(stored)
+            content(viewModel)
+            viewModel.openContent()
+
+            stored.value = detail().copy(url = "https://artist.bandcamp.com/track/2")
+
+            val ui = (viewModel.uiState.value as ReminderDetailUiState.Content).detail
+            assertThat(ui.url).isEqualTo("https://artist.bandcamp.com/track/2")
+            assertThat(ui.openFailed).isFalse()
+        }
+
+    @Test
     fun an_open_does_nothing_while_there_is_no_detail() =
         runTest {
             val viewModel = viewModel(MutableStateFlow(null))

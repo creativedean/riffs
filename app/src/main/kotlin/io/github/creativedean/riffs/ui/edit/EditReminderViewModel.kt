@@ -4,6 +4,8 @@ package io.github.creativedean.riffs.ui.edit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.ui.create.Confirmed
 import io.github.creativedean.riffs.ui.create.CreateReminderUiState
@@ -17,12 +19,24 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 
-internal enum class EditStatus { LOADING, READY, GONE }
+internal enum class EditStatus {
+    LOADING,
+    READY,
+    GONE,
+
+    /** Reading the reminder failed; the screen offers a retry. */
+    ERROR,
+
+    /** The item is completed, so it has no schedule to edit; the screen says so. */
+    COMPLETED,
+}
 
 /** What the edit screen shows: the create form's fields, plus whether the reminder was found and saved. */
 internal data class EditReminderUiState(
     val status: EditStatus = EditStatus.LOADING,
     val form: CreateReminderUiState = CreateReminderUiState(),
+    /** True when the stored occurrence was postponed; saving then makes the date typed the effective one. */
+    val postponed: Boolean = false,
     /** Set once the changes are stored; the screen returns to the detail, then calls `onSavedHandled`. */
     val saved: Boolean = false,
 )
@@ -30,36 +44,33 @@ internal data class EditReminderUiState(
 internal class EditReminderViewModel(
     private val itemId: String,
     private val editReminder: EditReminder,
-    reminders: Reminders,
-    defaultReminderTime: LocalTime,
+    private val reminders: Reminders,
+    private val defaultReminderTime: LocalTime,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(EditReminderUiState())
     val uiState: StateFlow<EditReminderUiState> = mutableUiState.asStateFlow()
 
     init {
+        retry()
+    }
+
+    /** Reads the reminder; also called again after a storage failure. */
+    fun retry() {
+        mutableUiState.value = EditReminderUiState()
         viewModelScope.launch {
-            val detail = reminders.observeDetail(itemId).first()
             mutableUiState.value =
-                if (detail == null) {
-                    EditReminderUiState(status = EditStatus.GONE)
-                } else {
-                    val local = detail.effectiveLocal
-                    EditReminderUiState(
-                        status = EditStatus.READY,
-                        form =
-                            CreateReminderUiState(
-                                link = detail.url,
-                                date = local?.toLocalDate(),
-                                time = local?.toLocalTime() ?: defaultReminderTime,
-                                navigationWarning = editReminder.hasNavigationWarning(detail.url),
-                            ),
-                    )
+                try {
+                    reminders.observeDetail(itemId).first().toUiState(editReminder, defaultReminderTime)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    EditReminderUiState(status = EditStatus.ERROR)
                 }
         }
     }
 
     fun onLinkChange(link: String) =
-        updateForm {
+        mutableUiState.updateForm {
             it.copy(
                 link = link,
                 linkError = null,
@@ -72,32 +83,32 @@ internal class EditReminderViewModel(
         }
 
     fun onDateChange(date: LocalDate?) =
-        updateForm { it.copy(date = date, scheduleError = null, storageFailed = false) }
+        mutableUiState.updateForm { it.copy(date = date, scheduleError = null, storageFailed = false) }
 
-    fun onTimeChange(time: LocalTime) = updateForm { it.copy(time = time, scheduleError = null, storageFailed = false) }
+    fun onTimeChange(time: LocalTime) =
+        mutableUiState.updateForm {
+            it.copy(time = time, scheduleError = null, storageFailed = false)
+        }
 
     /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
     fun save() = if (mutableUiState.value.form.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)
 
     fun saveAnyway() {
-        updateForm { it.copy(duplicateAccepted = true) }
+        mutableUiState.updateForm { it.copy(duplicateAccepted = true) }
         submit(allowUnknownDomain = false)
     }
 
     fun confirmUnknownHost() = submit(allowUnknownDomain = true)
 
     /** Cancelling keeps the form as typed and stores nothing; the next save asks again. */
-    fun dismissUnknownHost() = updateForm { it.copy(unknownHost = null) }
+    fun dismissUnknownHost() = mutableUiState.updateForm { it.copy(unknownHost = null) }
 
     fun onSavedHandled() = mutableUiState.update { it.copy(saved = false) }
-
-    private fun updateForm(change: (CreateReminderUiState) -> CreateReminderUiState) =
-        mutableUiState.update { it.copy(form = change(it.form)) }
 
     private fun submit(allowUnknownDomain: Boolean) {
         val form = mutableUiState.value.form
         if (form.saving) return
-        updateForm {
+        mutableUiState.updateForm {
             it.copy(
                 saving = true,
                 linkError = null,
@@ -151,8 +162,43 @@ private fun EditReminderUiState.after(result: EditReminderResult): EditReminderU
             copy(status = EditStatus.GONE, form = idle)
         }
 
+        EditReminderResult.NotEditable -> {
+            copy(status = EditStatus.COMPLETED, form = idle)
+        }
+
         EditReminderResult.StorageFailed -> {
             copy(form = idle.copy(storageFailed = true))
         }
     }
 }
+
+private fun MutableStateFlow<EditReminderUiState>.updateForm(change: (CreateReminderUiState) -> CreateReminderUiState) =
+    update { it.copy(form = change(it.form)) }
+
+private fun ReminderDetail?.toUiState(
+    editReminder: EditReminder,
+    defaultReminderTime: LocalTime,
+): EditReminderUiState =
+    when {
+        this == null -> {
+            EditReminderUiState(status = EditStatus.GONE)
+        }
+
+        status == ItemStatus.COMPLETED -> {
+            EditReminderUiState(status = EditStatus.COMPLETED)
+        }
+
+        else -> {
+            EditReminderUiState(
+                status = EditStatus.READY,
+                form =
+                    CreateReminderUiState(
+                        link = url,
+                        date = effectiveLocal?.toLocalDate(),
+                        time = effectiveLocal?.toLocalTime() ?: defaultReminderTime,
+                        navigationWarning = editReminder.hasNavigationWarning(url),
+                    ),
+                postponed = isPostponed,
+            )
+        }
+    }

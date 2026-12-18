@@ -88,18 +88,25 @@ internal class SubmitCallbacks(
     val onOpenExisting: (itemId: String) -> Unit,
 )
 
+/** The strings that differ between the create and the edit screen. */
+internal class FormTexts(
+    @StringRes val titleRes: Int = R.string.create,
+    @StringRes val saveRes: Int = R.string.save,
+    @StringRes val storageErrorRes: Int = R.string.save_error,
+    @StringRes val noticeRes: Int? = null,
+)
+
 /** The create form; the edit screen reuses it with its own title and storage-error message (SCR-007). */
 @Composable
 internal fun CreateReminderScreen(
     uiState: CreateReminderUiState,
     form: FormCallbacks,
     submit: SubmitCallbacks,
-    @StringRes titleRes: Int = R.string.create,
-    @StringRes storageErrorRes: Int = R.string.save_error,
+    texts: FormTexts = FormTexts(),
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        bottomBar = { ActionBar(uiState, storageErrorRes, submit.onSave, submit.onCancel) },
+        bottomBar = { ActionBar(uiState, texts, submit.onSave, submit.onCancel) },
     ) { padding ->
         Column(
             modifier =
@@ -109,7 +116,8 @@ internal fun CreateReminderScreen(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(titleRes), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(texts.titleRes), style = MaterialTheme.typography.headlineSmall)
+            texts.noticeRes?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
             LinkField(uiState, form.onLinkChange)
             if (uiState.navigationWarning) {
                 Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)
@@ -140,7 +148,7 @@ private fun LinkField(
 @Composable
 private fun ActionBar(
     uiState: CreateReminderUiState,
-    @StringRes storageErrorRes: Int,
+    texts: FormTexts,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -148,7 +156,7 @@ private fun ActionBar(
         modifier = Modifier.fillMaxWidth().imePadding().padding(PaddingValues(16.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        summary(uiState, storageErrorRes)?.let {
+        summary(uiState, texts.storageErrorRes)?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Button(
@@ -157,7 +165,7 @@ private fun ActionBar(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) {
             if (uiState.saving) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.save))
+            Text(stringResource(texts.saveRes))
         }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.cancel))

@@ -110,6 +110,17 @@ class ReminderDetailScreenTest {
     }
 
     @Test
+    fun a_completed_item_offers_no_edit_action() {
+        show(
+            ReminderDetailUiState.Content(
+                detail.copy(state = OccurrenceState.COMPLETED, effectiveLocal = null),
+            ),
+        )
+
+        compose.onNodeWithText(text(R.string.edit)).assertDoesNotExist()
+    }
+
+    @Test
     fun an_overdue_state_is_named() {
         show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.OVERDUE)))
         compose.onNodeWithText(text(R.string.state_overdue)).assertExists()
