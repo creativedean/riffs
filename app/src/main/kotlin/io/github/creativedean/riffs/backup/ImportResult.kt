@@ -28,7 +28,7 @@ internal sealed interface ImportResult {
         val error: ImportError,
     ) : ImportResult
 
-    /** The data was committed, but rebuilding the alarms failed and must be retried. */
+    /** The data was committed, but rebuilding the alarms failed; the restored data stays in place. */
     data class RestoredWithoutSchedule(
         val error: ImportError,
     ) : ImportResult

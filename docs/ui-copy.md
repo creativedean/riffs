@@ -197,7 +197,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `import_error` | Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados. | Import error |
 | `schedule_error` | Não foi possível agendar a notificação. O lembrete foi guardado e será tentado novamente. | Scheduling failure |
 | `reschedule_success` | Aviso reagendado. | Scheduling |
-| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Vamos tentar novamente. | Import |
+| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Tenta novamente. | Import |
 | `open_content_error` | Não foi possível abrir o conteúdo. O lembrete mantém-se. | Detail |
 | `open_content_offline` | Sem ligação à Internet. Não foi possível abrir o conteúdo agora. O lembrete mantém-se. | Detail |
 | `open_settings` | Abrir definições | Permission |

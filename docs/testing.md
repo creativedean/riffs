@@ -115,6 +115,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - A copy failure reports `export_error`, leaves no partial destination file and never claims success; the direct-write fallback behaves the same after the destination is opened, deleting a partial destination file and warning when deletion also fails; a failed temporary write or a destination that cannot be opened leaves an existing backup untouched.
 - A failed temporary-file write reports `export_error` and leaves an existing destination backup untouched; a revoked permission (`SecurityException`) in any gateway operation maps to an export or import error instead of crashing.
 - The round-trip restores items, reminders, rules and preferences.
+- Unknown properties at the document, item, reminder and preferences levels are ignored on import, and known fields are still validated; the schema golden includes a document with additive fields.
 - Invalid JSON, malformed UTF-8 (`invalid_json`), unsupported version, duplicate IDs, dangling references, incoherent state (`invalid_state`) and a too-large file leave the data intact.
 - The importer reads in bounded chunks and rejects a file above 5 MiB after the first extra byte, without buffering the whole file.
 - The import picker accepts `application/json` and `text/plain`; a valid document is accepted regardless of the declared MIME type.
@@ -123,7 +124,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - An uppercase scheme is accepted end to end: capture, create/edit, export and import preserve the URL as typed, and the RFC 3986 scheme comparison is case-insensitive in both the validator and the schema.
 - An uppercase UUID, a fixed-offset `zoneId` or a reminder with `updatedAt < createdAt` rejects the file with `invalid_document` or `invalid_state`.
 - Import is atomic: a failure halfway rolls back.
-- Import commits the restored data before rebuilding the schedule; a rebuild failure keeps the restored data, reports `schedule_error` and retries without duplicating alarms.
+- Import commits the restored data before rebuilding the schedule; a rebuild failure keeps the restored data, reports `schedule_error`, does not roll back and calls the rebuild once (no automatic retry).
 - Export and import do not run concurrently with a write that changes the exported set.
 
 **Interface**

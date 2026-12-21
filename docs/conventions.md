@@ -419,7 +419,7 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** `make schema-check` and review.
 
-**Rule.** Error codes are stable and documented in [`api.md`](./api.md); the UI maps each code to a `ui-copy.md` key. Additive optional fields stay in the same `schemaVersion`; removing, renaming, retyping or changing meaning raises it. An unknown version is rejected.
+**Rule.** Error codes are stable and documented in [`api.md`](./api.md); the UI maps each code to a `ui-copy.md` key. Additive optional fields stay in the same `schemaVersion`; the reader ignores unknown fields at every object level ([ADR 0011](./adr/0011-additive-backup-fields.md)). Removing, renaming, retyping or changing meaning raises it. An unknown version is rejected.
 
 **Why.** A reader never guesses compatibility.
 
