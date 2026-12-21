@@ -28,8 +28,11 @@ The importer uses stable, machine-readable codes. The interface maps them to [`u
 | `invalid_state` | Active item without `effectiveLocal`, completed item with `effectiveLocal`, item without a reminder or incoherent `status` | No data changes | `import_error` |
 | `file_too_large` | The file is larger than 5 MiB | No data changes | `import_too_large` |
 | `io_error` | The file cannot be read or written | No data changes | `import_error` |
+| `schedule_error` | The data was restored, but rebuilding the notification schedule failed | Data restored; no rollback | `import_reschedule_error` |
 
 An error message never contains the file path, the URL, the title or the notes.
+
+Every code except `schedule_error` rejects the file before the transaction commits, so no data changes. `schedule_error` is returned after the commit as `RestoredWithoutSchedule`; the restored data stays in place and the rebuild is not retried automatically ([ADR 0012](./adr/0012-schedule-error-without-retry.md)).
 
 ## 3. Authentication and authorisation
 
@@ -55,7 +58,7 @@ The document includes `items`, `reminders`, `recurrenceRules` and `preferences`.
 - **Errors:** all the codes in section 2.
 - **Idempotent:** yes; importing the same document twice leaves the same state.
 
-Import runs in a transaction: validate the schema, validate the semantic state, replace the current operational data, commit, then rebuild the schedule. A failure before commit rolls back; a failure after commit keeps the restored data and retries rescheduling. The user sees a summary before confirming.
+Import runs in a transaction: validate the schema, validate the semantic state, replace the current operational data, commit, then rebuild the schedule. A failure before commit rolls back; a failure after commit keeps the restored data and reports `schedule_error` without retrying automatically ([ADR 0012](./adr/0012-schedule-error-without-retry.md)). The user sees a summary before confirming.
 
 Until recurrence rules and preferences are persisted, the importer restores `items` and `reminders` only. A document with a non-empty `recurrenceRules` array, a reminder with a non-null `ruleId`, or a non-null P1 item field (`title`, `contentType` or `notes`) is rejected with `invalid_document` instead of dropping data silently; the `preferences` block is validated but not yet persisted. These limits are lifted when those columns and tables ship.
 
@@ -63,8 +66,8 @@ Semantic validation covers what the JSON Schema cannot see across arrays: an act
 
 ## 5. Compatibility
 
-- **Additive change:** a new optional field is compatible within `schemaVersion = 1`; the reader ignores it.
-- **Breaking change:** removing a field, renaming, changing the type, changing the meaning or making an optional field required raises the `schemaVersion`.
+- **Additive change:** a new optional field is compatible within `schemaVersion = 1`. The schema allows additional properties and the reader ignores unknown fields at every object level. The export writes only the fields the current version knows, so ignored fields are not preserved ([ADR 0011](./adr/0011-additive-backup-fields.md)).
+- **Breaking change:** removing a field, renaming, changing the type, changing the meaning or making an optional field required raises the `schemaVersion`. A field whose absence changes how known data is interpreted is not additive.
 - **Unknown version:** rejected with `unsupported_schema_version`; the application never guesses.
 - **Schema verification:** CI validates the schema file and a set of golden documents. A change to the schema and to the goldens is reviewed as code.
 - **Encrypted envelope (P2):** not part of `schemaVersion = 1`; the MVP importer rejects it with `invalid_document`.

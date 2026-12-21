@@ -155,7 +155,7 @@ The channel identifier is `reminders`, with default importance and private visib
 
 `export(destination)` reads items and reminders in a single Room transaction and runs the same `BackupValidator` as import before touching the destination, so it never writes a document the app would refuse to restore. It serialises the whole document and delegates the bytes to `FileGateway`, which writes a temporary file, copies it to the chosen URI and deletes the temporary file; when no temporary file is available it writes directly and validates the result. A failed temporary write or a destination that cannot be opened leaves an existing destination untouched; only a failure after the destination is opened marks it as touched, and `backup` deletes the partial destination file; when deletion also fails, the error warns that a partial file may remain. Adapter failures, including a `SecurityException` from a revoked permission, are mapped to export/import errors and never escape. A failed write is mapped by `backup` to `export_error` and never reports success.
 
-`import` opens a Room transaction and calls `items.restoreAll`, `reminders.restoreAll` and `preferences.restore`, which replace the tables and preserve IDs and all exported fields. The transaction commits before `schedule.rescheduleAll()` runs, so a reschedule failure keeps the restored data, returns `schedule_error` and retries. The three methods are internal to the graph and are not called by the UI.
+`import` ignores unknown fields within `schemaVersion = 1` and `export` writes only the fields the current version knows ([ADR 0011](./adr/0011-additive-backup-fields.md)). It opens a Room transaction and calls `items.restoreAll`, `reminders.restoreAll` and `preferences.restore`, which replace the tables and preserve IDs and all exported fields. The transaction commits before `schedule.rescheduleAll()` runs, so a reschedule failure keeps the restored data, returns `schedule_error` without rolling back and without automatic retry ([ADR 0012](./adr/0012-schedule-error-without-retry.md)). The three methods are internal to the graph and are not called by the UI.
 
 ### `preferences`
 
@@ -196,7 +196,7 @@ A seam is where behaviour changes without editing the caller: an adapter for som
 2. **Alarm:** `schedule` receiver → `reminders.onAlarm(itemId, occurrenceLocal)` returns the entry or null → `reminders.nextEvent` calculates the next future key → `schedule` schedules it → `notification.post` presents.
 3. **Postpone or complete:** UI or notification action → `reminders` updates the effective date or the last completion → `schedule` asks `reminders.nextEvent(itemId)` and schedules that key, replacing the current alarm.
 4. **Boot or clock change:** `schedule` receiver → `reminders.rescheduleAll()` → `schedule` rebuilds all alarms from the earliest event.
-5. **Backup:** `backup` reads through the owning modules in one transaction, validates the document with the same validator as import → JSON → `FileGateway`; import validates → replaces and commits → `schedule` rebuilds, retrying without rolling back if the rebuild fails.
+5. **Backup:** `backup` reads through the owning modules in one transaction, validates the document with the same validator as import → JSON → `FileGateway`; import validates → replaces and commits → `schedule` rebuilds; if the rebuild fails the restored data stays and `schedule_error` is returned without automatic retry.
 
 The database is the source of truth. The alarms and the notifications are a rebuildable representation, never storage.
 

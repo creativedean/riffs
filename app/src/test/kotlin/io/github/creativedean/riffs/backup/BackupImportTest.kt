@@ -19,6 +19,12 @@ import io.github.creativedean.riffs.ui.create.CreateReminderResult
 import io.github.creativedean.riffs.ui.edit.EditReminder
 import io.github.creativedean.riffs.ui.edit.EditReminderResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -119,9 +125,20 @@ class BackupImportTest {
             val result = importFrom(BackupCodec.encode(validDocument()).toByteArray(), reschedule)
 
             assertThat(result).isEqualTo(ImportResult.RestoredWithoutSchedule(ImportError.SCHEDULE_ERROR))
+            assertThat(reschedule.calls).isEqualTo(1)
             assertThat(items.readAll().map { it.id }).containsExactly(ITEM_ID)
         }
     }
+
+    @Test
+    fun unknown_fields_are_ignored_on_import() =
+        runBlocking {
+            val result = importFrom(documentWithUnknownFields())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(items.readAll().single().url).isEqualTo(URL)
+            assertThat(reminders.readAll().single().effectiveLocal).isEqualTo(FIRST_LOCAL)
+        }
 
     @Test
     fun invalid_json_is_rejected_and_leaves_the_data_intact() =
@@ -429,6 +446,38 @@ class BackupImportTest {
         assertThat(items.readAll().map { it.url }).containsExactly(SECOND_URL)
         assertThat(reminders.readAll().map { it.itemId })
             .containsExactly(items.readAll().single().id)
+    }
+
+    private fun documentWithUnknownFields(): ByteArray {
+        val root = Json.parseToJsonElement(BackupCodec.encode(validDocument())).jsonObject
+        val items =
+            JsonArray(
+                root.getValue("items").jsonArray.map {
+                    JsonObject(it.jsonObject + ("futureItemField" to JsonPrimitive("ignored")))
+                },
+            )
+        val reminders =
+            JsonArray(
+                root.getValue("reminders").jsonArray.map {
+                    JsonObject(it.jsonObject + ("futureReminderField" to JsonPrimitive(true)))
+                },
+            )
+        val preferences =
+            JsonObject(
+                root.getValue("preferences").jsonObject +
+                    ("futurePreferenceField" to JsonPrimitive(7)),
+            )
+        val document =
+            JsonObject(
+                root +
+                    mapOf(
+                        "futureField" to JsonPrimitive("ignored"),
+                        "items" to items,
+                        "reminders" to reminders,
+                        "preferences" to preferences,
+                    ),
+            )
+        return document.toString().toByteArray()
     }
 
     private fun validDocument(): BackupDocument =

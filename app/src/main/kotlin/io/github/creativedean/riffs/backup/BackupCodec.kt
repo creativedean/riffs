@@ -23,6 +23,7 @@ internal object BackupCodec {
             prettyPrint = true
             encodeDefaults = true
             explicitNulls = true
+            ignoreUnknownKeys = true
         }
 
     fun encode(document: BackupDocument): String = json.encodeToString(BackupDocument.serializer(), document)

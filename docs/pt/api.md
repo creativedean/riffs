@@ -28,8 +28,11 @@ O importador usa códigos estáveis, legíveis por máquina. A interface mapeia-
 | `invalid_state` | Item ativo sem `effectiveLocal`, item concluído com `effectiveLocal`, item sem lembrete ou `status` incoerente | Nenhum dado muda | `import_error` |
 | `file_too_large` | O ficheiro tem mais de 5 MiB | Nenhum dado muda | `import_too_large` |
 | `io_error` | O ficheiro não pode ser lido ou escrito | Nenhum dado muda | `import_error` |
+| `schedule_error` | Os dados foram restaurados, mas a reconstrução do agendamento das notificações falhou | Dados restaurados; sem reversão | `import_reschedule_error` |
 
 Uma mensagem de erro nunca contém o caminho do ficheiro, o URL, o título ou as notas.
+
+Todos os códigos exceto `schedule_error` rejeitam o ficheiro antes de a transação confirmar, pelo que nenhum dado muda. O `schedule_error` é devolvido depois do commit como `RestoredWithoutSchedule`; os dados restaurados mantêm-se e a reconstrução não é repetida automaticamente ([ADR 0012](./adr/0012-schedule-error-without-retry.md)).
 
 ## 3. Autenticação e autorização
 
@@ -55,7 +58,7 @@ O documento inclui `items`, `reminders`, `recurrenceRules` e `preferences`. Não
 - **Erros:** todos os códigos da secção 2.
 - **Idempotente:** sim; importar o mesmo documento duas vezes deixa o mesmo estado.
 
-A importação corre numa transação: validar o schema, validar o estado semântico, substituir os dados operacionais atuais, fazer commit e reconstruir o agendamento. Uma falha antes do commit volta atrás; uma falha depois do commit mantém os dados restaurados e tenta reagendar novamente. O utilizador vê um resumo antes de confirmar.
+A importação corre numa transação: validar o schema, validar o estado semântico, substituir os dados operacionais atuais, fazer commit e reconstruir o agendamento. Uma falha antes do commit volta atrás; uma falha depois do commit mantém os dados restaurados e devolve `schedule_error` sem repetir automaticamente ([ADR 0012](./adr/0012-schedule-error-without-retry.md)). O utilizador vê um resumo antes de confirmar.
 
 Enquanto as regras de recorrência e as preferências não forem persistidas, o importador restaura apenas `items` e `reminders`. Um documento com um array `recurrenceRules` não vazio, um lembrete com `ruleId` não nulo ou um campo P1 de item não nulo (`title`, `contentType` ou `notes`) é rejeitado com `invalid_document` em vez de perder dados em silêncio; o bloco `preferences` é validado mas ainda não é persistido. Estes limites desaparecem quando essas colunas e tabelas forem adicionadas.
 
@@ -63,8 +66,8 @@ A validação semântica cobre o que o JSON Schema não consegue ver entre array
 
 ## 5. Compatibilidade
 
-- **Alteração aditiva:** um novo campo opcional é compatível dentro de `schemaVersion = 1`; o leitor ignora-o.
-- **Alteração disruptiva:** remover um campo, renomear, mudar o tipo, mudar o significado ou tornar obrigatório um campo opcional sobe o `schemaVersion`.
+- **Alteração aditiva:** um novo campo opcional é compatível dentro de `schemaVersion = 1`. O esquema permite propriedades adicionais e o leitor ignora campos desconhecidos em todos os níveis do objeto. A exportação escreve apenas os campos que a versão atual conhece, pelo que os campos ignorados não são preservados ([ADR 0011](./adr/0011-additive-backup-fields.md)).
+- **Alteração disruptiva:** remover um campo, renomear, mudar o tipo, mudar o significado ou tornar obrigatório um campo opcional sobe o `schemaVersion`. Um campo cuja ausência altera a interpretação dos dados conhecidos não é aditivo.
 - **Versão desconhecida:** rejeitada com `unsupported_schema_version`; a aplicação nunca adivinha.
 - **Verificação do schema:** o CI valida o ficheiro de schema e um conjunto de documentos golden. Uma alteração ao schema e aos golden é revista como código.
 - **Envelope encriptado (P2):** não faz parte do `schemaVersion = 1`; o importador do MVP rejeita-o com `invalid_document`.

@@ -419,7 +419,7 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** `make schema-check` e revisão.
 
-**Regra.** Os códigos de erro são estáveis e documentados em [`api.md`](./api.md); a UI mapeia cada código para uma chave de `ui-copy.md`. Campos opcionais aditivos ficam no mesmo `schemaVersion`; remover, renomear, mudar o tipo ou mudar o significado sobe a versão. Uma versão desconhecida é rejeitada.
+**Regra.** Os códigos de erro são estáveis e documentados em [`api.md`](./api.md); a UI mapeia cada código para uma chave de `ui-copy.md`. Campos opcionais aditivos ficam no mesmo `schemaVersion`; o leitor ignora campos desconhecidos em todos os níveis do objeto ([ADR 0011](./adr/0011-additive-backup-fields.md)). Remover, renomear, mudar o tipo ou mudar o significado sobe a versão. Uma versão desconhecida é rejeitada.
 
 **Porquê.** Um leitor nunca adivinha compatibilidade.
 

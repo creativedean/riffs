@@ -197,7 +197,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `import_error` | Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados. | Erro de importação |
 | `schedule_error` | Não foi possível agendar a notificação. O lembrete foi guardado e será tentado novamente. | Falha de agendamento |
 | `reschedule_success` | Aviso reagendado. | Agendamento |
-| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Vamos tentar novamente. | Importação |
+| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Tenta novamente. | Importação |
 | `open_content_error` | Não foi possível abrir o conteúdo. O lembrete mantém-se. | Detalhe |
 | `open_content_offline` | Sem ligação à Internet. Não foi possível abrir o conteúdo agora. O lembrete mantém-se. | Detalhe |
 | `open_settings` | Abrir definições | Permissão |

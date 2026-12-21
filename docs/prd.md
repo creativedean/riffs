@@ -885,7 +885,7 @@ An invalid or incompatible file should not cause the loss of existing data.
 **Acceptance criteria:**
 - A failure halfway leaves the previous data intact.
 - The restored data is committed before the alarms are rebuilt.
-- A rebuild failure keeps the restored data, reports `schedule_error` and retries.
+- A rebuild failure keeps the restored data and reports `schedule_error` without rolling back or automatic retry.
 
 The import is executed in a transaction and commits before `schedule.rescheduleAll()` runs.
 
@@ -1342,7 +1342,7 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-015 | The licence is **AGPL-3.0-or-later**. The MVP is for personal use; public distribution follows the same licence. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | Share extraction prefers `EXTRA_TEXT`, falls back to decoded `EXTRA_HTML_TEXT`, takes the first `http(s)` URL, trims trailing punctuation and stops at 64 KiB. | FR-CAP-003 |
 | D-017 | Export validates the whole document, writes a temporary file, copies it to the chosen URI and deletes the temporary file; a failed temporary write leaves the destination untouched, a failed copy reports `export_error` and never claims success, and platform failures map to errors, with a direct-write fallback when no temporary file is available. | FR-BKP-001 |
-| D-018 | Import commits the restored data first and rebuilds alarms afterwards; a rebuild failure keeps the data and retries. | FR-BKP-005 |
+| D-018 | Import commits the restored data first and rebuilds alarms afterwards; a rebuild failure keeps the data and reports `schedule_error` without rolling back or automatic retry. | FR-BKP-005 |
 | D-019 | A corrupt item database shows a recovery screen with retry and a confirmed destructive delete; the corrupt file is kept until confirmation, and backup restore is the P1 recovery path. | FR-BKP-007 |
 | D-020 | The notification rationale is shown when the first reminder is created, before `POST_NOTIFICATIONS`; the channel is `reminders` at default importance, private on the lock screen, and no exact-alarm permission is requested. | FR-NOT-006 |
 | D-021 | The music-service allow-list is advisory: an unknown host requires explicit confirmation, and a navigation path only warns; neither is silently rejected or silently saved. | FR-CAP-007 |

@@ -95,7 +95,9 @@ docs/adr/0006-inexact-alarm-scheduling.md:docs/pt/adr/0006-inexact-alarm-schedul
 docs/adr/0007-calculation-zone.md:docs/pt/adr/0007-calculation-zone.md
 docs/adr/0008-agpl-licence.md:docs/pt/adr/0008-agpl-licence.md
 docs/adr/0009-visual-direction.md:docs/pt/adr/0009-visual-direction.md
-docs/adr/0010-module-layout.md:docs/pt/adr/0010-module-layout.md"
+docs/adr/0010-module-layout.md:docs/pt/adr/0010-module-layout.md
+docs/adr/0011-additive-backup-fields.md:docs/pt/adr/0011-additive-backup-fields.md
+docs/adr/0012-schedule-error-without-retry.md:docs/pt/adr/0012-schedule-error-without-retry.md"
 
 printf '%s\n' "$pairs" | while IFS=: read -r en pt; do
   [ -f "$en" ] || echo "missing English document: $en"

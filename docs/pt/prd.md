@@ -885,7 +885,7 @@ Um ficheiro inválido ou incompatível não deverá provocar a perda dos dados e
 **Critérios de aceitação:**
 - Uma falha a meio deixa os dados anteriores intactos.
 - Os dados restaurados são confirmados antes de os alarmes serem reconstruídos.
-- Uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente.
+- Uma falha na reconstrução mantém os dados restaurados e devolve `schedule_error` sem reverter nem repetir automaticamente.
 
 A importação é executada numa transação e confirma antes de `schedule.rescheduleAll()` correr.
 
@@ -1342,7 +1342,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-015 | A licença é **AGPL-3.0-or-later**. O MVP é de uso pessoal; a distribuição pública segue a mesma licença. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | A extração da partilha prefere `EXTRA_TEXT`, recorre ao `EXTRA_HTML_TEXT` descodificado, retira o primeiro URL `http(s)`, remove a pontuação final e para aos 64 KiB. | FR-CAP-003 |
 | D-017 | A exportação valida o documento inteiro, escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário; uma escrita falhada do temporário deixa o destino intacto, uma cópia falhada devolve `export_error` e nunca declara sucesso, e falhas da plataforma são mapeadas para erros, com escrita direta quando não há temporário. | FR-BKP-001 |
-| D-018 | A importação confirma primeiro os dados restaurados e só depois reconstrói os alarmes; uma falha na reconstrução mantém os dados e tenta novamente. | FR-BKP-005 |
+| D-018 | A importação confirma primeiro os dados restaurados e só depois reconstrói os alarmes; uma falha na reconstrução mantém os dados e devolve `schedule_error` sem reverter nem repetir automaticamente. | FR-BKP-005 |
 | D-019 | Uma base de dados de itens corrompida mostra um ecrã de recuperação com nova tentativa e eliminação destrutiva confirmada; o ficheiro é mantido até à confirmação, e restaurar um backup é o caminho de recuperação P1. | FR-BKP-007 |
 | D-020 | O racional da notificação é mostrado quando o primeiro lembrete é criado, antes de `POST_NOTIFICATIONS`; o canal é `reminders` com importância predefinida, privado no ecrã bloqueado, e não é pedida permissão de alarmes exatos. | FR-NOT-006 |
 | D-021 | A allow-list de serviços musicais é consultiva: um host desconhecido exige confirmação explícita, e um caminho de navegação apenas avisa; nada é rejeitado nem guardado em silêncio. | FR-CAP-007 |

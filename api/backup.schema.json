@@ -3,7 +3,7 @@
   "$id": "https://riffs.local/schemas/backup-1.json",
   "title": "Riffs backup",
   "type": "object",
-  "additionalProperties": false,
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "exportedAt",
@@ -66,7 +66,7 @@
     },
     "item": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "url",
@@ -128,7 +128,7 @@
     },
     "reminder": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "itemId",
         "zoneId",
@@ -182,7 +182,7 @@
     },
     "recurrenceRule": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "id",
         "frequency",
@@ -239,7 +239,7 @@
     },
     "preferences": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": true,
       "required": [
         "theme",
         "dateFormat",
