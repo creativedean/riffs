@@ -36,7 +36,7 @@ internal class AppContainer(
     val reminders = Reminders(database, items, clock)
     val createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
     val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
-    val backup = Backup(items, reminders, clock, fileGateway)
+    val backup = Backup(database, items, reminders, clock, fileGateway)
 
     // Alarms arrive with the scheduling milestone; until then an import has none to rebuild.
     val backupImport = BackupImport(database, items, reminders, clock, fileGateway, ScheduleRebuilder { })

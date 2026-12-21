@@ -9,15 +9,15 @@ import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CaptureResult
+import io.github.creativedean.riffs.capture.CreateReminder
+import io.github.creativedean.riffs.capture.CreateReminderResult
+import io.github.creativedean.riffs.capture.EditReminder
+import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
-import io.github.creativedean.riffs.capture.CreateReminder
-import io.github.creativedean.riffs.ui.create.CreateReminderResult
-import io.github.creativedean.riffs.capture.EditReminder
-import io.github.creativedean.riffs.ui.edit.EditReminderResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -380,7 +380,7 @@ class BackupImportTest {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()
             val resolver = org.robolectric.Shadows.shadowOf(context.contentResolver)
-            resolver.registerInputStreamSupplier(SOURCE.value.toUri()) { throw SecurityException("revoked") }
+            resolver.registerInputStreamSupplier(SOURCE) { throw SecurityException("revoked") }
             val gateway = AndroidFileGateway(context, context.cacheDir)
 
             val result =

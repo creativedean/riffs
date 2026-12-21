@@ -18,6 +18,7 @@ import io.github.creativedean.riffs.UuidV4
 import io.github.creativedean.riffs.awaitText
 import io.github.creativedean.riffs.backup.FileGateway
 import io.github.creativedean.riffs.backup.FileLocation
+import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.ui.detail.OpenOutcome
@@ -125,7 +126,10 @@ private const val APP_TEST_SDK = 35
 
 /** The backup has no screen yet, so these tests never reach a file. */
 private object NoFiles : FileGateway {
-    override fun read(source: FileLocation): ByteArray? = null
+    override fun read(
+        source: FileLocation,
+        limit: Int,
+    ): ReadOutcome = ReadOutcome.Failed
 
     override fun write(
         destination: FileLocation,
