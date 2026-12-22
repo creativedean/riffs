@@ -111,6 +111,7 @@ Tipos de transporte entre módulos: `ItemDraft` (`url`, `title?`, `notes?`), `Re
 
 - **Propósito:** calcular datas a partir de uma regra, sem tocar no armazenamento.
 - **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): LocalDateTime`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Forma da regra:** `RecurrenceRule(frequency: Daily | Weekly, interval, anchorLocalDate, anchorLocalTime)`. `next` é a primeira ocorrência estritamente depois de `after`, contada a partir da âncora e nunca de um resultado anterior; `isValid` aceita apenas `interval = 1` no MVP. `regularAt` chega com a issue que precisar dele (adiar e reconstruir). `RecurrenceChoice` (`None | Daily | Weekly`) é o que o SCR-004 oferece e constrói a regra a partir da primeira ocorrência; a seção não guarda estado e a persistência da regra chega com a sua própria issue.
 - **Possui:** nada persistido.
 - **Depende de:** `java.time`.
 - **Esconde:** aritmética diária e semanal, o dia-âncora mensal (P1), a hora inexistente na primavera e a ambígua no outono, mudanças de fuso.

@@ -111,6 +111,7 @@ Transport types between modules: `ItemDraft` (`url`, `title?`, `notes?`), `Recur
 
 - **Purpose:** calculate dates from a rule, without touching storage.
 - **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): LocalDateTime`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Rule shape:** `RecurrenceRule(frequency: Daily | Weekly, interval, anchorLocalDate, anchorLocalTime)`. `next` is the first occurrence strictly after `after`, counted from the anchor and never from a previous result; `isValid` accepts only `interval = 1` in the MVP. `regularAt` arrives with the issue that needs it (postpone and rebuild). `RecurrenceChoice` (`None | Daily | Weekly`) is what SCR-004 offers and builds the rule from the first occurrence; the section holds no state and persisting the rule arrives with its own issue.
 - **Owns:** nothing persisted.
 - **Depends on:** `java.time`.
 - **Hides:** daily and weekly arithmetic, the monthly anchor day (P1), the non-existent hour in spring and the ambiguous one in autumn, time zone changes.
