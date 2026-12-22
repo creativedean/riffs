@@ -49,7 +49,13 @@ internal fun EditReminderRoute(
     EditReminderScreen(
         uiState = state,
         onRetry = viewModel::retry,
-        form = FormCallbacks(viewModel::onLinkChange, viewModel::onDateChange, viewModel::onTimeChange),
+        form =
+            FormCallbacks(
+                viewModel::onLinkChange,
+                viewModel::onDateChange,
+                viewModel::onTimeChange,
+                viewModel::onRecurrenceChange,
+            ),
         submit =
             SubmitCallbacks(
                 viewModel::save,

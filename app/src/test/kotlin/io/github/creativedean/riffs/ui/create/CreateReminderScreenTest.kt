@@ -2,16 +2,19 @@
 
 package io.github.creativedean.riffs.ui.create
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ScheduleError
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +40,13 @@ class CreateReminderScreenTest {
         compose.setContent {
             CreateReminderScreen(
                 uiState = state,
-                form = FormCallbacks({ typed += it }, { calls += "date" }, { calls += "time" }),
+                form =
+                    FormCallbacks(
+                        { typed += it },
+                        { calls += "date" },
+                        { calls += "time" },
+                        { calls += "repeat:$it" },
+                    ),
                 submit =
                     SubmitCallbacks(
                         onSave = { calls += "save" },
@@ -67,6 +76,24 @@ class CreateReminderScreenTest {
         compose.onNodeWithText(text(R.string.save)).performClick()
 
         assertThat(calls).containsExactly("save")
+    }
+
+    @Test
+    fun the_form_offers_the_repeat_choice_and_reports_the_pick() {
+        show(filled)
+
+        compose.onNodeWithText(text(R.string.field_repeat)).assertExists()
+        compose.onNodeWithText(text(R.string.recurrence_none)).assertIsSelected()
+        compose.onNodeWithText(text(R.string.recurrence_weekly)).performScrollTo().performClick()
+
+        assertThat(calls).containsExactly("repeat:WEEKLY")
+    }
+
+    @Test
+    fun the_stored_repeat_choice_is_the_selected_one() {
+        show(filled.copy(recurrence = RecurrenceChoice.DAILY))
+
+        compose.onNodeWithText(text(R.string.recurrence_daily)).assertIsSelected()
     }
 
     @Test

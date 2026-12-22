@@ -62,4 +62,13 @@
     <string name="delete_body">Este lembrete e a ocorrência efetiva serão removidos. Esta ação não pode ser desfeita.</string>
     <string name="delete_keep">Manter lembrete</string>
     <string name="delete_error">Não foi possível eliminar o lembrete. Tenta novamente.</string>
+
+    <!-- Recurrence (SCR-004). Keys and text follow docs/ui-copy.md. -->
+    <string name="field_repeat">Repetir</string>
+    <string name="recurrence_none">Não repetir</string>
+    <string name="recurrence_daily">Todos os dias</string>
+    <string name="recurrence_weekly">Todas as semanas</string>
+    <string name="recurrence_none_summary">Não se repete.</string>
+    <string name="recurrence_daily_summary">Repetir todos os dias.</string>
+    <string name="recurrence_weekly_summary">Repetir todas as semanas.</string>
 </resources>

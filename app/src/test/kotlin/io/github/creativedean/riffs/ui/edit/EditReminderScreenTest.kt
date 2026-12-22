@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
@@ -36,7 +37,13 @@ class EditReminderScreenTest {
             EditReminderScreen(
                 uiState = state,
                 onRetry = { calls += "retry" },
-                form = FormCallbacks({ calls += "link" }, { calls += "date" }, { calls += "time" }),
+                form =
+                    FormCallbacks(
+                        { calls += "link" },
+                        { calls += "date" },
+                        { calls += "time" },
+                        { calls += "repeat" },
+                    ),
                 submit =
                     SubmitCallbacks(
                         onSave = { calls += "save" },
@@ -68,6 +75,16 @@ class EditReminderScreenTest {
         compose.onNodeWithText(text(R.string.edit_title)).assertExists()
         compose.onNodeWithText("https://open.spotify.com/track/1").assertExists()
         compose.onNodeWithText("18:30").assertExists()
+    }
+
+    @Test
+    fun the_edit_form_offers_the_repeat_choice_too() {
+        show(ready)
+
+        compose.onNodeWithText(text(R.string.field_repeat)).assertExists()
+        compose.onNodeWithText(text(R.string.recurrence_daily)).performScrollTo().performClick()
+
+        assertThat(calls).containsExactly("repeat")
     }
 
     @Test

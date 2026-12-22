@@ -11,6 +11,7 @@ import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -253,6 +254,15 @@ class CreateReminderViewModelTest {
 
             assertThat(viewModel.uiState.value.storageFailed).isFalse()
         }
+
+    @Test
+    fun the_repeat_choice_starts_as_not_repeating_and_follows_the_pick() {
+        assertThat(viewModel.uiState.value.recurrence).isEqualTo(RecurrenceChoice.NONE)
+
+        viewModel.onRecurrenceChange(RecurrenceChoice.WEEKLY)
+
+        assertThat(viewModel.uiState.value.recurrence).isEqualTo(RecurrenceChoice.WEEKLY)
+    }
 
     @Test
     fun the_created_item_is_consumed_once_the_screen_has_navigated() =

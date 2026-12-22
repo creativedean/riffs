@@ -110,7 +110,8 @@ Tipos de transporte entre módulos: `ItemDraft` (`url`, `title?`, `notes?`), `Re
 ### `recurrence`
 
 - **Propósito:** calcular datas a partir de uma regra, sem tocar no armazenamento.
-- **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): LocalDateTime`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Interface:** `next(rule, after: LocalDateTime, zone: ZoneId): Result<LocalDateTime>`, `regularAt(rule, at: LocalDateTime, zone: ZoneId): LocalDateTime`, `isValid(rule): Boolean`.
+- **Forma da regra:** `RecurrenceRule(frequency: DAILY | WEEKLY, interval, anchorLocalDate, anchorLocalTime)`. `next` é a primeira ocorrência estritamente depois de `after`, contada a partir da âncora e nunca de um resultado anterior; `isValid` aceita apenas `interval = 1` no MVP, e `next` devolve uma falha (`InvalidRecurrenceRule`) para qualquer outra regra, sem lançar exceção nem entrar em laço. Uma hora inexistente na primavera passa para o primeiro horário válido depois da lacuna (02:00 em Europe/Lisbon). `regularAt` chega com a issue que precisar dele (adiar e reconstruir). `RecurrenceChoice` (`NONE | DAILY | WEEKLY`) é o que o SCR-004 oferece e constrói a regra a partir da primeira ocorrência; a seção é um grupo de rádio embutido nos formulários de criar e editar (CMP-011), não guarda estado, e a persistência da regra chega com a sua própria issue.
 - **Possui:** nada persistido.
 - **Depende de:** `java.time`.
 - **Esconde:** aritmética diária e semanal, o dia-âncora mensal (P1), a hora inexistente na primavera e a ambígua no outono, mudanças de fuso.

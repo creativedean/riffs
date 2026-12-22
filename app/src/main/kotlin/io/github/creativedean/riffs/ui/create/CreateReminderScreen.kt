@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.ui.recurrence.RecurrenceSection
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -58,7 +60,13 @@ internal fun CreateReminderRoute(
     }
     CreateReminderScreen(
         uiState = state,
-        form = FormCallbacks(viewModel::onLinkChange, viewModel::onDateChange, viewModel::onTimeChange),
+        form =
+            FormCallbacks(
+                viewModel::onLinkChange,
+                viewModel::onDateChange,
+                viewModel::onTimeChange,
+                viewModel::onRecurrenceChange,
+            ),
         submit =
             SubmitCallbacks(
                 viewModel::save,
@@ -76,6 +84,7 @@ internal class FormCallbacks(
     val onLinkChange: (String) -> Unit,
     val onDateChange: (LocalDate?) -> Unit,
     val onTimeChange: (LocalTime) -> Unit,
+    val onRecurrenceChange: (RecurrenceChoice) -> Unit,
 )
 
 /** What the action bar, the duplicate warning and the unknown-service dialog can ask for. */
@@ -124,6 +133,7 @@ internal fun CreateReminderScreen(
             }
             uiState.duplicateOf?.let { DuplicateWarning(it, submit.onOpenExisting, submit.onSaveAnyway) }
             ScheduleFields(uiState, form.onDateChange, form.onTimeChange)
+            RecurrenceSection(uiState.recurrence, form.onRecurrenceChange)
         }
     }
     uiState.unknownHost?.let { UnknownHostDialog(it, submit.onConfirmUnknownHost, submit.onDismissUnknownHost) }
