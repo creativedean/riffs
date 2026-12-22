@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.reminders
+
+import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemStatus
+import java.time.Clock
+import java.time.LocalDateTime
+
+/** The read-only questions the alarm schedule asks of the stored reminders (docs/ARCHITECTURE.md, `reminders`). */
+internal class ReminderEvents(
+    private val database: RiffsDatabase,
+    private val clock: Clock,
+) {
+    /**
+     * The earliest future local date at which an alarm must fire for [itemId], or null when there is
+     * none: a completed or unknown item, or a date that has already been reached. It never returns a
+     * date in the past, so a caller cannot reschedule in a loop (docs/ARCHITECTURE.md, `reminders`).
+     */
+    suspend fun nextEvent(itemId: String): LocalDateTime? =
+        database
+            .reminderDao()
+            .find(itemId)
+            ?.effectiveLocal
+            ?.takeIf { it.isAfter(LocalDateTime.now(clock)) }
+
+    /**
+     * What an alarm that fired for [occurrenceLocal] must present: the entry while that key is still
+     * the effective one of an active item, null once the item was deleted, completed or moved, so a
+     * stale alarm presents nothing (FR-NOT-008).
+     */
+    suspend fun onAlarm(
+        itemId: String,
+        occurrenceLocal: LocalDateTime,
+    ): AgendaEntry? =
+        database
+            .reminderDao()
+            .findEntry(itemId)
+            ?.takeIf { it.status == ItemStatus.ACTIVE && it.effectiveLocal == occurrenceLocal }
+}

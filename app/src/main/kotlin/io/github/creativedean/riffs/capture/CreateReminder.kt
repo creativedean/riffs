@@ -6,6 +6,8 @@ import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.AlarmSync
+import io.github.creativedean.riffs.schedule.SyncResult
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -16,6 +18,8 @@ internal sealed interface CreateReminderResult {
     data class Created(
         val itemId: String,
         val navigationWarning: Boolean,
+        /** The platform refused the alarm: the reminder is kept, but no notification is scheduled. */
+        val scheduleFailed: Boolean = false,
     ) : CreateReminderResult
 
     /** Nothing is stored; the screen shows [host] and asks again with `allowUnknownDomain = true`. */
@@ -48,6 +52,7 @@ internal class CreateReminder(
     private val schedule: FirstReminderSchedule,
     private val reminders: Reminders,
     private val clock: Clock,
+    private val alarms: AlarmSync,
 ) {
     private val duplicates = Duplicates(capture, reminders)
 
@@ -97,7 +102,11 @@ internal class CreateReminder(
     ): CreateReminderResult =
         try {
             val itemId = reminders.createWithItem(accepted.url, first, clock.zone)
-            CreateReminderResult.Created(itemId, accepted.navigationWarning)
+            CreateReminderResult.Created(
+                itemId,
+                accepted.navigationWarning,
+                scheduleFailed = alarms.sync(itemId) == SyncResult.Failed,
+            )
         } catch (_: StorageFailure) {
             CreateReminderResult.StorageFailed
         }

@@ -19,6 +19,7 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.RecordingSync
 import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,7 +70,7 @@ class EditReminderViewModelTest {
                     RiffsDatabase::class.java,
                 ).build()
         reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
-        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, RecordingSync())
     }
 
     @After

@@ -11,6 +11,8 @@ import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.RecordingSync
+import io.github.creativedean.riffs.schedule.SyncResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -32,6 +34,7 @@ class CreateReminderTest {
     private lateinit var database: RiffsDatabase
     private lateinit var reminders: Reminders
     private lateinit var createReminder: CreateReminder
+    private val sync = RecordingSync()
     private val zone = ZoneId.of("Europe/Lisbon")
     private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
 
@@ -44,7 +47,7 @@ class CreateReminderTest {
                     RiffsDatabase::class.java,
                 ).build()
         reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
-        createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+        createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, sync)
     }
 
     @After
@@ -64,6 +67,35 @@ class CreateReminderTest {
             assertThat(reminder.zoneId).isEqualTo(zone)
             assertThat(reminder.ruleId).isNull()
             assertThat(storedCount()).isEqualTo(1)
+        }
+
+    @Test
+    fun a_created_reminder_has_its_alarm_scheduled() =
+        runBlocking {
+            createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(sync.synced).containsExactly(ITEM_ID).inOrder()
+        }
+
+    @Test
+    fun a_refused_alarm_keeps_the_reminder_and_reports_the_failure() =
+        runBlocking {
+            sync.result = SyncResult.Failed
+
+            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(
+                result,
+            ).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false, scheduleFailed = true))
+            assertThat(storedCount()).isEqualTo(1)
+        }
+
+    @Test
+    fun a_rejected_form_schedules_nothing() =
+        runBlocking {
+            createReminder.create("not a link", FUTURE_DATE, FUTURE_TIME)
+
+            assertThat(sync.synced).isEmpty()
         }
 
     @Test

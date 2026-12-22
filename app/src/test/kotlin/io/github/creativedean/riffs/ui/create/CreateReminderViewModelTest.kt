@@ -15,6 +15,7 @@ import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.RecordingSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -63,7 +64,7 @@ class CreateReminderViewModelTest {
         val schedule = FirstReminderSchedule(clock)
         viewModel =
             CreateReminderViewModel(
-                createReminder = CreateReminder(Capture(), schedule, reminders, clock),
+                createReminder = CreateReminder(Capture(), schedule, reminders, clock, RecordingSync()),
                 schedule = schedule,
                 defaultReminderTime = LocalTime.parse("09:00"),
             )

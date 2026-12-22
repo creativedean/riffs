@@ -23,6 +23,9 @@ import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.notification.RecordingNotifier
+import io.github.creativedean.riffs.schedule.AlarmPorts
+import io.github.creativedean.riffs.schedule.InMemoryScheduler
 import io.github.creativedean.riffs.ui.detail.OpenOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,6 +48,8 @@ class RiffsAppTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val zone = ZoneId.of("Europe/Lisbon")
     private val opened = mutableListOf<String>()
+    private val scheduler = InMemoryScheduler()
+    private val notifier = RecordingNotifier()
     private val database =
         Room.inMemoryDatabaseBuilder(context, RiffsDatabase::class.java).build()
     private val container =
@@ -54,6 +59,7 @@ class RiffsAppTest {
             ids = UuidV4,
             contentOpener = { url -> opened.add(url).let { OpenOutcome.OPENED } },
             fileGateway = NoFiles,
+            alarmPorts = AlarmPorts(scheduler, notifier),
         )
 
     @After

@@ -71,4 +71,10 @@
     <string name="recurrence_none_summary">Não se repete.</string>
     <string name="recurrence_daily_summary">Repetir todos os dias.</string>
     <string name="recurrence_weekly_summary">Repetir todas as semanas.</string>
+
+    <!-- Notification. Keys and text follow docs/ui-copy.md. -->
+    <string name="channel_reminders_name">Lembretes</string>
+    <string name="channel_reminders_description">Avisos dos teus lembretes.</string>
+    <string name="notification_message">Está na hora de voltares a este conteúdo.</string>
+    <string name="notification_public">Tens um lembrete.</string>
 </resources>

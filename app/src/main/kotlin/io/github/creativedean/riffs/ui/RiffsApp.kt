@@ -133,7 +133,7 @@ private fun detailViewModel(
     savedStateHandle = arguments,
     observeDetail = container.reminders::observeDetail,
     opener = container.contentOpener,
-    deleter = { container.reminders.delete(it) },
+    deleter = { container.delete(it) },
     clock = container.clock,
 )
 

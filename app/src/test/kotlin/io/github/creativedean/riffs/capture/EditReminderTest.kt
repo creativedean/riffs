@@ -14,6 +14,8 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.RecordingSync
+import io.github.creativedean.riffs.schedule.SyncResult
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -34,6 +36,7 @@ class EditReminderTest {
     private lateinit var database: RiffsDatabase
     private lateinit var reminders: Reminders
     private lateinit var editReminder: EditReminder
+    private val sync = RecordingSync()
     private val zone = ZoneId.of("Europe/Lisbon")
     private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
 
@@ -46,7 +49,7 @@ class EditReminderTest {
                     RiffsDatabase::class.java,
                 ).build()
         reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
-        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+        editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, sync)
     }
 
     @After
@@ -65,6 +68,39 @@ class EditReminderTest {
             assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
                 .isEqualTo(LocalDateTime.parse("2026-12-24T21:30"))
             assertThat(database.reminderDao().readAll()).hasSize(1)
+        }
+
+    @Test
+    fun a_saved_edit_moves_the_alarm_of_the_same_item() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            editReminder.edit(ITEM_ID, SPOTIFY, LocalDate.parse("2026-12-24"), LocalTime.parse("21:30"))
+
+            assertThat(sync.synced).containsExactly(ITEM_ID).inOrder()
+        }
+
+    @Test
+    fun a_refused_alarm_keeps_the_edit_and_reports_the_failure() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+            sync.result = SyncResult.Failed
+
+            val result = editReminder.edit(ITEM_ID, SPOTIFY, LocalDate.parse("2026-12-24"), LocalTime.parse("21:30"))
+
+            assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false, scheduleFailed = true))
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-12-24T21:30"))
+        }
+
+    @Test
+    fun a_rejected_edit_leaves_the_alarm_alone() =
+        runBlocking {
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone)
+
+            editReminder.edit(ITEM_ID, "not a link", LocalDate.parse("2026-12-24"), LocalTime.parse("21:30"))
+
+            assertThat(sync.synced).isEmpty()
         }
 
     @Test

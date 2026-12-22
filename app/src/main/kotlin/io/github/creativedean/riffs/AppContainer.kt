@@ -12,8 +12,13 @@ import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.notification.Notifications
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.ReminderEvents
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.schedule.AlarmPorts
+import io.github.creativedean.riffs.schedule.Alarms
+import io.github.creativedean.riffs.schedule.AndroidAlarmScheduler
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
 import io.github.creativedean.riffs.ui.detail.AndroidContentOpener
 import io.github.creativedean.riffs.ui.detail.ContentOpener
@@ -31,30 +36,43 @@ internal class AppContainer(
     ids: IdGenerator,
     val contentOpener: ContentOpener,
     fileGateway: FileGateway,
+    alarmPorts: AlarmPorts,
 ) {
     val items = Items(database, clock, ids)
     val reminders = Reminders(database, items, clock)
-    val createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
-    val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock)
+    val alarms = Alarms(ReminderEvents(database, clock), alarmPorts)
+    val createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
+    val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
     val backup = Backup(database, items, reminders, clock, fileGateway)
 
-    // Alarms arrive with the scheduling milestone; until then an import has none to rebuild.
+    // Rebuilding every alarm after an import arrives with the recovery issue (#26).
     val backupImport = BackupImport(database, items, reminders, clock, fileGateway, ScheduleRebuilder { })
 
     /** The preferences module does not exist yet; its default is the one the backup already exports. */
     val defaultReminderTime: LocalTime = LocalTime.of(DEFAULT_HOUR, 0)
 
+    /** Deletes the item, then drops its alarm and its notification so neither outlives it (FR-MGT-005). */
+    suspend fun delete(itemId: String): Boolean =
+        reminders.delete(itemId).also { deleted -> if (deleted) alarms.cancel(itemId) }
+
     companion object {
         private const val DEFAULT_HOUR = 9
 
         /** The graph of the running application: the device clock and zone, and the file picker's gateway. */
-        fun create(context: Context): AppContainer =
-            AppContainer(
+        fun create(context: Context): AppContainer {
+            val clock = Clock.systemDefaultZone()
+            return AppContainer(
                 database = RiffsDatabase.open(context),
-                clock = Clock.systemDefaultZone(),
+                clock = clock,
                 ids = UuidV4,
                 contentOpener = AndroidContentOpener(context.applicationContext),
                 fileGateway = AndroidFileGateway(context.applicationContext, context.cacheDir),
+                alarmPorts =
+                    AlarmPorts(
+                        scheduler = AndroidAlarmScheduler(context.applicationContext, clock),
+                        notifier = Notifications(context.applicationContext),
+                    ),
             )
+        }
     }
 }
