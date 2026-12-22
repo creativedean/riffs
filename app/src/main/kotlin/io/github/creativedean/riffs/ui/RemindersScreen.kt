@@ -12,7 +12,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,7 +63,7 @@ internal fun RemindersContent(
         }
 
         is RemindersUiState.Content -> {
-            ReminderList(uiState.sections, onOpen, modifier)
+            ReminderList(uiState.sections, onOpen, onCreate, modifier)
         }
     }
 }
@@ -87,6 +89,24 @@ private fun Message(
 
 @Composable
 private fun ReminderList(
+    sections: List<ReminderSectionUi>,
+    onOpen: (itemId: String) -> Unit,
+    onCreate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The one primary action of the list (CMP-015); the empty list carries its own.
+    Scaffold(
+        modifier = modifier,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = onCreate) { Text(stringResource(R.string.create)) }
+        },
+    ) { padding ->
+        ReminderSections(sections, onOpen, Modifier.padding(padding))
+    }
+}
+
+@Composable
+private fun ReminderSections(
     sections: List<ReminderSectionUi>,
     onOpen: (itemId: String) -> Unit,
     modifier: Modifier = Modifier,

@@ -2,11 +2,13 @@
 
 package io.github.creativedean.riffs.ui.edit
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.capture.Capture
+import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
@@ -16,6 +18,7 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -75,7 +78,7 @@ class EditReminderViewModelTest {
     }
 
     private fun viewModel(itemId: String = ITEM_ID) =
-        EditReminderViewModel(itemId, editReminder, reminders, LocalTime.parse("09:00"))
+        EditReminderViewModel(arguments(itemId), editReminder, reminders, LocalTime.parse("09:00"))
 
     /** The form loads from Room on another thread, so wait for it before touching the form. */
     private suspend fun loaded(itemId: String = ITEM_ID): EditReminderViewModel =
@@ -281,7 +284,7 @@ class EditReminderViewModelTest {
             stored()
             val failing = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
             database.close()
-            val model = EditReminderViewModel(ITEM_ID, editReminder, failing, LocalTime.parse("09:00"))
+            val model = EditReminderViewModel(arguments(ITEM_ID), editReminder, failing, LocalTime.parse("09:00"))
 
             model.uiState.first { it.status != EditStatus.LOADING }
 
@@ -297,3 +300,5 @@ class EditReminderViewModelTest {
 }
 
 private const val EDIT_VIEW_MODEL_TEST_SDK = 35
+
+private fun arguments(itemId: String) = SavedStateHandle(mapOf(ITEM_ID_ARGUMENT to itemId))

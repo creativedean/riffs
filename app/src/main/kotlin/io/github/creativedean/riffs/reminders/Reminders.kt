@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.reminders
 
 import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.database.storageGuarded
 import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +27,7 @@ internal class Reminders(
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
     ): String =
-        database.withTransaction {
+        database.guardedTransaction {
             val now = clock.instant()
             val itemId =
                 items.insert(url).also { id ->
@@ -56,7 +57,7 @@ internal class Reminders(
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
     ): Boolean =
-        database.withTransaction {
+        database.guardedTransaction {
             val current = database.reminderDao().find(itemId)
             if (current == null || !items.updateUrl(itemId, url)) {
                 false
@@ -71,7 +72,7 @@ internal class Reminders(
     suspend fun find(itemId: String): ReminderEntity? = database.reminderDao().find(itemId)
 
     /** Every saved link, oldest first, for the duplicate comparison. */
-    suspend fun savedLinks(): List<ItemLink> = items.readLinks()
+    suspend fun savedLinks(): List<ItemLink> = storageGuarded { items.readLinks() }
 
     fun observeAll(): Flow<List<ReminderEntity>> = database.reminderDao().observeAll()
 
@@ -79,11 +80,15 @@ internal class Reminders(
     fun observeAgenda(): Flow<List<AgendaEntry>> = database.reminderDao().observeAgenda()
 
     /** The detail of one item; emits null when the item does not exist or is deleted. */
-    fun observeDetail(itemId: String): Flow<ReminderDetail?> = database.reminderDao().observeDetail(itemId)
+    fun observeDetail(itemId: String): Flow<ReminderDetail?> =
+        database
+            .reminderDao()
+            .observeDetail(itemId)
+            .storageGuarded()
 
     suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
-    suspend fun delete(itemId: String): Boolean = items.delete(itemId)
+    suspend fun delete(itemId: String): Boolean = storageGuarded { items.delete(itemId) }
 
     /**
      * Replaces the table with the restored rows, preserving the identifiers, the effective local
@@ -98,3 +103,7 @@ internal class Reminders(
     /** Read-only snapshot for the backup export; only the `backup` module calls it. */
     suspend fun readAll(): List<ReminderEntity> = database.reminderDao().readAll()
 }
+
+/** One transaction whose platform failure leaves as a [io.github.creativedean.riffs.database.StorageFailure]. */
+private suspend fun <T> RiffsDatabase.guardedTransaction(block: suspend () -> T): T =
+    storageGuarded { withTransaction(block) }

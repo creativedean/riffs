@@ -311,7 +311,7 @@ fun get(id: ItemId): Result<Item>
 
 ### 1.14 Android component security
 
-**Rule.** `android:exported` is declared explicitly on every component and is `true` only for the share activity; everything else is `false`. A `PendingIntent` uses `FLAG_IMMUTABLE`, or `FLAG_MUTABLE` only when a platform API requires it and the call site documents why. Permissions are the minimum (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); there is no `usesCleartextTraffic`, since there is no network. Intent extras are validated like any other input.
+**Rule.** `android:exported` is declared explicitly on every component and is `true` only for the launcher activity and the share activity; everything else is `false`. The launcher activity is exported because the system launches it, declares only the `MAIN`/`LAUNCHER` intent filter and reads no intent extras. A `PendingIntent` uses `FLAG_IMMUTABLE`, or `FLAG_MUTABLE` only when a platform API requires it and the call site documents why. Permissions are the minimum (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); there is no `usesCleartextTraffic`, since there is no network. Intent extras are validated like any other input.
 
 **Why.** An exported component or a mutable `PendingIntent` is an entry point another app can drive.
 

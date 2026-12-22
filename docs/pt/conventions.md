@@ -311,7 +311,7 @@ fun get(id: ItemId): Result<Item>
 
 ### 1.14 Segurança de componentes Android
 
-**Regra.** `android:exported` é declarado explicitamente em todos os componentes e é `true` apenas para a atividade de partilha; tudo o resto é `false`. Um `PendingIntent` usa `FLAG_IMMUTABLE`, ou `FLAG_MUTABLE` apenas quando uma API da plataforma o exige e o local da chamada documenta porquê. As permissões são o mínimo (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); não há `usesCleartextTraffic`, porque não há rede. Os extras de intents são validados como qualquer outra entrada.
+**Regra.** `android:exported` é declarado explicitamente em todos os componentes e é `true` apenas para a atividade de arranque (launcher) e a atividade de partilha; tudo o resto é `false`. A atividade de arranque é exportada porque o sistema a lança, declara apenas o filtro de intent `MAIN`/`LAUNCHER` e não lê extras de intents. Um `PendingIntent` usa `FLAG_IMMUTABLE`, ou `FLAG_MUTABLE` apenas quando uma API da plataforma o exige e o local da chamada documenta porquê. As permissões são o mínimo (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`); não há `usesCleartextTraffic`, porque não há rede. Os extras de intents são validados como qualquer outra entrada.
 
 **Porquê.** Um componente exportado ou um `PendingIntent` mutável é um ponto de entrada que outra aplicação pode conduzir.
 

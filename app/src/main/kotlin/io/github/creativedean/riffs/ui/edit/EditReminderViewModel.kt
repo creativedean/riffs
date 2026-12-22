@@ -2,12 +2,16 @@
 
 package io.github.creativedean.riffs.ui.edit
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.creativedean.riffs.capture.Confirmed
+import io.github.creativedean.riffs.capture.EditReminder
+import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.Reminders
-import io.github.creativedean.riffs.ui.create.Confirmed
+import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import io.github.creativedean.riffs.ui.create.CreateReminderUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,11 +46,12 @@ internal data class EditReminderUiState(
 )
 
 internal class EditReminderViewModel(
-    private val itemId: String,
+    savedStateHandle: SavedStateHandle,
     private val editReminder: EditReminder,
     private val reminders: Reminders,
     private val defaultReminderTime: LocalTime,
 ) : ViewModel() {
+    private val itemId: String = checkNotNull(savedStateHandle[ITEM_ID_ARGUMENT])
     private val mutableUiState = MutableStateFlow(EditReminderUiState())
     val uiState: StateFlow<EditReminderUiState> = mutableUiState.asStateFlow()
 
