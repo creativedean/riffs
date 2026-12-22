@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -91,7 +92,10 @@ private fun Screen(
 
         is Destination.Detail -> {
             ReminderDetailRoute(
-                viewModel = viewModel(factory = factory { detailViewModel(container, destination.itemId) }),
+                viewModel =
+                    viewModel(
+                        factory = factory { detailViewModel(container, argumentsOf(destination.itemId)) },
+                    ),
                 onEdit = { navigate(stack.push(Destination.Edit(destination.itemId))) },
                 onGone = { navigate(stack.without(destination.itemId)) },
             )
@@ -99,7 +103,7 @@ private fun Screen(
 
         is Destination.Edit -> {
             EditReminderRoute(
-                viewModel = viewModel(factory = factory { editViewModel(container, destination.itemId) }),
+                viewModel = viewModel(factory = factory { editViewModel(container, argumentsOf(destination.itemId)) }),
                 onSaved = { navigate(stack.pop()) },
                 onGone = { navigate(stack.without(destination.itemId)) },
                 onOpenExisting = { navigate(stack.push(Destination.Detail(it))) },
@@ -119,11 +123,15 @@ private fun createViewModel(container: AppContainer) =
         container.defaultReminderTime,
     )
 
+@Suppress("VisibleForTests")
+private fun argumentsOf(itemId: String) = SavedStateHandle(mapOf(ITEM_ID_ARGUMENT to itemId))
+
 private fun detailViewModel(
     container: AppContainer,
-    itemId: String,
+    arguments: SavedStateHandle,
 ) = ReminderDetailViewModel(
-    detail = container.reminders.observeDetail(itemId),
+    savedStateHandle = arguments,
+    observeDetail = container.reminders::observeDetail,
     opener = container.contentOpener,
     deleter = { container.reminders.delete(it) },
     clock = container.clock,
@@ -131,5 +139,5 @@ private fun detailViewModel(
 
 private fun editViewModel(
     container: AppContainer,
-    itemId: String,
-) = EditReminderViewModel(itemId, container.editReminder, container.reminders, container.defaultReminderTime)
+    arguments: SavedStateHandle,
+) = EditReminderViewModel(arguments, container.editReminder, container.reminders, container.defaultReminderTime)

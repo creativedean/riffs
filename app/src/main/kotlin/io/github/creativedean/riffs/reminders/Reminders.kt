@@ -72,7 +72,7 @@ internal class Reminders(
     suspend fun find(itemId: String): ReminderEntity? = database.reminderDao().find(itemId)
 
     /** Every saved link, oldest first, for the duplicate comparison. */
-    suspend fun savedLinks(): List<ItemLink> = items.readLinks()
+    suspend fun savedLinks(): List<ItemLink> = storageGuarded { items.readLinks() }
 
     fun observeAll(): Flow<List<ReminderEntity>> = database.reminderDao().observeAll()
 
@@ -80,11 +80,15 @@ internal class Reminders(
     fun observeAgenda(): Flow<List<AgendaEntry>> = database.reminderDao().observeAgenda()
 
     /** The detail of one item; emits null when the item does not exist or is deleted. */
-    fun observeDetail(itemId: String): Flow<ReminderDetail?> = database.reminderDao().observeDetail(itemId)
+    fun observeDetail(itemId: String): Flow<ReminderDetail?> =
+        database
+            .reminderDao()
+            .observeDetail(itemId)
+            .storageGuarded()
 
     suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
-    suspend fun delete(itemId: String): Boolean = items.delete(itemId)
+    suspend fun delete(itemId: String): Boolean = storageGuarded { items.delete(itemId) }
 
     /**
      * Replaces the table with the restored rows, preserving the identifiers, the effective local

@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -119,6 +121,43 @@ class RiffsAppTest {
         compose.onNodeWithText(text(R.string.create)).performClick()
 
         await(text(R.string.field_link))
+    }
+
+    @Test
+    fun saving_a_new_reminder_opens_its_detail() {
+        compose.setContent { RiffsApp(container) }
+
+        await(text(R.string.empty_title))
+        compose.onNodeWithText(text(R.string.create)).performClick()
+        await(text(R.string.field_link))
+        compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/2")
+        compose.onNodeWithText(text(R.string.field_date)).performClick()
+        await(text(R.string.ok))
+        compose.onNodeWithText(text(R.string.ok)).performClick()
+        compose.onNodeWithText(text(R.string.save)).performClick()
+
+        await(text(R.string.label_next_occurrence))
+        compose.onNodeWithText("https://open.spotify.com/track/2").assertExists()
+    }
+
+    @Test
+    fun saving_an_edit_returns_to_the_detail_with_the_new_link() {
+        seed("https://open.spotify.com/track/1")
+        compose.setContent { RiffsApp(container) }
+
+        await("https://open.spotify.com/track/1")
+        compose.onNodeWithText("https://open.spotify.com/track/1").performClick()
+        await(text(R.string.edit))
+        compose.onNodeWithText(text(R.string.edit)).performScrollTo().performClick()
+        await(text(R.string.edit_title))
+        compose
+            .onNodeWithText(
+                "https://open.spotify.com/track/1",
+            ).performTextReplacement("https://open.spotify.com/track/3")
+        compose.onNodeWithText(text(R.string.save_changes)).performClick()
+
+        await(text(R.string.label_next_occurrence))
+        compose.onNodeWithText("https://open.spotify.com/track/3").assertExists()
     }
 }
 

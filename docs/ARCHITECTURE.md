@@ -58,7 +58,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 - **Purpose:** turn shared or typed text into a validated link, check the supported-service list and detect an equivalent link already stored, on creation and on edit.
 - **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` or `Rejected(urlError)`.
 - **Owns:** nothing persisted.
-- **Depends on:** `reminders` to look for duplicates (`items` stays behind it).
+- **Depends on:** `reminders` to look for duplicates and to store the use cases' writes, `items` for the item status the use cases read, and `database` for `StorageFailure`.
 - **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
 - **Status:** the manual create screen uses `Accepted(url, navigationWarning)`; the duplicate warning is not part of `Accepted`: `Capture.isSameLink` holds the comparison and `Duplicates.find(url, excludingItemId)` reads the saved links through `reminders` (`items` stays behind it), so create and edit warn alike and an edit never matches its own item. The empty Link field is reported as `link_required` by the form, not by `capture`. The use cases behind the forms (`CreateReminder`, `EditReminder`, the form check) live in this package, free of `android.*` UI types; the view models only call them.
 

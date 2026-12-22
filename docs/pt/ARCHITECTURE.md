@@ -58,7 +58,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 - **Propósito:** transformar texto partilhado ou escrito num link validado e detetar um link equivalente já guardado, na criação e na edição.
 - **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` ou `Rejected(urlError)`.
 - **Possui:** nada persistido.
-- **Depende de:** `reminders` para procurar duplicados (`items` fica por trás).
+- **Depende de:** `reminders` para procurar duplicados e gravar o que os casos de uso escrevem, `items` para o estado do item que os casos de uso leem, e `database` para `StorageFailure`.
 - **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
 - **Estado:** o ecrã manual de criação usa `Accepted(url, navigationWarning)`; o aviso de duplicado não faz parte de `Accepted`: `Capture.isSameLink` guarda a comparação e `Duplicates.find(url, excludingItemId)` lê as ligações guardadas através de `reminders` (`items` fica por trás), pelo que criar e editar avisam da mesma forma e uma edição nunca coincide com o próprio item. O campo Link vazio é reportado como `link_required` pelo formulário, não por `capture`. Os casos de uso por trás dos formulários (`CreateReminder`, `EditReminder`, a verificação do formulário) vivem neste pacote, sem tipos de UI do `android.*`; os view models apenas os chamam.
 

@@ -2,11 +2,13 @@
 
 package io.github.creativedean.riffs.ui.detail
 
+import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.ui.AdjustableClock
+import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,7 +83,10 @@ class ReminderDetailViewModelTest {
         savedAt = Instant.parse("2026-11-10T09:15:00Z"),
     )
 
-    private fun viewModel(detail: Flow<ReminderDetail?>) = ReminderDetailViewModel(detail, opener, deleter, clock)
+    private fun viewModel(detail: Flow<ReminderDetail?>) =
+        ReminderDetailViewModel(arguments("item-1"), {
+            detail
+        }, opener, deleter, clock)
 
     private fun TestScope.content(viewModel: ReminderDetailViewModel): ReminderDetailUi {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -126,7 +131,14 @@ class ReminderDetailViewModelTest {
             val adjustable = AdjustableClock(Instant.parse("2026-11-20T18:00:00Z"), zone)
             val ticks = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
             val viewModel =
-                ReminderDetailViewModel(MutableStateFlow(detail()), opener, deleter, adjustable, ticks)
+                ReminderDetailViewModel(
+                    arguments("item-1"),
+                    { MutableStateFlow(detail()) },
+                    opener,
+                    deleter,
+                    adjustable,
+                    ticks,
+                )
             content(viewModel)
             assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.state)
                 .isEqualTo(OccurrenceState.PENDING)
@@ -145,7 +157,9 @@ class ReminderDetailViewModelTest {
             val ticks = MutableSharedFlow<Unit>(replay = 1).also { it.tryEmit(Unit) }
             outcome = OpenOutcome.FAILED
             val viewModel =
-                ReminderDetailViewModel(MutableStateFlow(detail(postponed = true)), opener, deleter, adjustable, ticks)
+                ReminderDetailViewModel(arguments("item-1"), {
+                    MutableStateFlow(detail(postponed = true))
+                }, opener, deleter, adjustable, ticks)
             content(viewModel)
             viewModel.openContent()
 
@@ -419,3 +433,5 @@ class ReminderDetailViewModelTest {
             assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
         }
 }
+
+private fun arguments(itemId: String) = SavedStateHandle(mapOf(ITEM_ID_ARGUMENT to itemId))

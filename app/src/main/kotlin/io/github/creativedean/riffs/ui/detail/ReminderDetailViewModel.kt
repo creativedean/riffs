@@ -2,10 +2,12 @@
 
 package io.github.creativedean.riffs.ui.detail
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.occurrenceState
+import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import io.github.creativedean.riffs.ui.minuteTicks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +32,8 @@ import java.time.LocalDateTime
  * overdue.
  */
 internal class ReminderDetailViewModel(
-    detail: Flow<ReminderDetail?>,
+    savedStateHandle: SavedStateHandle,
+    observeDetail: (String) -> Flow<ReminderDetail?>,
     private val opener: ContentOpener,
     private val deleter: ReminderDeleter,
     private val clock: Clock,
@@ -41,7 +44,11 @@ internal class ReminderDetailViewModel(
     private val deletion = MutableStateFlow(DeletionState.IDLE)
 
     val uiState: StateFlow<ReminderDetailUiState> =
-        combine(storedDetail(detail, ticks), failedUrl, deletion) { state, failedUrl, deletion ->
+        combine(
+            storedDetail(observeDetail(checkNotNull(savedStateHandle[ITEM_ID_ARGUMENT])), ticks),
+            failedUrl,
+            deletion,
+        ) { state, failedUrl, deletion ->
             if (state is ReminderDetailUiState.Content) {
                 ReminderDetailUiState.Content(
                     state.detail.copy(openFailed = failedUrl == state.detail.url, deletion = deletion),

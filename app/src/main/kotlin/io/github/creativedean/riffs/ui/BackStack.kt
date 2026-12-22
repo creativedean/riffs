@@ -83,3 +83,6 @@ internal data class BackStack(
             }
     }
 }
+
+/** The `SavedStateHandle` key under which a screen receives the id of the reminder it shows. */
+internal const val ITEM_ID_ARGUMENT = "itemId"
