@@ -13,26 +13,26 @@ class RecurrenceChoiceTest {
 
     @Test
     fun not_repeating_is_no_rule_at_all() {
-        assertThat(RecurrenceChoice.None.toRule(date, time)).isNull()
-        assertThat(RecurrenceChoice.of(null)).isEqualTo(RecurrenceChoice.None)
+        assertThat(RecurrenceChoice.NONE.toRule(date, time)).isNull()
+        assertThat(RecurrenceChoice.of(null)).isEqualTo(RecurrenceChoice.NONE)
     }
 
     @Test
     fun daily_and_weekly_build_a_rule_anchored_on_the_first_occurrence() {
-        assertThat(RecurrenceChoice.Daily.toRule(date, time))
-            .isEqualTo(RecurrenceRule(Frequency.Daily, 1, date, time))
-        assertThat(RecurrenceChoice.Weekly.toRule(date, time))
-            .isEqualTo(RecurrenceRule(Frequency.Weekly, 1, date, time))
+        assertThat(RecurrenceChoice.DAILY.toRule(date, time))
+            .isEqualTo(RecurrenceRule(Frequency.DAILY, 1, date, time))
+        assertThat(RecurrenceChoice.WEEKLY.toRule(date, time))
+            .isEqualTo(RecurrenceRule(Frequency.WEEKLY, 1, date, time))
     }
 
     @Test
     fun a_rule_maps_back_to_its_choice() {
         assertThat(
-            RecurrenceChoice.of(RecurrenceRule(Frequency.Daily, 1, date, time)),
-        ).isEqualTo(RecurrenceChoice.Daily)
+            RecurrenceChoice.of(RecurrenceRule(Frequency.DAILY, 1, date, time)),
+        ).isEqualTo(RecurrenceChoice.DAILY)
         assertThat(
-            RecurrenceChoice.of(RecurrenceRule(Frequency.Weekly, 1, date, time)),
-        ).isEqualTo(RecurrenceChoice.Weekly)
+            RecurrenceChoice.of(RecurrenceRule(Frequency.WEEKLY, 1, date, time)),
+        ).isEqualTo(RecurrenceChoice.WEEKLY)
     }
 
     @Test

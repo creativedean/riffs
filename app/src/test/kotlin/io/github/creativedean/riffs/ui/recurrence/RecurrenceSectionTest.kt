@@ -28,9 +28,9 @@ internal class RecurrenceSectionTest {
     private fun text(id: Int): String =
         ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
 
-    private var choice by mutableStateOf(RecurrenceChoice.None)
+    private var choice by mutableStateOf(RecurrenceChoice.NONE)
 
-    private fun show(initial: RecurrenceChoice = RecurrenceChoice.None) {
+    private fun show(initial: RecurrenceChoice = RecurrenceChoice.NONE) {
         choice = initial
         compose.setContent { RecurrenceSection(choice = choice, onChoice = { choice = it }) }
     }
@@ -47,7 +47,7 @@ internal class RecurrenceSectionTest {
         show()
         compose.onNodeWithText(text(R.string.recurrence_weekly)).performClick()
 
-        assertThat(choice).isEqualTo(RecurrenceChoice.Weekly)
+        assertThat(choice).isEqualTo(RecurrenceChoice.WEEKLY)
         compose.onNodeWithText(text(R.string.recurrence_weekly)).assertIsSelected()
         compose.onNodeWithText(text(R.string.recurrence_weekly_summary)).assertExists()
     }
@@ -65,7 +65,7 @@ internal class RecurrenceSectionTest {
     @Test
     fun monthly_and_custom_are_not_offered_in_the_mvp() {
         show()
-        assertThat(RecurrenceChoice.entries.map { it.name }).containsExactly("None", "Daily", "Weekly")
+        assertThat(RecurrenceChoice.entries.map { it.name }).containsExactly("NONE", "DAILY", "WEEKLY")
     }
 }
 

@@ -16,18 +16,18 @@ class RecurrenceTest {
     private fun daily(
         date: String = "2026-11-15",
         time: String = "09:00",
-    ) = RecurrenceRule(Frequency.Daily, 1, LocalDate.parse(date), LocalTime.parse(time))
+    ) = RecurrenceRule(Frequency.DAILY, 1, LocalDate.parse(date), LocalTime.parse(time))
 
     private fun weekly(
         date: String = "2026-11-15",
         time: String = "09:00",
-    ) = RecurrenceRule(Frequency.Weekly, 1, LocalDate.parse(date), LocalTime.parse(time))
+    ) = RecurrenceRule(Frequency.WEEKLY, 1, LocalDate.parse(date), LocalTime.parse(time))
 
     private fun next(
         rule: RecurrenceRule,
         after: String,
         zone: ZoneId = lisbon,
-    ) = recurrence.next(rule, LocalDateTime.parse(after), zone).toString()
+    ) = recurrence.next(rule, LocalDateTime.parse(after), zone).getOrThrow().toString()
 
     @Test
     fun daily_next_is_the_following_day_at_the_same_local_time() {
@@ -85,23 +85,23 @@ class RecurrenceTest {
 
     @Test
     fun spring_a_non_existent_hour_moves_to_the_first_valid_hour_after_it() {
-        // Lisbon skips 01:00-02:00 on 2027-03-28 (clocks go from 01:00 to 02:00).
+        // Lisbon skips 01:00-02:00 on 2027-03-28 (clocks go from 01:00 to 02:00); 02:00 is the first valid hour.
         val rule = daily("2027-03-01", "01:30")
-        assertThat(next(rule, "2027-03-27T01:30")).isEqualTo("2027-03-28T02:30")
+        assertThat(next(rule, "2027-03-27T01:30")).isEqualTo("2027-03-28T02:00")
     }
 
     @Test
     fun spring_the_moved_occurrence_does_not_repeat_nor_shift_the_following_day() {
         val rule = daily("2027-03-01", "01:30")
-        assertThat(next(rule, "2027-03-28T02:30")).isEqualTo("2027-03-29T01:30")
+        assertThat(next(rule, "2027-03-28T02:00")).isEqualTo("2027-03-29T01:30")
     }
 
     @Test
     fun spring_a_weekly_rule_on_the_skipped_hour_still_returns_one_occurrence() {
         // 2027-03-28 is a Sunday.
         val rule = weekly("2027-03-21", "01:30")
-        assertThat(next(rule, "2027-03-21T01:30")).isEqualTo("2027-03-28T02:30")
-        assertThat(next(rule, "2027-03-28T02:30")).isEqualTo("2027-04-04T01:30")
+        assertThat(next(rule, "2027-03-21T01:30")).isEqualTo("2027-03-28T02:00")
+        assertThat(next(rule, "2027-03-28T02:00")).isEqualTo("2027-04-04T01:30")
     }
 
     @Test
@@ -117,7 +117,7 @@ class RecurrenceTest {
         val rule = daily()
         var at = LocalDateTime.parse("2026-11-15T09:00")
         repeat(400) {
-            val following = recurrence.next(rule, at, lisbon)
+            val following = recurrence.next(rule, at, lisbon).getOrThrow()
             assertThat(following).isGreaterThan(at)
             assertThat(following).isLessThan(at.plusDays(2))
             at = following
@@ -134,5 +134,33 @@ class RecurrenceTest {
     fun an_interval_other_than_one_is_invalid_in_the_mvp() {
         assertThat(recurrence.isValid(daily().copy(interval = 2))).isFalse()
         assertThat(recurrence.isValid(weekly().copy(interval = 0))).isFalse()
+    }
+
+    @Test
+    fun spring_a_gap_hour_in_another_zone_moves_to_the_end_of_that_gap() {
+        // New York skips 02:00-03:00 on 2027-03-14; 02:30 does not exist and 03:00 is the first valid time.
+        val newYork = ZoneId.of("America/New_York")
+        val rule = daily("2027-03-01", "02:30")
+        assertThat(next(rule, "2027-03-13T02:30", newYork)).isEqualTo("2027-03-14T03:00")
+    }
+
+    @Test
+    fun a_zero_interval_is_rejected_without_throwing() {
+        val result = recurrence.next(daily().copy(interval = 0), LocalDateTime.parse("2026-11-15T09:00"), lisbon)
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()).isInstanceOf(InvalidRecurrenceRule::class.java)
+    }
+
+    @Test
+    fun a_negative_interval_is_rejected_instead_of_looping() {
+        val result = recurrence.next(weekly().copy(interval = -1), LocalDateTime.parse("2026-11-15T09:00"), lisbon)
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()).isInstanceOf(InvalidRecurrenceRule::class.java)
+    }
+
+    @Test
+    fun an_interval_above_one_is_rejected_by_next_too() {
+        val result = recurrence.next(daily().copy(interval = 2), LocalDateTime.parse("2026-11-15T09:00"), lisbon)
+        assertThat(result.isFailure).isTrue()
     }
 }

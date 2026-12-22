@@ -8,6 +8,7 @@ import io.github.creativedean.riffs.capture.Confirmed
 import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.CreateReminderResult
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,8 @@ internal data class CreateReminderUiState(
     val link: String = "",
     val date: LocalDate? = null,
     val time: LocalTime = LocalTime.MIDNIGHT,
+    /** SCR-004: held with the form; storing the rule arrives with its own change. */
+    val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
     val linkError: UrlError? = null,
     val scheduleError: ScheduleError? = null,
     /** Non-blocking: the link is a home, feed, search or results page. */
@@ -66,6 +69,8 @@ internal class CreateReminderViewModel(
 
     fun onTimeChange(time: LocalTime) =
         mutableUiState.update { it.copy(time = time, scheduleError = null, storageFailed = false) }
+
+    fun onRecurrenceChange(choice: RecurrenceChoice) = mutableUiState.update { it.copy(recurrence = choice) }
 
     /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
     fun save() = if (mutableUiState.value.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)

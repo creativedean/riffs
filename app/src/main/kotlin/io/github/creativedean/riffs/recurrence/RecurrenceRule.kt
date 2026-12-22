@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** The repeat cadence of a rule. Monthly and custom intervals are P1 and do not exist yet. */
-internal enum class Frequency { Daily, Weekly }
+internal enum class Frequency { DAILY, WEEKLY }
 
 /**
  * A recurrence rule as the calculation sees it (docs/data-model.md §2): the cadence, the interval and the

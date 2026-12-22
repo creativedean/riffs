@@ -9,6 +9,7 @@ import io.github.creativedean.riffs.capture.Confirmed
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
@@ -89,6 +90,8 @@ internal class EditReminderViewModel(
 
     fun onDateChange(date: LocalDate?) =
         mutableUiState.updateForm { it.copy(date = date, scheduleError = null, storageFailed = false) }
+
+    fun onRecurrenceChange(choice: RecurrenceChoice) = mutableUiState.updateForm { it.copy(recurrence = choice) }
 
     fun onTimeChange(time: LocalTime) =
         mutableUiState.updateForm {

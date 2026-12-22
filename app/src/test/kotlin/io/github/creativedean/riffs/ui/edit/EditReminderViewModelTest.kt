@@ -14,6 +14,7 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
@@ -104,6 +105,17 @@ class EditReminderViewModelTest {
     fun an_item_that_does_not_exist_leaves_the_screen() =
         runBlocking {
             assertThat(loaded("missing").uiState.value.status).isEqualTo(EditStatus.GONE)
+        }
+
+    @Test
+    fun the_repeat_choice_follows_the_pick() =
+        runBlocking {
+            stored()
+            val model = loaded()
+
+            model.onRecurrenceChange(RecurrenceChoice.DAILY)
+
+            assertThat(model.uiState.value.form.recurrence).isEqualTo(RecurrenceChoice.DAILY)
         }
 
     @Test
