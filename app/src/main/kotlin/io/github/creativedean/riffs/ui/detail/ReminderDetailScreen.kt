@@ -55,10 +55,9 @@ internal fun ReminderDetailRoute(
             ReminderDetailActions(
                 onOpenContent = viewModel::openContent,
                 onRetry = viewModel::retry,
+                onRetrySchedule = viewModel::retrySchedule,
                 onEdit = onEdit,
-                onRequestDelete = viewModel::requestDelete,
-                onDismissDelete = viewModel::dismissDelete,
-                onConfirmDelete = viewModel::confirmDelete,
+                delete = DeleteActions(viewModel::requestDelete, viewModel::dismissDelete, viewModel::confirmDelete),
             )
         }
     ReminderDetailContent(state, actions, modifier)
@@ -82,7 +81,7 @@ internal fun ReminderDetailContent(
         is ReminderDetailUiState.Content -> {
             Facts(uiState.detail, actions, modifier)
             if (uiState.detail.deletion == DeletionState.CONFIRMING) {
-                DeleteConfirmation(uiState.detail.title, actions.onDismissDelete, actions.onConfirmDelete)
+                DeleteConfirmation(uiState.detail.title, actions.delete.onDismiss, actions.delete.onConfirm)
             }
         }
     }
@@ -119,6 +118,7 @@ private fun Facts(
         HorizontalDivider()
         detail.effectiveLocal?.let { Fact(R.string.label_next_occurrence, it.format(DATE_LINE)) }
         Fact(R.string.label_state, stateText(detail.state))
+        ScheduleNotice(detail.schedule, actions.onRetrySchedule)
         detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
         Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
         HorizontalDivider()
@@ -133,7 +133,7 @@ private fun Facts(
         HorizontalDivider()
         // Outlined, never filled: the destructive action must not look like the primary one.
         OutlinedButton(
-            onClick = actions.onRequestDelete,
+            onClick = actions.delete.onRequest,
             enabled = detail.deletion != DeletionState.DELETING,
             modifier = Modifier.heightIn(min = 48.dp),
         ) {

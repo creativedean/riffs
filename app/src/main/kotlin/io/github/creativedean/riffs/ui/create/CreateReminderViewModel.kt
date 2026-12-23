@@ -41,12 +41,15 @@ internal data class CreateReminderUiState(
     val storageFailed: Boolean = false,
     /** Set once the reminder is stored; the screen opens the detail, then calls `onCreatedHandled`. */
     val createdItemId: String? = null,
+    /** The first reminder was stored with notifications off: explain and ask before leaving the form. */
+    val askNotifications: Boolean = false,
 )
 
 internal class CreateReminderViewModel(
     private val createReminder: CreateReminder,
     schedule: FirstReminderSchedule,
     defaultReminderTime: LocalTime,
+    private val notificationsEnabled: () -> Boolean,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(initialState(schedule, defaultReminderTime))
     val uiState: StateFlow<CreateReminderUiState> = mutableUiState.asStateFlow()
@@ -85,6 +88,9 @@ internal class CreateReminderViewModel(
     /** Cancelling keeps the form as typed and stores nothing; the next save asks again. */
     fun dismissUnknownHost() = mutableUiState.update { it.copy(unknownHost = null) }
 
+    /** The user answered the rationale, with the system prompt or without it; the screen may now leave. */
+    fun onNotificationsAnswered() = mutableUiState.update { it.copy(askNotifications = false) }
+
     fun onCreatedHandled() = mutableUiState.update { it.copy(createdItemId = null) }
 
     private fun submit(allowUnknownDomain: Boolean) {
@@ -115,15 +121,21 @@ internal class CreateReminderViewModel(
                     // Whatever the failure, the button must be free again and the form kept as typed.
                     CreateReminderResult.StorageFailed
                 }
-            mutableUiState.update { it.after(result) }
+            mutableUiState.update { it.after(result, result.asksNotifications(notificationsEnabled())) }
         }
     }
 }
 
-private fun CreateReminderUiState.after(result: CreateReminderResult): CreateReminderUiState =
+private fun CreateReminderResult.asksNotifications(enabled: Boolean): Boolean =
+    this is CreateReminderResult.Created && firstReminder && !enabled
+
+private fun CreateReminderUiState.after(
+    result: CreateReminderResult,
+    askNotifications: Boolean,
+): CreateReminderUiState =
     when (result) {
         is CreateReminderResult.Created -> {
-            copy(saving = false, createdItemId = result.itemId)
+            copy(saving = false, createdItemId = result.itemId, askNotifications = askNotifications)
         }
 
         is CreateReminderResult.NeedsDomainConfirmation -> {

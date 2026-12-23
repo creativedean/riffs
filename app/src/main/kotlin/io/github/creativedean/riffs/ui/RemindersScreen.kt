@@ -35,18 +35,17 @@ internal fun RemindersScreen(
     viewModel: RemindersViewModel,
     onOpen: (itemId: String) -> Unit,
     onCreate: () -> Unit,
+    notice: NotificationsNotice,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    RemindersContent(uiState, onOpen, onCreate, viewModel::retry, modifier)
+    RemindersContent(uiState, RemindersActions(onOpen, onCreate, viewModel::retry, notice), modifier)
 }
 
 @Composable
 internal fun RemindersContent(
     uiState: RemindersUiState,
-    onOpen: (itemId: String) -> Unit,
-    onCreate: () -> Unit,
-    onRetry: () -> Unit,
+    actions: RemindersActions,
     modifier: Modifier = Modifier,
 ) {
     when (uiState) {
@@ -55,15 +54,15 @@ internal fun RemindersContent(
         }
 
         RemindersUiState.Empty -> {
-            Message(R.string.empty_title, R.string.empty_body, R.string.create, onCreate, modifier)
+            Message(R.string.empty_title, R.string.empty_body, R.string.create, actions.onCreate, modifier)
         }
 
         RemindersUiState.Error -> {
-            Message(R.string.list_error, null, R.string.retry, onRetry, modifier)
+            Message(R.string.list_error, null, R.string.retry, actions.onRetry, modifier)
         }
 
         is RemindersUiState.Content -> {
-            ReminderList(uiState.sections, onOpen, onCreate, modifier)
+            ReminderList(uiState.sections, actions, modifier)
         }
     }
 }
@@ -90,18 +89,20 @@ private fun Message(
 @Composable
 private fun ReminderList(
     sections: List<ReminderSectionUi>,
-    onOpen: (itemId: String) -> Unit,
-    onCreate: () -> Unit,
+    actions: RemindersActions,
     modifier: Modifier = Modifier,
 ) {
     // The one primary action of the list (CMP-015); the empty list carries its own.
     Scaffold(
         modifier = modifier,
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onCreate) { Text(stringResource(R.string.create)) }
+            ExtendedFloatingActionButton(onClick = actions.onCreate) { Text(stringResource(R.string.create)) }
         },
     ) { padding ->
-        ReminderSections(sections, onOpen, Modifier.padding(padding))
+        Column(modifier = Modifier.padding(padding)) {
+            if (actions.notice.off) NotificationsOffCard(actions.notice.onOpenSettings)
+            ReminderSections(sections, actions.onOpen)
+        }
     }
 }
 
@@ -183,17 +184,19 @@ private val PREVIEW_CARD =
         isPostponed = false,
     )
 
-@Preview
-@Composable
-private fun RemindersLoadingPreview() = RemindersContent(RemindersUiState.Loading, {}, {}, {})
+private val PREVIEW_ACTIONS = RemindersActions({}, {}, {}, NotificationsNotice())
 
 @Preview
 @Composable
-private fun RemindersEmptyPreview() = RemindersContent(RemindersUiState.Empty, {}, {}, {})
+private fun RemindersLoadingPreview() = RemindersContent(RemindersUiState.Loading, PREVIEW_ACTIONS)
 
 @Preview
 @Composable
-private fun RemindersErrorPreview() = RemindersContent(RemindersUiState.Error, {}, {}, {})
+private fun RemindersEmptyPreview() = RemindersContent(RemindersUiState.Empty, PREVIEW_ACTIONS)
+
+@Preview
+@Composable
+private fun RemindersErrorPreview() = RemindersContent(RemindersUiState.Error, PREVIEW_ACTIONS)
 
 @Preview
 @Composable
@@ -205,5 +208,5 @@ private fun RemindersContentPreview() {
             ReminderSectionUi(AgendaGroup.NEXT_7_DAYS, listOf(PREVIEW_CARD)),
             ReminderSectionUi(AgendaGroup.COMPLETED, listOf(PREVIEW_CARD.copy(itemId = "c", effectiveLocal = null))),
         )
-    RemindersContent(RemindersUiState.Content(sections), {}, {}, {})
+    RemindersContent(RemindersUiState.Content(sections), PREVIEW_ACTIONS)
 }

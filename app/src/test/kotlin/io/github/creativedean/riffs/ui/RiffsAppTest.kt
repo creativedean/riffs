@@ -23,6 +23,9 @@ import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.notification.RecordingNotifier
+import io.github.creativedean.riffs.schedule.AlarmPorts
+import io.github.creativedean.riffs.schedule.InMemoryScheduler
 import io.github.creativedean.riffs.ui.detail.OpenOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,6 +48,8 @@ class RiffsAppTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val zone = ZoneId.of("Europe/Lisbon")
     private val opened = mutableListOf<String>()
+    private val scheduler = InMemoryScheduler()
+    private val notifier = RecordingNotifier()
     private val database =
         Room.inMemoryDatabaseBuilder(context, RiffsDatabase::class.java).build()
     private val container =
@@ -54,6 +59,7 @@ class RiffsAppTest {
             ids = UuidV4,
             contentOpener = { url -> opened.add(url).let { OpenOutcome.OPENED } },
             fileGateway = NoFiles,
+            alarmPorts = AlarmPorts(scheduler, notifier),
         )
 
     @After
@@ -81,6 +87,56 @@ class RiffsAppTest {
         compose.onNodeWithText(text(R.string.open_content)).performScrollTo().performClick()
 
         assertThat(opened).containsExactly("https://open.spotify.com/track/1")
+    }
+
+    @Test
+    fun a_reminder_opened_from_a_notification_shows_its_detail() {
+        val itemId =
+            runBlocking {
+                container.reminders.createWithItem(
+                    "https://open.spotify.com/track/1",
+                    LocalDateTime.parse("2026-11-20T18:30"),
+                    zone,
+                )
+            }
+        compose.setContent { RiffsApp(container, openItemId = itemId) }
+
+        await(text(R.string.label_next_occurrence))
+    }
+
+    @Test
+    fun a_notification_for_a_reminder_that_no_longer_exists_lands_on_the_list() {
+        compose.setContent { RiffsApp(container, openItemId = "deleted") }
+
+        await(text(R.string.empty_title))
+    }
+
+    @Test
+    fun the_list_says_when_notifications_are_off() {
+        notifier.enabled = false
+        seed("https://open.spotify.com/track/1")
+        compose.setContent { RiffsApp(container) }
+
+        await(text(R.string.notifications_off))
+    }
+
+    @Test
+    fun the_first_reminder_explains_notifications_and_the_detail_opens_once_the_user_answers() {
+        notifier.enabled = false
+        compose.setContent { RiffsApp(container) }
+
+        await(text(R.string.empty_title))
+        compose.onNodeWithText(text(R.string.create)).performClick()
+        await(text(R.string.field_link))
+        compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/2")
+        compose.onNodeWithText(text(R.string.field_date)).performClick()
+        await(text(R.string.ok))
+        compose.onNodeWithText(text(R.string.ok)).performClick()
+        compose.onNodeWithText(text(R.string.save)).performClick()
+
+        await(text(R.string.notification_rationale_title))
+        compose.onNodeWithText(text(R.string.not_now)).performClick()
+        await(text(R.string.label_next_occurrence))
     }
 
     @Test

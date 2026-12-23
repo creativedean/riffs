@@ -7,6 +7,8 @@ import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.schedule.AlarmSync
+import io.github.creativedean.riffs.schedule.SyncResult
 import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
@@ -17,6 +19,8 @@ internal sealed interface EditReminderResult {
     /** The link and the schedule are replaced; the screen returns to the updated detail. */
     data class Saved(
         val navigationWarning: Boolean,
+        /** The platform refused the new alarm: the edit is kept, but no notification is scheduled. */
+        val scheduleFailed: Boolean = false,
     ) : EditReminderResult
 
     /** Nothing is stored; the screen shows [host] and asks again with `allowUnknownDomain = true`. */
@@ -55,6 +59,7 @@ internal class EditReminder(
     private val schedule: FirstReminderSchedule,
     private val reminders: Reminders,
     private val clock: Clock,
+    private val alarms: AlarmSync,
 ) {
     private val duplicates = Duplicates(capture, reminders)
 
@@ -133,7 +138,10 @@ internal class EditReminder(
     ): EditReminderResult =
         try {
             if (reminders.edit(itemId, valid.link.url, valid.local, clock.zone)) {
-                EditReminderResult.Saved(valid.link.navigationWarning)
+                EditReminderResult.Saved(
+                    valid.link.navigationWarning,
+                    scheduleFailed = alarms.sync(itemId) == SyncResult.Failed,
+                )
             } else {
                 EditReminderResult.NotFound
             }

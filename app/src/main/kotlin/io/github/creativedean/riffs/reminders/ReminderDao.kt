@@ -35,6 +35,13 @@ internal interface ReminderDao {
     )
     fun observeAgenda(): Flow<List<AgendaEntry>>
 
+    /** The single entry an alarm can present; null when the item or its reminder is gone. */
+    @Query(
+        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt " +
+            "FROM reminders r JOIN items i ON i.id = r.itemId WHERE r.itemId = :itemId",
+    )
+    suspend fun findEntry(itemId: String): AgendaEntry?
+
     /** One item with its reminder, re-emitted on every change of either row; null once either is gone. */
     @Query(
         "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt, " +

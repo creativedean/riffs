@@ -19,6 +19,7 @@ private val PREVIEW_DETAIL =
         lastCompleted = null,
         openFailed = false,
         deletion = DeletionState.IDLE,
+        schedule = ScheduleState.OK,
     )
 
 @Preview(showBackground = true)
@@ -75,5 +76,5 @@ private fun ReminderDetailDeleteFailedPreview() {
 
 @Composable
 private fun PreviewContent(state: ReminderDetailUiState) {
-    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, {}, {}))
+    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, DeleteActions({}, {}, {})))
 }

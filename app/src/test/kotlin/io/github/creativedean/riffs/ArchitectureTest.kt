@@ -61,13 +61,13 @@ class ArchitectureTest {
 
         val ALLOWED_DEPENDENCIES =
             mapOf(
-                "capture" to setOf("reminders", "items", "database"),
+                "capture" to setOf("reminders", "items", "database", "schedule"),
                 "items" to setOf("database"),
                 "reminders" to setOf("items", "recurrence", "database"),
                 "recurrence" to emptySet(),
                 "backup" to setOf("items", "reminders", "preferences", "schedule", "database"),
                 "preferences" to setOf("database"),
-                "schedule" to setOf("reminders"),
+                "schedule" to setOf("reminders", "notification"),
                 "notification" to setOf("reminders"),
                 "share" to setOf("capture"),
                 "database" to setOf("items", "reminders"),

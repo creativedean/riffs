@@ -32,7 +32,7 @@ Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unit
 
 A pilha de testes unitários mantém-se em JUnit 4 com Truth, Turbine e Robolectric até ao 0.5.0; o JUnit 5/6 é reavaliado na consolidação do MVP ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
 
-Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
+Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` sob Robolectric (`app/src/test/`), onde o `AlarmManager` sombreado expõe os alarmes agendados; o contrato é o mesmo nos dois. Os testes instrumentados da entrega real do alarme e da notificação, incluindo o atraso em Doze, correm antes de uma versão.
 
 Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; a suite prova que as entidades correspondem ao `<versão>.json` mais recente e que os dados da versão 1 sobrevivem à migração do lembrete. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
 

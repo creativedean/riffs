@@ -32,7 +32,7 @@ Instrumented tests need a device or emulator. CI runs unit tests, lint, docs and
 
 The unit stack stays on JUnit 4 with Truth, Turbine and Robolectric until 0.5.0; JUnit 5/6 is re-evaluated at MVP consolidation ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
 
-For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` in instrumented tests; the contract is the same in both.
+For the `Scheduler`, the contract suite runs against the fake in JVM tests and against `AndroidAlarmScheduler` under Robolectric (`app/src/test/`), where the shadow `AlarmManager` exposes the scheduled alarms; the contract is the same in both. Instrumented tests of the real alarm and notification delivery, including the delay in Doze, run before a release.
 
 Migration tests use `room-testing` and `MigrationTestHelper` against the schemas exported to `app/schemas/`; a schema mismatch fails the test. The build adds `app/schemas/` to the debug assets only, so the helper finds the schemas on the JVM and the release build never contains them. Each version bump adds a migration test; the suite proves that the entities match the latest `<version>.json` and that version 1 data survives the reminder migration. `fallbackToDestructiveMigration` is not a substitute for a migration test, and detekt forbids it in `make lint`.
 

@@ -34,6 +34,17 @@ internal enum class DeletionState {
     FAILED,
 }
 
+/** What the detail says about the item's alarm (SCR-005, FR-NOT-001). */
+internal enum class ScheduleState {
+    OK,
+
+    /** The last attempt to schedule was refused; the reminder is kept and the user can retry. */
+    FAILED,
+
+    /** A retry succeeded: the alarm now matches the reminder. */
+    RESTORED,
+}
+
 /**
  * [openFailed] is true after an attempt to open the content failed; the reminder is untouched.
  * Dates are wall-clock time: [savedAt] in the device zone, [effectiveLocal] in the reminder's own
@@ -51,4 +62,5 @@ internal data class ReminderDetailUi(
     val lastCompleted: LocalDateTime?,
     val openFailed: Boolean,
     val deletion: DeletionState,
+    val schedule: ScheduleState,
 )
