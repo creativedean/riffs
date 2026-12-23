@@ -10,20 +10,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.creativedean.riffs.AppContainer
+import io.github.creativedean.riffs.notification.openNotificationSettings
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.ui.create.CreateReminderRoute
 import io.github.creativedean.riffs.ui.create.CreateReminderViewModel
+import io.github.creativedean.riffs.ui.detail.DetailPorts
 import io.github.creativedean.riffs.ui.detail.ReminderDetailRoute
 import io.github.creativedean.riffs.ui.detail.ReminderDetailViewModel
 import io.github.creativedean.riffs.ui.edit.EditReminderRoute
@@ -34,15 +39,17 @@ private val BackStackSaver = Saver<BackStack, List<String>>(save = { it.save() }
 /**
  * The composition root of the interface: the navigation between the screens and the wiring of each
  * view model to the [container]. A screen holds no reference to another; it reports what the user
- * did and this host decides where to go.
+ * did and this host decides where to go. [openItemId] is the reminder a tapped notification named; it
+ * only sets where a fresh launch starts, so a saved stack (rotation, process restart) wins over it.
  */
 @Composable
 internal fun RiffsApp(
     container: AppContainer,
     modifier: Modifier = Modifier,
+    openItemId: String? = null,
 ) {
     val stores: ScreenStores = viewModel()
-    var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack()) }
+    var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack.opening(openItemId)) }
     val navigate = { next: BackStack ->
         stack = next
         stores.reconcile(next.entries)
@@ -78,6 +85,7 @@ private fun Screen(
                     ),
                 onOpen = { navigate(stack.push(Destination.Detail(it))) },
                 onCreate = { navigate(stack.push(Destination.Create)) },
+                notice = notificationsNotice(container),
             )
         }
 
@@ -113,6 +121,18 @@ private fun Screen(
     }
 }
 
+/** Reads again every time the user comes back, since the settings page is the way to change it. */
+@Composable
+private fun notificationsNotice(container: AppContainer): NotificationsNotice {
+    val context = LocalContext.current
+    var off by remember { mutableStateOf(!container.notifier.canPost()) }
+    LifecycleResumeEffect(container) {
+        off = !container.notifier.canPost()
+        onPauseOrDispose {}
+    }
+    return remember(off, context) { NotificationsNotice(off) { openNotificationSettings(context) } }
+}
+
 private inline fun <reified T : ViewModel> factory(crossinline create: () -> T) =
     viewModelFactory { initializer { create() } }
 
@@ -121,6 +141,7 @@ private fun createViewModel(container: AppContainer) =
         container.createReminder,
         FirstReminderSchedule(container.clock),
         container.defaultReminderTime,
+        container.notifier::canPost,
     )
 
 @Suppress("VisibleForTests")
@@ -132,8 +153,7 @@ private fun detailViewModel(
 ) = ReminderDetailViewModel(
     savedStateHandle = arguments,
     observeDetail = container.reminders::observeDetail,
-    opener = container.contentOpener,
-    deleter = { container.delete(it) },
+    ports = DetailPorts(container.contentOpener, { container.delete(it) }, container.scheduleStatus),
     clock = container.clock,
 )
 

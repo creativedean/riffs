@@ -90,6 +90,56 @@ class RiffsAppTest {
     }
 
     @Test
+    fun a_reminder_opened_from_a_notification_shows_its_detail() {
+        val itemId =
+            runBlocking {
+                container.reminders.createWithItem(
+                    "https://open.spotify.com/track/1",
+                    LocalDateTime.parse("2026-11-20T18:30"),
+                    zone,
+                )
+            }
+        compose.setContent { RiffsApp(container, openItemId = itemId) }
+
+        await(text(R.string.label_next_occurrence))
+    }
+
+    @Test
+    fun a_notification_for_a_reminder_that_no_longer_exists_lands_on_the_list() {
+        compose.setContent { RiffsApp(container, openItemId = "deleted") }
+
+        await(text(R.string.empty_title))
+    }
+
+    @Test
+    fun the_list_says_when_notifications_are_off() {
+        notifier.enabled = false
+        seed("https://open.spotify.com/track/1")
+        compose.setContent { RiffsApp(container) }
+
+        await(text(R.string.notifications_off))
+    }
+
+    @Test
+    fun the_first_reminder_explains_notifications_and_the_detail_opens_once_the_user_answers() {
+        notifier.enabled = false
+        compose.setContent { RiffsApp(container) }
+
+        await(text(R.string.empty_title))
+        compose.onNodeWithText(text(R.string.create)).performClick()
+        await(text(R.string.field_link))
+        compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/2")
+        compose.onNodeWithText(text(R.string.field_date)).performClick()
+        await(text(R.string.ok))
+        compose.onNodeWithText(text(R.string.ok)).performClick()
+        compose.onNodeWithText(text(R.string.save)).performClick()
+
+        await(text(R.string.notification_rationale_title))
+        compose.onNodeWithText(text(R.string.not_now)).performClick()
+        await(text(R.string.label_next_occurrence))
+    }
+
+    @Test
     fun the_edit_form_opens_from_the_detail_and_cancel_returns_to_it() {
         seed("https://open.spotify.com/track/1")
         compose.setContent { RiffsApp(container) }

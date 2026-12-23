@@ -9,6 +9,9 @@ internal interface Notifier {
     /** Presents the notification for [entry]; false when the system would not show it. */
     fun post(entry: AgendaEntry): Boolean
 
+    /** Whether the system would show a notification right now: false when the user has them off. */
+    fun canPost(): Boolean
+
     /** Removes the item's notification, if shown. */
     fun dismiss(itemId: String)
 }

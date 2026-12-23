@@ -57,6 +57,9 @@ class ReminderDetailViewModelTest {
             true
         }
 
+    private val schedule = FakeScheduleStatus()
+    private val ports get() = DetailPorts(opener, deleter, schedule)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -86,7 +89,7 @@ class ReminderDetailViewModelTest {
     private fun viewModel(detail: Flow<ReminderDetail?>) =
         ReminderDetailViewModel(arguments("item-1"), {
             detail
-        }, opener, deleter, clock)
+        }, ports, clock)
 
     private fun TestScope.content(viewModel: ReminderDetailViewModel): ReminderDetailUi {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -134,8 +137,7 @@ class ReminderDetailViewModelTest {
                 ReminderDetailViewModel(
                     arguments("item-1"),
                     { MutableStateFlow(detail()) },
-                    opener,
-                    deleter,
+                    ports,
                     adjustable,
                     ticks,
                 )
@@ -159,7 +161,7 @@ class ReminderDetailViewModelTest {
             val viewModel =
                 ReminderDetailViewModel(arguments("item-1"), {
                     MutableStateFlow(detail(postponed = true))
-                }, opener, deleter, adjustable, ticks)
+                }, ports, adjustable, ticks)
             content(viewModel)
             viewModel.openContent()
 
@@ -432,6 +434,66 @@ class ReminderDetailViewModelTest {
             assertThat(deleted).isEmpty()
             assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
         }
+
+    @Test
+    fun a_reminder_whose_alarm_was_refused_shows_the_schedule_failure() =
+        runTest {
+            schedule.failed.value = true
+
+            val ui = content(viewModel(MutableStateFlow(detail())))
+
+            assertThat(ui.schedule).isEqualTo(ScheduleState.FAILED)
+        }
+
+    @Test
+    fun a_reminder_with_its_alarm_shows_no_schedule_message() =
+        runTest {
+            val ui = content(viewModel(MutableStateFlow(detail())))
+
+            assertThat(ui.schedule).isEqualTo(ScheduleState.OK)
+        }
+
+    @Test
+    fun retrying_the_schedule_clears_the_failure_and_confirms_the_new_alarm() =
+        runTest {
+            schedule.failed.value = true
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.retrySchedule()
+
+            assertThat(schedule.retried).containsExactly("item-1")
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.schedule)
+                .isEqualTo(ScheduleState.RESTORED)
+        }
+
+    @Test
+    fun a_retry_that_fails_again_keeps_the_failure() =
+        runTest {
+            schedule.failed.value = true
+            schedule.retryWorks = false
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.retrySchedule()
+
+            assertThat((viewModel.uiState.value as ReminderDetailUiState.Content).detail.schedule)
+                .isEqualTo(ScheduleState.FAILED)
+        }
+}
+
+private class FakeScheduleStatus : ScheduleStatus {
+    val failed = MutableStateFlow(false)
+    val retried = mutableListOf<String>()
+    var retryWorks = true
+
+    override fun failed(itemId: String): Flow<Boolean> = failed
+
+    override suspend fun retry(itemId: String): Boolean {
+        retried += itemId
+        failed.value = !retryWorks
+        return retryWorks
+    }
 }
 
 private fun arguments(itemId: String) = SavedStateHandle(mapOf(ITEM_ID_ARGUMENT to itemId))

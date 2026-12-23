@@ -2,6 +2,10 @@
 
 package io.github.creativedean.riffs.ui.create
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,11 +56,28 @@ internal fun CreateReminderRoute(
     onCancel: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(state.createdItemId) {
-        state.createdItemId?.let {
+    val request =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            viewModel.onNotificationsAnswered()
+        }
+    // The detail opens only once the rationale, if any, has been answered.
+    LaunchedEffect(state.createdItemId, state.askNotifications) {
+        state.createdItemId?.takeUnless { state.askNotifications }?.let {
             onCreated(it)
             viewModel.onCreatedHandled()
         }
+    }
+    if (state.askNotifications) {
+        NotificationRationale(
+            onContinue = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    request.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.onNotificationsAnswered()
+                }
+            },
+            onNotNow = viewModel::onNotificationsAnswered,
+        )
     }
     CreateReminderScreen(
         uiState = state,

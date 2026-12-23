@@ -67,6 +67,18 @@ class NotificationsTest {
     }
 
     @Test
+    fun tapping_the_notification_opens_the_detail_of_its_own_item() {
+        notifications.post(entry(itemId = "item-1"))
+        notifications.post(entry(itemId = "item-2"))
+
+        val tapped =
+            shadowOf(manager).allNotifications.map { notification ->
+                openItemIdOf(shadowOf(notification.contentIntent).savedIntent)
+            }
+        assertThat(tapped).containsExactly("item-1", "item-2")
+    }
+
+    @Test
     fun a_second_post_for_the_same_item_replaces_the_first() {
         notifications.post(entry())
         notifications.post(entry())
@@ -81,6 +93,20 @@ class NotificationsTest {
         notifications.dismiss("item-1")
 
         assertThat(shadowOf(manager).allNotifications).hasSize(1)
+    }
+
+    @Test
+    fun the_notifier_reports_whether_the_system_would_show_a_notification() {
+        assertThat(notifications.canPost()).isTrue()
+
+        shadowOf(manager).setNotificationsEnabled(false)
+
+        assertThat(notifications.canPost()).isFalse()
+    }
+
+    @Test
+    fun the_channel_exists_before_anything_is_posted_so_the_system_prompt_can_name_it() {
+        assertThat(manager.getNotificationChannel("reminders")).isNotNull()
     }
 
     @Test

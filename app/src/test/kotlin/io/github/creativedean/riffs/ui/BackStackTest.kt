@@ -64,4 +64,17 @@ class BackStackTest {
         assertThat(BackStack.restore(listOf("detail:a", "unknown"))).isEqualTo(BackStack())
         assertThat(BackStack.restore(emptyList())).isEqualTo(BackStack())
     }
+
+    @Test
+    fun opening_a_reminder_from_a_notification_puts_its_detail_over_the_list() {
+        val stack = BackStack.opening("a")
+
+        assertThat(stack.entries).containsExactly(Destination.Reminders, Destination.Detail("a")).inOrder()
+        assertThat(stack.pop().current).isEqualTo(Destination.Reminders)
+    }
+
+    @Test
+    fun opening_nothing_starts_on_the_list() {
+        assertThat(BackStack.opening(null)).isEqualTo(BackStack())
+    }
 }

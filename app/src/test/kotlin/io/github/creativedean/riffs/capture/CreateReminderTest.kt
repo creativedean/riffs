@@ -60,7 +60,9 @@ class CreateReminderTest {
         runBlocking {
             val result = createReminder.create("  $SPOTIFY\n", FUTURE_DATE, FUTURE_TIME)
 
-            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+            assertThat(
+                result,
+            ).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false, firstReminder = true))
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
             val reminder = requireNotNull(reminders.find(ITEM_ID))
             assertThat(reminder.effectiveLocal).isEqualTo(LocalDateTime.of(FUTURE_DATE, FUTURE_TIME))
@@ -86,7 +88,14 @@ class CreateReminderTest {
 
             assertThat(
                 result,
-            ).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false, scheduleFailed = true))
+            ).isEqualTo(
+                CreateReminderResult.Created(
+                    ITEM_ID,
+                    navigationWarning = false,
+                    scheduleFailed = true,
+                    firstReminder = true,
+                ),
+            )
             assertThat(storedCount()).isEqualTo(1)
         }
 
@@ -99,11 +108,23 @@ class CreateReminderTest {
         }
 
     @Test
+    fun only_the_reminder_saved_into_an_empty_list_is_reported_as_the_first() =
+        runBlocking {
+            saveExisting("https://open.spotify.com/track/9")
+
+            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME)
+
+            assertThat((result as CreateReminderResult.Created).firstReminder).isFalse()
+        }
+
+    @Test
     fun a_navigation_path_is_saved_and_asks_the_screen_for_a_warning() =
         runBlocking {
             val result = createReminder.create("https://open.spotify.com/", FUTURE_DATE, FUTURE_TIME)
 
-            assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = true))
+            assertThat(
+                result,
+            ).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = true, firstReminder = true))
         }
 
     @Test
@@ -118,7 +139,9 @@ class CreateReminderTest {
 
             val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, Confirmed(unknownDomain = true))
 
-            assertThat(confirmed).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+            assertThat(
+                confirmed,
+            ).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false, firstReminder = true))
             assertThat(storedCount()).isEqualTo(1)
         }
 

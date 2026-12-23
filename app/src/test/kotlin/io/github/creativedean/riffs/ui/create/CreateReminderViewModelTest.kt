@@ -45,6 +45,7 @@ class CreateReminderViewModelTest {
     private val zone = ZoneId.of("Europe/Lisbon")
     private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
     private var idGeneratorFails = false
+    private var notificationsOn = false
 
     @Before
     fun setUp() {
@@ -67,6 +68,7 @@ class CreateReminderViewModelTest {
                 createReminder = CreateReminder(Capture(), schedule, reminders, clock, RecordingSync()),
                 schedule = schedule,
                 defaultReminderTime = LocalTime.parse("09:00"),
+                notificationsEnabled = { notificationsOn },
             )
     }
 
@@ -264,6 +266,53 @@ class CreateReminderViewModelTest {
 
         assertThat(viewModel.uiState.value.recurrence).isEqualTo(RecurrenceChoice.WEEKLY)
     }
+
+    @Test
+    fun the_first_reminder_asks_for_notifications_when_they_are_off_and_keeps_the_created_item() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+
+            viewModel.save()
+
+            val state = viewModel.uiState.first { it.createdItemId != null }
+            assertThat(state.askNotifications).isTrue()
+            assertThat(state.createdItemId).isEqualTo(ITEM_ID)
+        }
+
+    @Test
+    fun answering_the_notification_rationale_clears_the_request_only() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.save()
+            viewModel.uiState.first { it.createdItemId != null }
+
+            viewModel.onNotificationsAnswered()
+
+            assertThat(viewModel.uiState.value.askNotifications).isFalse()
+            assertThat(viewModel.uiState.value.createdItemId).isEqualTo(ITEM_ID)
+        }
+
+    @Test
+    fun the_first_reminder_does_not_ask_when_notifications_are_already_on() =
+        runBlocking {
+            notificationsOn = true
+            viewModel.onLinkChange(SPOTIFY)
+
+            viewModel.save()
+
+            assertThat(viewModel.uiState.first { it.createdItemId != null }.askNotifications).isFalse()
+        }
+
+    @Test
+    fun a_later_reminder_does_not_ask_again() =
+        runBlocking {
+            saveExisting(SPOTIFY)
+            viewModel.onLinkChange("https://open.spotify.com/track/2")
+
+            viewModel.save()
+
+            assertThat(viewModel.uiState.first { it.createdItemId != null }.askNotifications).isFalse()
+        }
 
     @Test
     fun the_created_item_is_consumed_once_the_screen_has_navigated() =

@@ -13,6 +13,7 @@ import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.notification.Notifications
+import io.github.creativedean.riffs.notification.Notifier
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEvents
 import io.github.creativedean.riffs.reminders.Reminders
@@ -20,8 +21,10 @@ import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.Alarms
 import io.github.creativedean.riffs.schedule.AndroidAlarmScheduler
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
+import io.github.creativedean.riffs.schedule.SyncResult
 import io.github.creativedean.riffs.ui.detail.AndroidContentOpener
 import io.github.creativedean.riffs.ui.detail.ContentOpener
+import io.github.creativedean.riffs.ui.detail.ScheduleStatus
 import java.time.Clock
 import java.time.LocalTime
 
@@ -38,6 +41,9 @@ internal class AppContainer(
     fileGateway: FileGateway,
     alarmPorts: AlarmPorts,
 ) {
+    /** The notification seam, for the questions the screens ask of it. */
+    val notifier: Notifier = alarmPorts.notifier
+
     val items = Items(database, clock, ids)
     val reminders = Reminders(database, items, clock)
     val alarms = Alarms(ReminderEvents(database, clock), alarmPorts)
@@ -47,6 +53,14 @@ internal class AppContainer(
 
     // Rebuilding every alarm after an import arrives with the recovery issue (#26).
     val backupImport = BackupImport(database, items, reminders, clock, fileGateway, ScheduleRebuilder { })
+
+    /** What the reminder detail reads of the alarm: the refusal, and a retry that settles it again. */
+    val scheduleStatus =
+        object : ScheduleStatus {
+            override fun failed(itemId: String) = alarms.scheduleFailed(itemId)
+
+            override suspend fun retry(itemId: String) = alarms.sync(itemId) == SyncResult.Scheduled
+        }
 
     /** The preferences module does not exist yet; its default is the one the backup already exports. */
     val defaultReminderTime: LocalTime = LocalTime.of(DEFAULT_HOUR, 0)
@@ -69,7 +83,7 @@ internal class AppContainer(
                 fileGateway = AndroidFileGateway(context.applicationContext, context.cacheDir),
                 alarmPorts =
                     AlarmPorts(
-                        scheduler = AndroidAlarmScheduler(context.applicationContext, clock),
+                        scheduler = AndroidAlarmScheduler(context.applicationContext, SystemTimeZone),
                         notifier = Notifications(context.applicationContext),
                     ),
             )

@@ -40,10 +40,14 @@ class ReminderDetailScreenTest {
                 ReminderDetailActions(
                     onOpenContent = { calls += "open" },
                     onRetry = { calls += "retry" },
+                    onRetrySchedule = { calls += "retry_schedule" },
                     onEdit = { calls += "edit" },
-                    onRequestDelete = { calls += "request_delete" },
-                    onDismissDelete = { calls += "keep" },
-                    onConfirmDelete = { calls += "delete" },
+                    delete =
+                        DeleteActions(
+                            onRequest = { calls += "request_delete" },
+                            onDismiss = { calls += "keep" },
+                            onConfirm = { calls += "delete" },
+                        ),
                 ),
             )
         }
@@ -60,7 +64,33 @@ class ReminderDetailScreenTest {
             lastCompleted = null,
             openFailed = false,
             deletion = DeletionState.IDLE,
+            schedule = ScheduleState.OK,
         )
+
+    @Test
+    fun a_refused_alarm_shows_the_schedule_error_and_a_retry_that_asks_to_schedule_again() {
+        show(ReminderDetailUiState.Content(detail.copy(schedule = ScheduleState.FAILED)))
+
+        compose.onNodeWithText(text(R.string.schedule_error)).assertExists()
+        compose.onNodeWithText(text(R.string.retry)).performScrollTo().performClick()
+        assertThat(calls).containsExactly("retry_schedule")
+    }
+
+    @Test
+    fun a_restored_alarm_is_confirmed_and_no_error_remains() {
+        show(ReminderDetailUiState.Content(detail.copy(schedule = ScheduleState.RESTORED)))
+
+        compose.onNodeWithText(text(R.string.reschedule_success)).assertExists()
+        compose.onAllNodesWithText(text(R.string.schedule_error)).assertCountEquals(0)
+    }
+
+    @Test
+    fun a_reminder_with_its_alarm_shows_neither_message() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onAllNodesWithText(text(R.string.schedule_error)).assertCountEquals(0)
+        compose.onAllNodesWithText(text(R.string.reschedule_success)).assertCountEquals(0)
+    }
 
     @Test
     fun the_detail_shows_the_link_dates_and_state() {

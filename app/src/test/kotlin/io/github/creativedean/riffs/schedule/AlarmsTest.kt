@@ -11,6 +11,7 @@ import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.notification.RecordingNotifier
 import io.github.creativedean.riffs.reminders.ReminderEvents
 import io.github.creativedean.riffs.reminders.Reminders
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -93,6 +94,33 @@ class AlarmsTest {
 
             assertThat(alarms.sync(ITEM_ID)).isEqualTo(SyncResult.Failed)
             assertThat(reminders.find(ITEM_ID)?.effectiveLocal).isEqualTo(future)
+        }
+
+    @Test
+    fun a_refused_alarm_is_remembered_until_a_later_sync_succeeds() =
+        runBlocking {
+            reminders.createWithItem(LINK, future, zone)
+            scheduler.failure = ScheduleFailure(IllegalStateException("refused"))
+            alarms.sync(ITEM_ID)
+            assertThat(alarms.scheduleFailed(ITEM_ID).first()).isTrue()
+            assertThat(alarms.scheduleFailed("other").first()).isFalse()
+
+            scheduler.failure = null
+            alarms.sync(ITEM_ID)
+
+            assertThat(alarms.scheduleFailed(ITEM_ID).first()).isFalse()
+        }
+
+    @Test
+    fun cancelling_an_item_forgets_its_failure() =
+        runBlocking {
+            reminders.createWithItem(LINK, future, zone)
+            scheduler.failure = ScheduleFailure(IllegalStateException("refused"))
+            alarms.sync(ITEM_ID)
+
+            alarms.cancel(ITEM_ID)
+
+            assertThat(alarms.scheduleFailed(ITEM_ID).first()).isFalse()
         }
 
     @Test

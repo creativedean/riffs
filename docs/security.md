@@ -39,7 +39,7 @@ Read before writing code that touches the network, files, credentials, logs, coo
 |---|---|---|
 | Malicious or huge share text or manual link | Share intent or Link field | Limit the input; treat as text; never execute or render HTML |
 | Unknown host presented as a music service | Share intent or typed link | Fixed allow-list (PRD FR-CAP-007); an unknown host requires explicit confirmation that shows the host; a navigation path warns without blocking |
-| Intent forgery or stale notification action | Exported activity, `PendingIntent` | Export only the share activity; explicit intents; immutable `PendingIntent`; unique request codes; revalidate the state |
+| Intent forgery or stale notification action | Exported activity, `PendingIntent` | Export only the share activity; explicit intents; immutable `PendingIntent`; one `PendingIntent` per item and per notification, told apart by the item id in the intent data rather than by request code; revalidate the state |
 | Malicious backup file | Import | JSON Schema, size limit, types, referential integrity, single transaction |
 | SQL injection | Room queries | Parameterised queries only; no string concatenation |
 | Personal data in logs | Logs | Log item IDs and error codes; never URLs, titles, notes or file content |

@@ -7,8 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import io.github.creativedean.riffs.MainActivity
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.reminders.AgendaEntry
 
@@ -26,9 +24,15 @@ internal class Notifications(
 ) : Notifier {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    override fun post(entry: AgendaEntry): Boolean {
-        if (!manager.areNotificationsEnabled()) return false
+    init {
+        // Created with the application, so it already exists when the system asks for the permission.
         ensureChannel()
+    }
+
+    override fun canPost(): Boolean = manager.areNotificationsEnabled()
+
+    override fun post(entry: AgendaEntry): Boolean {
+        if (!canPost()) return false
         manager.notify(entry.itemId, NOTIFICATION_ID, build(entry))
         return true
     }
@@ -62,19 +66,17 @@ internal class Notifications(
             .setContentText(context.getString(R.string.notification_message))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
-            .setContentIntent(openApp())
+            .setContentIntent(openReminder(entry.itemId))
             .setAutoCancel(true)
             .build()
     }
 
-    private fun openApp(): PendingIntent =
+    /** Opens the detail of [itemId]; the item is in the intent's data, so each notification has its own. */
+    private fun openReminder(itemId: String): PendingIntent =
         PendingIntent.getActivity(
             context,
             0,
-            Intent(
-                context,
-                MainActivity::class.java,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            openReminderIntent(context, itemId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

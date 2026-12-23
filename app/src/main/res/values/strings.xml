@@ -77,4 +77,13 @@
     <string name="channel_reminders_description">Avisos dos teus lembretes.</string>
     <string name="notification_message">Está na hora de voltares a este conteúdo.</string>
     <string name="notification_public">Tens um lembrete.</string>
+    <string name="notification_rationale_title">Receber avisos</string>
+    <string name="notification_rationale">O Riffs precisa de te enviar notificações para te lembrar da data que escolheres.</string>
+    <!-- docs/ui-copy.md names this key `continue`, a reserved word in Kotlin and Java. -->
+    <string name="continue_action">Continuar</string>
+    <string name="not_now">Agora não</string>
+    <string name="notifications_off">As notificações estão desativadas. Podes ativá-las nas definições do dispositivo para receberes os teus lembretes.</string>
+    <string name="open_settings">Abrir definições</string>
+    <string name="schedule_error">Não foi possível agendar a notificação. O lembrete foi guardado e será tentado novamente.</string>
+    <string name="reschedule_success">Aviso reagendado.</string>
 </resources>

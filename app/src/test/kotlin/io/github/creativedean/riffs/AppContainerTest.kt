@@ -13,7 +13,9 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.notification.RecordingNotifier
 import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.InMemoryScheduler
+import io.github.creativedean.riffs.schedule.ScheduleFailure
 import io.github.creativedean.riffs.ui.detail.OpenOutcome
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -63,6 +65,24 @@ class AppContainerTest {
 
             assertThat(scheduler.alarms).isEmpty()
             assertThat(notifier.dismissed).containsExactly("item-1").inOrder()
+        }
+
+    @Test
+    fun a_refused_alarm_on_create_reaches_the_detail_and_a_retry_clears_it() =
+        runBlocking {
+            scheduler.failure = ScheduleFailure(IllegalStateException("refused"))
+            container.createReminder.create(
+                "https://open.spotify.com/track/1",
+                LocalDate.parse("2026-11-20"),
+                LocalTime.parse("18:30"),
+            )
+            assertThat(container.scheduleStatus.failed("item-1").first()).isTrue()
+
+            scheduler.failure = null
+
+            assertThat(container.scheduleStatus.retry("item-1")).isTrue()
+            assertThat(container.scheduleStatus.failed("item-1").first()).isFalse()
+            assertThat(scheduler.alarms).containsExactly("item-1", LocalDateTime.parse("2026-11-20T18:30")).inOrder()
         }
 
     @Test

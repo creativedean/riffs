@@ -7,7 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import java.time.Clock
+import io.github.creativedean.riffs.TimeZoneSource
 import java.time.LocalDateTime
 
 internal const val EXTRA_ITEM_ID = "io.github.creativedean.riffs.extra.ITEM_ID"
@@ -20,11 +20,12 @@ internal const val EXTRA_OCCURRENCE = "io.github.creativedean.riffs.extra.OCCURR
  * One item is one [PendingIntent]: the item id is the intent's data, so two items never share one
  * and the same item always resolves to the same one, which makes a second `schedule` replace the
  * first. The occurrence's local key travels in the extras, and the instant is derived here, in the
- * device zone, at the moment of scheduling (ADR 0007).
+ * zone [zones] reports at the moment of scheduling (ADR 0007). A refused alarm leaves nothing behind
+ * for the item, so the intent is never left carrying an occurrence the platform did not accept.
  */
 internal class AndroidAlarmScheduler(
     private val context: Context,
-    private val clock: Clock,
+    private val zones: TimeZoneSource,
 ) : Scheduler {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
@@ -32,7 +33,7 @@ internal class AndroidAlarmScheduler(
         itemId: String,
         occurrenceLocal: LocalDateTime,
     ) {
-        val trigger = occurrenceLocal.atZone(clock.zone).toInstant().toEpochMilli()
+        val trigger = occurrenceLocal.atZone(zones.current()).toInstant().toEpochMilli()
         val operation =
             PendingIntent.getBroadcast(
                 context,
@@ -45,6 +46,7 @@ internal class AndroidAlarmScheduler(
         try {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, operation)
         } catch (refused: SecurityException) {
+            cancel(itemId)
             throw ScheduleFailure(refused)
         }
     }

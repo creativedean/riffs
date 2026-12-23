@@ -294,7 +294,7 @@ class BackupImportTest {
 
             val create = CreateReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK, RecordingSync())
             assertThat(create.create(createdUrl, LocalDate.parse("2026-11-22"), LocalTime.parse("09:00")))
-                .isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
+                .isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false, firstReminder = true))
 
             val edit = EditReminder(capture, FirstReminderSchedule(CLOCK), reminders, CLOCK, RecordingSync())
             assertThat(edit.edit(ITEM_ID, editedUrl, LocalDate.parse("2026-11-23"), LocalTime.parse("09:00")))

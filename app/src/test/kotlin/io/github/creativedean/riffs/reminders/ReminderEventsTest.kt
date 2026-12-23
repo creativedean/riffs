@@ -64,6 +64,15 @@ class ReminderEventsTest {
         }
 
     @Test
+    fun a_completed_item_has_no_next_event_even_if_a_date_is_still_stored() =
+        runBlocking {
+            reminders.createWithItem(LINK, future, zone)
+            database.openHelper.writableDatabase.execSQL("UPDATE items SET status = 'completed' WHERE id = '$ITEM_ID'")
+
+            assertThat(events.nextEvent(ITEM_ID)).isNull()
+        }
+
+    @Test
     fun an_unknown_item_has_no_next_event() =
         runBlocking {
             assertThat(events.nextEvent("missing")).isNull()

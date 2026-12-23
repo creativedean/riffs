@@ -34,24 +34,30 @@ import java.time.LocalDateTime
 internal class ReminderDetailViewModel(
     savedStateHandle: SavedStateHandle,
     observeDetail: (String) -> Flow<ReminderDetail?>,
-    private val opener: ContentOpener,
-    private val deleter: ReminderDeleter,
+    private val ports: DetailPorts,
     private val clock: Clock,
     ticks: Flow<Unit> = minuteTicks(clock),
 ) : ViewModel() {
     private val attempt = MutableStateFlow(0)
     private val failedUrl = MutableStateFlow<String?>(null)
     private val deletion = MutableStateFlow(DeletionState.IDLE)
+    private val restored = MutableStateFlow(false)
+    private val itemId: String = checkNotNull(savedStateHandle[ITEM_ID_ARGUMENT])
 
     val uiState: StateFlow<ReminderDetailUiState> =
         combine(
-            storedDetail(observeDetail(checkNotNull(savedStateHandle[ITEM_ID_ARGUMENT])), ticks),
+            storedDetail(observeDetail(itemId), ticks),
             failedUrl,
             deletion,
-        ) { state, failedUrl, deletion ->
+            scheduleState(),
+        ) { state, failedUrl, deletion, scheduleState ->
             if (state is ReminderDetailUiState.Content) {
                 ReminderDetailUiState.Content(
-                    state.detail.copy(openFailed = failedUrl == state.detail.url, deletion = deletion),
+                    state.detail.copy(
+                        openFailed = failedUrl == state.detail.url,
+                        deletion = deletion,
+                        schedule = scheduleState,
+                    ),
                 )
             } else {
                 state
@@ -63,10 +69,24 @@ internal class ReminderDetailViewModel(
         attempt.update { it + 1 }
     }
 
+    /** Asks the schedule to settle the alarm again after a refusal; the reminder is never touched. */
+    fun retrySchedule() {
+        viewModelScope.launch {
+            restored.value =
+                try {
+                    ports.schedule.retry(itemId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+        }
+    }
+
     /** Hands the saved link to Android; does nothing while no reminder is shown. */
     fun openContent() {
         val url = (uiState.value as? ReminderDetailUiState.Content)?.detail?.url ?: return
-        failedUrl.value = url.takeIf { opener.open(url) == OpenOutcome.FAILED }
+        failedUrl.value = url.takeIf { ports.opener.open(url) == OpenOutcome.FAILED }
     }
 
     /** Opens the confirmation; nothing is deleted until [confirmDelete]. */
@@ -86,7 +106,7 @@ internal class ReminderDetailViewModel(
         if (!deletion.compareAndSet(DeletionState.CONFIRMING, DeletionState.DELETING)) return
         viewModelScope.launch {
             try {
-                deleter.delete(itemId)
+                ports.deleter.delete(itemId)
                 // The detail flow now emits null and the state becomes Gone; nothing else to show.
                 deletion.value = DeletionState.IDLE
             } catch (cancelled: CancellationException) {
@@ -96,6 +116,15 @@ internal class ReminderDetailViewModel(
             }
         }
     }
+
+    private fun scheduleState(): Flow<ScheduleState> =
+        combine(ports.schedule.failed(itemId), restored) { failed, restored ->
+            when {
+                failed -> ScheduleState.FAILED
+                restored -> ScheduleState.RESTORED
+                else -> ScheduleState.OK
+            }
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun storedDetail(
@@ -123,6 +152,7 @@ internal class ReminderDetailViewModel(
                 lastCompleted = lastCompletedAt?.let { LocalDateTime.ofInstant(it, zone) },
                 openFailed = false,
                 deletion = DeletionState.IDLE,
+                schedule = ScheduleState.OK,
             ),
         )
     }

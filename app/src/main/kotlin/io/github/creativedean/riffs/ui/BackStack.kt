@@ -64,6 +64,10 @@ internal data class BackStack(
         private const val DETAIL = "detail:"
         private const val EDIT = "edit:"
 
+        /** The stack of a launch that names a reminder (a tapped notification): its detail over the list. */
+        fun opening(itemId: String?): BackStack =
+            if (itemId == null) BackStack() else BackStack(listOf(Destination.Reminders, Destination.Detail(itemId)))
+
         /** An unreadable saved stack is not trusted: the user lands on the list. */
         fun restore(saved: List<String>): BackStack {
             val destinations = saved.map { it.toDestination() }

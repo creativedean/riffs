@@ -12,11 +12,20 @@ internal class RecordingNotifier(
     val dismissed = mutableListOf<String>()
     var accepts = true
 
+    /** What [canPost] answers: whether the user has notifications on. */
+    var enabled = true
+
+    /** When set, [post] throws it, as a platform failure would. */
+    var failure: Exception? = null
+
     override fun post(entry: AgendaEntry): Boolean {
         log += "post:${entry.itemId}"
+        failure?.let { throw it }
         if (accepts) posted += entry
         return accepts
     }
+
+    override fun canPost(): Boolean = enabled
 
     override fun dismiss(itemId: String) {
         log += "dismiss:$itemId"

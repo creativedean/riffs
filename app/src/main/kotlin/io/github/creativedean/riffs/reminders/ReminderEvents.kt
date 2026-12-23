@@ -20,7 +20,8 @@ internal class ReminderEvents(
     suspend fun nextEvent(itemId: String): LocalDateTime? =
         database
             .reminderDao()
-            .find(itemId)
+            .findEntry(itemId)
+            ?.takeIf { it.status == ItemStatus.ACTIVE }
             ?.effectiveLocal
             ?.takeIf { it.isAfter(LocalDateTime.now(clock)) }
 

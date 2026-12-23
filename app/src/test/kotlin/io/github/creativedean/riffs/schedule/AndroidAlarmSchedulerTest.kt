@@ -6,13 +6,13 @@ import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.TimeZoneSource
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Clock
-import java.time.Instant
+import org.robolectric.shadows.ShadowAlarmManager
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -23,10 +23,11 @@ import java.time.ZoneId
 class AndroidAlarmSchedulerTest : SchedulerContract() {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val manager = context.getSystemService(AlarmManager::class.java)
-    private val zone = ZoneId.of("Europe/Lisbon")
-    private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
+    private val lisbon = ZoneId.of("Europe/Lisbon")
+    private var zone = lisbon
+    private val zones = TimeZoneSource { zone }
 
-    override fun newScheduler(): Scheduler = AndroidAlarmScheduler(context, clock)
+    override fun newScheduler(): Scheduler = AndroidAlarmScheduler(context, zones)
 
     override fun pending(): Map<String, LocalDateTime> =
         shadowOf(manager).scheduledAlarms.associate { alarm ->
@@ -46,19 +47,35 @@ class AndroidAlarmSchedulerTest : SchedulerContract() {
             .isEqualTo(
                 LocalDateTime
                     .parse("2026-11-20T18:30")
-                    .atZone(zone)
+                    .atZone(lisbon)
                     .toInstant()
                     .toEpochMilli(),
             )
     }
 
     @Test
-    fun the_alarm_targets_the_private_receiver_with_an_immutable_intent() {
-        newScheduler().schedule("item-1", LocalDateTime.parse("2026-11-20T18:30"))
+    fun the_instant_follows_the_zone_the_device_is_in_when_the_alarm_is_scheduled() {
+        val scheduler = newScheduler()
+        scheduler.schedule("item-1", LocalDateTime.parse("2026-11-20T18:30"))
+        zone = ZoneId.of("Asia/Tokyo")
+        scheduler.schedule("item-2", LocalDateTime.parse("2026-11-20T18:30"))
 
-        val intent = shadowOf(shadowOf(manager).scheduledAlarms.single().operation).savedIntent
-        assertThat(intent.component?.className).isEqualTo(AlarmReceiver::class.java.name)
+        val triggers = shadowOf(manager).scheduledAlarms.associate { alarmItem(it) to it.triggerAtMs }
+        assertThat(triggers["item-1"]).isEqualTo(instantAt("2026-11-20T18:30", lisbon))
+        assertThat(triggers["item-2"]).isEqualTo(instantAt("2026-11-20T18:30", ZoneId.of("Asia/Tokyo")))
     }
+
+    private fun alarmItem(alarm: ShadowAlarmManager.ScheduledAlarm): String =
+        requireNotNull(shadowOf(alarm.operation).savedIntent.getStringExtra(EXTRA_ITEM_ID))
+
+    private fun instantAt(
+        local: String,
+        zone: ZoneId,
+    ) = LocalDateTime
+        .parse(local)
+        .atZone(zone)
+        .toInstant()
+        .toEpochMilli()
 }
 
 private const val ALARM_SCHEDULER_TEST_SDK = 35

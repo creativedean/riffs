@@ -39,7 +39,7 @@ Ler antes de escrever código que toque na rede, em ficheiros, credenciais, logs
 |---|---|---|
 | Texto de partilha ou link manual malicioso ou enorme | Intent de partilha ou campo Link | Limitar a entrada; tratar como texto; nunca executar nem renderizar HTML |
 | Host desconhecido apresentado como serviço musical | Intent de partilha ou link escrito | Allow-list fixa (PRD FR-CAP-007); um host desconhecido exige confirmação explícita que mostra o host; um caminho de navegação avisa sem bloquear |
-| Falsificação de intent ou ação de notificação antiga | Atividade exportada, `PendingIntent` | Exportar só a atividade de partilha; intents explícitos; `PendingIntent` imutável; request codes únicos; revalidar o estado |
+| Falsificação de intent ou ação de notificação antiga | Atividade exportada, `PendingIntent` | Exportar só a atividade de partilha; intents explícitos; `PendingIntent` imutável; um `PendingIntent` por item e por notificação, distinguidos pelo id do item nos dados do intent e não pelo request code; revalidar o estado |
 | Ficheiro de backup malicioso | Importação | JSON Schema, limite de tamanho, tipos, integridade referencial, transação única |
 | Injeção de SQL | Consultas Room | Apenas consultas parametrizadas; sem concatenação de strings |
 | Dados pessoais nos logs | Logs | Registar IDs de item e códigos de erro; nunca URLs, títulos, notas ou conteúdo de ficheiros |
