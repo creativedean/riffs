@@ -248,6 +248,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `list_error` | Não foi possível carregar os lembretes. Tenta novamente. | List |
 | `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Creation |
 | `edit_error` | Não foi possível guardar as alterações. Tenta novamente. | Edit |
+| `postpone_error` | Não foi possível adiar o lembrete. Tenta novamente. | Postpone |
 | `delete_error` | Não foi possível eliminar o lembrete. Tenta novamente. | Detail |
 | `retry` | Tentar novamente | Errors |
 | `db_recover_title` | Não foi possível abrir os teus dados. | Recovery |

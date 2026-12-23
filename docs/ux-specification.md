@@ -402,13 +402,13 @@ For a completed item, only "Open content" and "Delete" remain. To revisit the co
 
 **Flow:**
 1. Tap "Postpone".
-2. Tap a quick option: it applies at once and shows Undo. For a custom date, tap "Choose date", pick the date and time, and confirm; Confirm only appears after a date is chosen.
+2. Tap a quick option: it applies at once. Undo after a quick option is deferred until the application has a snackbar. For a custom date, tap "Choose date", pick the date and time, and confirm; Confirm only appears after a date is chosen.
 3. The occurrence moves to the new effective date.
 
 **Proposed quick options:**
-- Later today, if the time is available.
-- Tomorrow.
-- In 7 days.
+- Later today: three hours ahead, rounded up to the next full hour; offered only while it stays on the same day.
+- Tomorrow, at the default reminder time.
+- In 7 days, at the default reminder time.
 - Choose date.
 
 The quick options are adapted to the current date and time; a date chosen in the past is rejected with the `past_date` message.

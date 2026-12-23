@@ -30,6 +30,17 @@ private fun ReminderDetailPreview() {
 
 @Preview(showBackground = true)
 @Composable
+private fun ReminderDetailPostponedPreview() {
+    MaterialTheme {
+        PreviewContent(
+            ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(state = OccurrenceState.POSTPONED)),
+            postponedNotice = true,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
 private fun ReminderDetailOpenFailedPreview() {
     MaterialTheme {
         PreviewContent(ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(openFailed = true)))
@@ -75,6 +86,13 @@ private fun ReminderDetailDeleteFailedPreview() {
 }
 
 @Composable
-private fun PreviewContent(state: ReminderDetailUiState) {
-    ReminderDetailContent(state, ReminderDetailActions({}, {}, {}, {}, DeleteActions({}, {}, {})))
+private fun PreviewContent(
+    state: ReminderDetailUiState,
+    postponedNotice: Boolean = false,
+) {
+    ReminderDetailContent(
+        state,
+        ReminderDetailActions({}, {}, {}, {}, {}, DeleteActions({}, {}, {})),
+        postponedNotice = postponedNotice,
+    )
 }

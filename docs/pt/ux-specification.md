@@ -401,13 +401,13 @@ Num item concluído, só ficam «Abrir conteúdo» e «Eliminar». Para revisita
 
 **Fluxo:**
 1. Tocar em «Adiar».
-2. Tocar numa opção rápida: aplica-se logo e mostra Anular. Para uma data personalizada, tocar em «Escolher data», escolher a data e a hora e confirmar; o Confirmar só aparece depois de escolhida uma data.
+2. Tocar numa opção rápida: aplica-se logo. Anular depois de uma opção rápida fica para depois, quando a aplicação tiver uma snackbar. Para uma data personalizada, tocar em «Escolher data», escolher a data e a hora e confirmar; o Confirmar só aparece depois de escolhida uma data.
 3. A ocorrência passa para a nova data efetiva.
 
 **Opções rápidas propostas:**
-- Mais tarde hoje, se a hora estiver disponível.
-- Amanhã.
-- Daqui a 7 dias.
+- Mais tarde hoje: daqui a três horas, arredondado para a hora cheia seguinte; só é oferecido enquanto cair no mesmo dia.
+- Amanhã, à hora predefinida do lembrete.
+- Daqui a 7 dias, à hora predefinida do lembrete.
 - Escolher data.
 
 As opções rápidas são adaptadas à data e hora atuais; uma data escolhida no passado é rejeitada com a mensagem `past_date`.
