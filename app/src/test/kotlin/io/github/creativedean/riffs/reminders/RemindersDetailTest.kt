@@ -85,9 +85,8 @@ class RemindersDetailTest {
                     LocalDateTime.parse("2026-11-20T18:30"),
                     zone,
                 )
-            val stored = checkNotNull(reminders.find(itemId))
 
-            reminders.update(stored.copy(effectiveLocal = LocalDateTime.parse("2026-11-21T08:00"), isPostponed = true))
+            reminders.postpone(itemId, LocalDateTime.parse("2026-11-21T08:00"), zone)
             val updated = reminders.observeDetail(itemId).first()
             reminders.delete(itemId)
 

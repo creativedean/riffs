@@ -69,6 +69,34 @@ internal class Reminders(
             }
         }
 
+    /**
+     * Moves only the effective occurrence of an active reminder and marks it postponed; the rule and
+     * the last completion stay as they were. The moment was read in [zoneId], the device zone, so it
+     * becomes the zone of the last interpretation (ADR 0007). False when the item has no reminder or
+     * is completed, so there is nothing to postpone.
+     */
+    suspend fun postpone(
+        itemId: String,
+        untilLocal: LocalDateTime,
+        zoneId: ZoneId,
+    ): Boolean =
+        database.guardedTransaction {
+            val current = database.reminderDao().find(itemId)
+            if (current?.effectiveLocal == null) {
+                false
+            } else {
+                database.reminderDao().update(
+                    current.copy(
+                        effectiveLocal = untilLocal,
+                        zoneId = zoneId,
+                        isPostponed = true,
+                        updatedAt = clock.instant(),
+                    ),
+                )
+                true
+            }
+        }
+
     suspend fun find(itemId: String): ReminderEntity? = database.reminderDao().find(itemId)
 
     /** Every saved link, oldest first, for the duplicate comparison. */
@@ -85,8 +113,6 @@ internal class Reminders(
             .reminderDao()
             .observeDetail(itemId)
             .storageGuarded()
-
-    suspend fun update(reminder: ReminderEntity) = database.reminderDao().update(reminder)
 
     suspend fun delete(itemId: String): Boolean = storageGuarded { items.delete(itemId) }
 

@@ -267,8 +267,7 @@ class EditReminderViewModelTest {
     fun a_postponed_reminder_opens_with_the_postponed_notice() =
         runBlocking {
             stored()
-            val reminder = requireNotNull(reminders.find(ITEM_ID))
-            reminders.update(reminder.copy(isPostponed = true))
+            reminders.postpone(ITEM_ID, LocalDateTime.parse("2026-11-25T09:00"), zone)
 
             assertThat(loaded().uiState.value.postponed).isTrue()
         }

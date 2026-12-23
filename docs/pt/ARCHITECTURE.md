@@ -89,6 +89,8 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 
 `complete` abre uma transação Room, define `lastCompletedAt` como agora e, num lembrete pontual, limpa `effectiveLocal` e chama `items.complete`; num recorrente, define `effectiveLocal` como a primeira ocorrência regular após agora, limpa `isPostponed` e mantém o item ativo. Cancela o alarme atual, remove a notificação e agenda o evento seguinte. As duas tabelas fazem commit ou rollback juntas.
 
+`postpone` (SCR-006, FR-OCC-001) abre uma transação Room e move apenas a ocorrência efetiva: define `effectiveLocal` como o momento escolhido, `isPostponed` como verdadeiro e `zoneId` como o fuso do dispositivo em que o momento foi lido (o fuso da última interpretação, [ADR 0007](./adr/0007-calculation-zone.md)) e move `updatedAt`; a regra e a última conclusão ficam como estavam, pelo que nunca existe uma segunda ocorrência. Devolve falso, sem gravar nada, quando o item não tem lembrete ou está concluído. O caso de uso `PostponeReminder`, em `capture`, valida primeiro o momento com a mesma regra do primeiro lembrete (um momento passado é `past_date`, uma data em falta é `date_required`), grava-o e sincroniza o alarme do item, de modo que o alarme acompanha a nova data. As opções rápidas do ecrã vêm da função pura `postponeOptions`: «mais tarde hoje» é daqui a três horas arredondado para a hora cheia seguinte e só é oferecido enquanto cair no mesmo dia; «amanhã» e «daqui a 7 dias» usam a hora predefinida do lembrete. Anular depois de uma opção rápida fica para depois: precisa de uma snackbar que a aplicação ainda não tem.
+
 `onAlarm` recebe a **chave local** da ocorrência, não um instante:
 
 - se a chave coincide com `effectiveLocal`:

@@ -89,6 +89,8 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 
 `complete` opens a Room transaction, sets `lastCompletedAt` to now and, on a one-off reminder, clears `effectiveLocal` and calls `items.complete` to close the item; on a recurring one, it sets `effectiveLocal` to the first regular occurrence after now, clears `isPostponed` and keeps the item active. It cancels the current alarm and dismisses the notification, then schedules the next event. The two tables commit or roll back together.
 
+`postpone` (SCR-006, FR-OCC-001) opens a Room transaction and moves only the effective occurrence: it sets `effectiveLocal` to the chosen moment, `isPostponed` to true and `zoneId` to the device zone the moment was read in (the zone of the last interpretation, [ADR 0007](./adr/0007-calculation-zone.md)) and moves `updatedAt`; the rule and the last completion stay as they were, so a second occurrence never exists. It returns false, storing nothing, when the item has no reminder or is completed. The `capture` use case `PostponeReminder` first validates the moment with the same rule as the first reminder (a past moment is `past_date`, a missing date is `date_required`), then stores it and syncs the item's alarm, so the alarm follows the new date. The quick options of the screen come from the pure `postponeOptions`: "later today" is three hours ahead rounded up to the next full hour and is offered only while it stays on the same day; "tomorrow" and "in 7 days" use the default reminder time. Undo after a quick option is deferred: it needs a snackbar the application does not have yet.
+
 `onAlarm` receives the **local key** of the occurrence, not an instant:
 
 - if the key matches `effectiveLocal`:
