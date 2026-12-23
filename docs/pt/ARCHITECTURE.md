@@ -76,7 +76,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 ### `reminders`
 
 - **Propósito:** ser dono do lembrete, da regra de recorrência e da única ocorrência efetiva; expor a criação, adiar e concluir.
-- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `edit(itemId, url, firstLocal, zoneId): Boolean`, `postpone(itemId, untilLocal)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `observeDetail(itemId): Flow<ReminderDetail?>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
+- **Interface:** `createWithItem(itemDraft: ItemDraft, firstLocal: LocalDateTime, recurrence: RecurrenceDraft?): ItemId`, `edit(itemId, url, firstLocal, zoneId): Boolean`, `postpone(itemId, untilLocal, zoneId)`, `complete(itemId)`, `state(itemId): OccurrenceState`, `observeAgenda(): Flow<List<AgendaEntry>>`, `observeDetail(itemId): Flow<ReminderDetail?>`, `rescheduleAll()`, `onAlarm(itemId, occurrenceLocal: LocalDateTime): AgendaEntry?`, `nextEvent(itemId): LocalDateTime?`.
 - **Porta interna:** `restoreAll(reminders: List<Reminder>, rules: List<RecurrenceRule>)`, só para `backup.import`.
 - **Possui:** as tabelas `reminders` e `recurrence_rules`, incluindo a data local efetiva, a marca de adiada e a última conclusão.
 - **Depende de:** `items`, `recurrence`, `Clock`, `TimeZoneSource`, Room.

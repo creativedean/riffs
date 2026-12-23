@@ -19,5 +19,14 @@ internal class ReminderDetailActions(
     val onRetry: () -> Unit,
     val onRetrySchedule: () -> Unit,
     val onEdit: () -> Unit,
+    val onPostpone: () -> Unit,
     val delete: DeleteActions,
+)
+
+/** Where the detail can send the user; the host decides what each one opens. */
+internal class DetailNavigation(
+    val onEdit: () -> Unit,
+    val onPostpone: () -> Unit,
+    /** The reminder no longer exists, so the host leaves the detail. */
+    val onGone: () -> Unit,
 )
