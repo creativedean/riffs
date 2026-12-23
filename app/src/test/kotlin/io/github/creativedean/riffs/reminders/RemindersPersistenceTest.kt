@@ -120,7 +120,7 @@ class RemindersPersistenceTest {
             val later = sequential.createWithItem(URL, LocalDateTime.parse("2026-11-20T09:00"), ZONE_ID)
             val completed = sequential.createWithItem(URL, LocalDateTime.parse("2026-11-18T09:00"), ZONE_ID)
             val entry = requireNotNull(sequential.find(completed))
-            sequential.update(
+            database.reminderDao().update(
                 entry.copy(effectiveLocal = null, lastCompletedAt = clock.instant(), updatedAt = clock.instant()),
             )
 
