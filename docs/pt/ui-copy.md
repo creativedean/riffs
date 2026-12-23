@@ -248,6 +248,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `list_error` | Não foi possível carregar os lembretes. Tenta novamente. | Lista |
 | `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Criação |
 | `edit_error` | Não foi possível guardar as alterações. Tenta novamente. | Editar |
+| `postpone_error` | Não foi possível adiar o lembrete. Tenta novamente. | Adiar |
 | `delete_error` | Não foi possível eliminar o lembrete. Tenta novamente. | Detalhe |
 | `retry` | Tentar novamente | Erros |
 | `db_recover_title` | Não foi possível abrir os teus dados. | Recuperação |

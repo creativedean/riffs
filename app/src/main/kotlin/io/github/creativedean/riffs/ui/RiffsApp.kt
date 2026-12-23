@@ -28,11 +28,14 @@ import io.github.creativedean.riffs.notification.openNotificationSettings
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.ui.create.CreateReminderRoute
 import io.github.creativedean.riffs.ui.create.CreateReminderViewModel
+import io.github.creativedean.riffs.ui.detail.DetailNavigation
 import io.github.creativedean.riffs.ui.detail.DetailPorts
 import io.github.creativedean.riffs.ui.detail.ReminderDetailRoute
 import io.github.creativedean.riffs.ui.detail.ReminderDetailViewModel
 import io.github.creativedean.riffs.ui.edit.EditReminderRoute
 import io.github.creativedean.riffs.ui.edit.EditReminderViewModel
+import io.github.creativedean.riffs.ui.postpone.PostponeRoute
+import io.github.creativedean.riffs.ui.postpone.PostponeViewModel
 
 private val BackStackSaver = Saver<BackStack, List<String>>(save = { it.save() }, restore = { BackStack.restore(it) })
 
@@ -50,7 +53,10 @@ internal fun RiffsApp(
 ) {
     val stores: ScreenStores = viewModel()
     var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack.opening(openItemId)) }
+    // The item the user just postponed; its detail says so once, and any other move clears it.
+    var postponedItem by rememberSaveable { mutableStateOf<String?>(null) }
     val navigate = { next: BackStack ->
+        postponedItem = null
         stack = next
         stores.reconcile(next.entries)
     }
@@ -61,10 +67,16 @@ internal fun RiffsApp(
         CompositionLocalProvider(
             LocalViewModelStoreOwner provides stores.ownerAt(stack.entries.lastIndex, destination),
         ) {
-            Screen(destination, container, stack, navigate)
+            Screen(destination, container, stack, navigate, PostponedNotice(postponedItem) { postponedItem = it })
         }
     }
 }
+
+/** The item the user just postponed, and how the screen reports one more. */
+private class PostponedNotice(
+    val itemId: String?,
+    val onPostponed: (String) -> Unit,
+)
 
 @Composable
 private fun Screen(
@@ -72,6 +84,7 @@ private fun Screen(
     container: AppContainer,
     stack: BackStack,
     navigate: (BackStack) -> Unit,
+    postponed: PostponedNotice,
 ) {
     when (destination) {
         Destination.Reminders -> {
@@ -99,14 +112,7 @@ private fun Screen(
         }
 
         is Destination.Detail -> {
-            ReminderDetailRoute(
-                viewModel =
-                    viewModel(
-                        factory = factory { detailViewModel(container, argumentsOf(destination.itemId)) },
-                    ),
-                onEdit = { navigate(stack.push(Destination.Edit(destination.itemId))) },
-                onGone = { navigate(stack.without(destination.itemId)) },
-            )
+            DetailScreen(destination.itemId, container, stack, navigate, postponed.itemId == destination.itemId)
         }
 
         is Destination.Edit -> {
@@ -118,7 +124,40 @@ private fun Screen(
                 onCancel = { navigate(stack.pop()) },
             )
         }
+
+        is Destination.Postpone -> {
+            PostponeRoute(
+                viewModel =
+                    viewModel(factory = factory { postponeViewModel(container, argumentsOf(destination.itemId)) }),
+                onPostponed = {
+                    navigate(stack.pop())
+                    postponed.onPostponed(destination.itemId)
+                },
+                onGone = { navigate(stack.without(destination.itemId)) },
+                onCancel = { navigate(stack.pop()) },
+            )
+        }
     }
+}
+
+@Composable
+private fun DetailScreen(
+    itemId: String,
+    container: AppContainer,
+    stack: BackStack,
+    navigate: (BackStack) -> Unit,
+    postponedNotice: Boolean,
+) {
+    ReminderDetailRoute(
+        viewModel = viewModel(factory = factory { detailViewModel(container, argumentsOf(itemId)) }),
+        navigation =
+            DetailNavigation(
+                onEdit = { navigate(stack.push(Destination.Edit(itemId))) },
+                onPostpone = { navigate(stack.push(Destination.Postpone(itemId))) },
+                onGone = { navigate(stack.without(itemId)) },
+            ),
+        postponedNotice = postponedNotice,
+    )
 }
 
 /** Reads again every time the user comes back, since the settings page is the way to change it. */
@@ -161,3 +200,8 @@ private fun editViewModel(
     container: AppContainer,
     arguments: SavedStateHandle,
 ) = EditReminderViewModel(arguments, container.editReminder, container.reminders, container.defaultReminderTime)
+
+private fun postponeViewModel(
+    container: AppContainer,
+    arguments: SavedStateHandle,
+) = PostponeViewModel(arguments, container.postponeReminder, container.clock, container.defaultReminderTime)

@@ -10,6 +10,7 @@ import io.github.creativedean.riffs.backup.FileGateway
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.EditReminder
+import io.github.creativedean.riffs.capture.PostponeReminder
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.notification.Notifications
@@ -49,6 +50,7 @@ internal class AppContainer(
     val alarms = Alarms(ReminderEvents(database, clock), alarmPorts)
     val createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
     val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
+    val postponeReminder = PostponeReminder(FirstReminderSchedule(clock), reminders, clock, alarms)
     val backup = Backup(database, items, reminders, clock, fileGateway)
 
     // Rebuilding every alarm after an import arrives with the recovery issue (#26).

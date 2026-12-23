@@ -2,7 +2,7 @@
 
 package io.github.creativedean.riffs.ui
 
-/** The screens of the 0.2.0 flows. A reminder is always named by its item id. */
+/** The screens of the 0.2.0 and 0.3.0 flows. A reminder is always named by its item id. */
 internal sealed interface Destination {
     data object Reminders : Destination
 
@@ -16,12 +16,17 @@ internal sealed interface Destination {
         val itemId: String,
     ) : Destination
 
+    data class Postpone(
+        val itemId: String,
+    ) : Destination
+
     /** The item this screen shows, or null for a screen that belongs to no reminder. */
     val owner: String?
         get() =
             when (this) {
                 is Detail -> itemId
                 is Edit -> itemId
+                is Postpone -> itemId
                 Reminders, Create -> null
             }
 }
@@ -56,6 +61,7 @@ internal data class BackStack(
                 Destination.Create -> CREATE
                 is Destination.Detail -> "$DETAIL${entry.itemId}"
                 is Destination.Edit -> "$EDIT${entry.itemId}"
+                is Destination.Postpone -> "$POSTPONE${entry.itemId}"
             }
         }
 
@@ -63,6 +69,7 @@ internal data class BackStack(
         private const val CREATE = "create"
         private const val DETAIL = "detail:"
         private const val EDIT = "edit:"
+        private const val POSTPONE = "postpone:"
 
         /** The stack of a launch that names a reminder (a tapped notification): its detail over the list. */
         fun opening(itemId: String?): BackStack =
@@ -83,6 +90,7 @@ internal data class BackStack(
                 this == CREATE -> Destination.Create
                 startsWith(DETAIL) -> Destination.Detail(removePrefix(DETAIL))
                 startsWith(EDIT) -> Destination.Edit(removePrefix(EDIT))
+                startsWith(POSTPONE) -> Destination.Postpone(removePrefix(POSTPONE))
                 else -> null
             }
     }

@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -152,6 +153,40 @@ class RiffsAppTest {
 
         compose.onNodeWithText(text(R.string.cancel)).performClick()
         await(text(R.string.label_next_occurrence))
+    }
+
+    @Test
+    fun postponing_from_the_detail_returns_to_it_with_the_new_state_and_a_confirmation() {
+        seed("https://open.spotify.com/track/1")
+        compose.setContent { RiffsApp(container) }
+
+        await("https://open.spotify.com/track/1")
+        compose.onNodeWithText("https://open.spotify.com/track/1").performClick()
+        await(text(R.string.postpone))
+        compose.onNodeWithText(text(R.string.postpone)).performClick()
+        await(text(R.string.postpone_title))
+
+        compose.onNodeWithText(text(R.string.postpone_tomorrow)).performClick()
+
+        await(text(R.string.postpone_success))
+        compose.onNodeWithText(text(R.string.state_postponed)).assertExists()
+    }
+
+    @Test
+    fun cancelling_the_postpone_screen_returns_to_the_detail_without_a_confirmation() {
+        seed("https://open.spotify.com/track/1")
+        compose.setContent { RiffsApp(container) }
+
+        await("https://open.spotify.com/track/1")
+        compose.onNodeWithText("https://open.spotify.com/track/1").performClick()
+        await(text(R.string.postpone))
+        compose.onNodeWithText(text(R.string.postpone)).performClick()
+        await(text(R.string.postpone_title))
+
+        compose.onNodeWithText(text(R.string.cancel)).performClick()
+
+        await(text(R.string.label_next_occurrence))
+        compose.onAllNodesWithText(text(R.string.postpone_success)).assertCountEquals(0)
     }
 
     @Test
