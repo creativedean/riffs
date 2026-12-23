@@ -179,7 +179,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `notification_status_unset` | Por ativar | Settings > Notifications |
 | `notification_rationale_title` | Receber avisos | Permission rationale |
 | `notification_rationale` | O Riffs precisa de te enviar notificações para te lembrar da data que escolheres. | Permission rationale |
-| `continue` | Continuar | Permission rationale |
+| `continue_action` | Continuar | Permission rationale |
 | `not_now` | Agora não | Permission rationale |
 | `notification_approx` | A notificação pode chegar por volta da hora indicada. | Notification settings |
 | `notification_public` | «Tens um lembrete.» | Notification (lock screen) |

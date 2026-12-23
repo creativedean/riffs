@@ -93,9 +93,6 @@ internal class CreateReminderViewModel(
 
     fun onCreatedHandled() = mutableUiState.update { it.copy(createdItemId = null) }
 
-    private fun askNotifications(result: CreateReminderResult): Boolean =
-        result is CreateReminderResult.Created && result.firstReminder && !notificationsEnabled()
-
     private fun submit(allowUnknownDomain: Boolean) {
         val form = mutableUiState.value
         if (form.saving) return
@@ -124,10 +121,13 @@ internal class CreateReminderViewModel(
                     // Whatever the failure, the button must be free again and the form kept as typed.
                     CreateReminderResult.StorageFailed
                 }
-            mutableUiState.update { it.after(result, askNotifications(result)) }
+            mutableUiState.update { it.after(result, result.asksNotifications(notificationsEnabled())) }
         }
     }
 }
+
+private fun CreateReminderResult.asksNotifications(enabled: Boolean): Boolean =
+    this is CreateReminderResult.Created && firstReminder && !enabled
 
 private fun CreateReminderUiState.after(
     result: CreateReminderResult,

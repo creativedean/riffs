@@ -179,7 +179,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `notification_status_unset` | Por ativar | Definições > Notificações |
 | `notification_rationale_title` | Receber avisos | Racional da permissão |
 | `notification_rationale` | O Riffs precisa de te enviar notificações para te lembrar da data que escolheres. | Racional da permissão |
-| `continue` | Continuar | Racional da permissão |
+| `continue_action` | Continuar | Racional da permissão |
 | `not_now` | Agora não | Racional da permissão |
 | `notification_approx` | A notificação pode chegar por volta da hora indicada. | Definições de notificação |
 | `notification_public` | «Tens um lembrete.» | Notificação (ecrã bloqueado) |
