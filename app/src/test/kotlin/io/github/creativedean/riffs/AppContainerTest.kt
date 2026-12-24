@@ -5,8 +5,10 @@ package io.github.creativedean.riffs
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.backup.ExportResult
 import io.github.creativedean.riffs.backup.FileGateway
 import io.github.creativedean.riffs.backup.FileLocation
+import io.github.creativedean.riffs.backup.ImportResult
 import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.RiffsDatabase
@@ -40,9 +42,9 @@ class AppContainerTest {
         AppContainer(
             database = database,
             clock = Clock.fixed(Instant.parse("2026-11-15T12:00:00Z"), ZoneId.of("Europe/Lisbon")),
-            ids = IdGenerator { "item-1" },
+            ids = IdGenerator { ITEM_ID },
             contentOpener = { OpenOutcome.OPENED },
-            fileGateway = NoGateway,
+            fileGateway = MemoryGateway(),
             alarmPorts = AlarmPorts(scheduler, notifier),
         )
 
@@ -59,12 +61,12 @@ class AppContainerTest {
                 LocalDate.parse("2026-11-20"),
                 LocalTime.parse("18:30"),
             )
-            assertThat(scheduler.alarms).containsExactly("item-1", LocalDateTime.parse("2026-11-20T18:30"))
+            assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-20T18:30"))
 
-            assertThat(container.delete("item-1")).isTrue()
+            assertThat(container.delete(ITEM_ID)).isTrue()
 
             assertThat(scheduler.alarms).isEmpty()
-            assertThat(notifier.dismissed).containsExactly("item-1").inOrder()
+            assertThat(notifier.dismissed).containsExactly(ITEM_ID).inOrder()
         }
 
     @Test
@@ -76,13 +78,30 @@ class AppContainerTest {
                 LocalDate.parse("2026-11-20"),
                 LocalTime.parse("18:30"),
             )
-            assertThat(container.scheduleStatus.failed("item-1").first()).isTrue()
+            assertThat(container.scheduleStatus.failed(ITEM_ID).first()).isTrue()
 
             scheduler.failure = null
 
-            assertThat(container.scheduleStatus.retry("item-1")).isTrue()
-            assertThat(container.scheduleStatus.failed("item-1").first()).isFalse()
-            assertThat(scheduler.alarms).containsExactly("item-1", LocalDateTime.parse("2026-11-20T18:30")).inOrder()
+            assertThat(container.scheduleStatus.retry(ITEM_ID)).isTrue()
+            assertThat(container.scheduleStatus.failed(ITEM_ID).first()).isFalse()
+            assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-20T18:30")).inOrder()
+        }
+
+    @Test
+    fun importing_a_backup_rebuilds_the_alarms_of_the_restored_reminders() =
+        runBlocking<Unit> {
+            container.createReminder.create(
+                "https://open.spotify.com/track/1",
+                LocalDate.parse("2026-11-20"),
+                LocalTime.parse("18:30"),
+            )
+            assertThat(container.backup.export(FileLocation("backup"))).isEqualTo(ExportResult.Success)
+            scheduler.alarms.clear()
+
+            val result = container.backupImport.import(FileLocation("backup"))
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-20T18:30"))
         }
 
     @Test
@@ -100,18 +119,24 @@ class AppContainerTest {
         }
 }
 
-private object NoGateway : FileGateway {
+private class MemoryGateway : FileGateway {
+    private var stored = ByteArray(0)
+
     override fun read(
         source: FileLocation,
         limit: Int,
-    ): ReadOutcome = ReadOutcome.Failed
+    ): ReadOutcome = ReadOutcome.Content(stored)
 
     override fun write(
         destination: FileLocation,
         bytes: ByteArray,
-    ): WriteOutcome = WriteOutcome.Failed(destinationTouched = false)
+    ): WriteOutcome {
+        stored = bytes
+        return WriteOutcome.Written
+    }
 
     override fun delete(destination: FileLocation): Boolean = false
 }
 
 private const val CONTAINER_TEST_SDK = 35
+private const val ITEM_ID = "3f2b6c1e-9d4a-4f7b-8a2c-5e1d0b9a7c64"

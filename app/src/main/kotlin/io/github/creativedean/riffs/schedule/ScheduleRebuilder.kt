@@ -3,8 +3,8 @@
 package io.github.creativedean.riffs.schedule
 
 /**
- * Narrow scheduling seam used by the backup import. It rebuilds every alarm from the restored
- * data; the full `Scheduler` adapter arrives with the scheduling milestone (docs/ARCHITECTURE.md).
+ * Narrow scheduling seam used by the backup import: it rebuilds every alarm from the restored data
+ * and throws when the platform refuses one (docs/ARCHITECTURE.md, `schedule`).
  */
 internal fun interface ScheduleRebuilder {
     suspend fun rescheduleAll()

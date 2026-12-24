@@ -96,7 +96,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 **Notifications and recovery**
 
 - Approximate scheduling through the `Scheduler` seam.
-- Startup, clock change and time-zone change rebuild the schedule.
+- Startup, reboot, application update, clock change, time-zone change, permission change and import rebuild the schedule without duplicating alarms, including the hour skipped in spring and the one repeated in autumn.
 - A stale notification action, with an effective date that is no longer the current one, does nothing wrong.
 - An alarm that fires during an edit, postponement, deletion or import re-reads the state and does not execute a stale action.
 - Notification permission denied: the application keeps storing and listing.
