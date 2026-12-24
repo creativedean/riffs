@@ -97,7 +97,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 **Notificações e recuperação**
 
 - Agendamento aproximado através da costura `Scheduler`.
-- Arranque, mudança de hora e mudança de fuso reconstroem o agendamento.
+- Arranque, reinício, atualização da aplicação, mudança de hora, de fuso ou de permissão e importação reconstroem o agendamento sem duplicar alarmes, incluindo a hora saltada na primavera e a repetida no outono.
 - Uma ação de notificação antiga, com uma data efetiva que já não é a atual, não faz nada de errado.
 - Um alarme que dispara durante uma edição, adiamento, eliminação ou importação relê o estado e não executa uma ação obsoleta.
 - Permissão de notificações negada: a aplicação continua a guardar e a listar.

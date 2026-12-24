@@ -21,7 +21,6 @@ import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.Alarms
 import io.github.creativedean.riffs.schedule.AndroidAlarmScheduler
-import io.github.creativedean.riffs.schedule.ScheduleRebuilder
 import io.github.creativedean.riffs.schedule.SyncResult
 import io.github.creativedean.riffs.ui.detail.AndroidContentOpener
 import io.github.creativedean.riffs.ui.detail.ContentOpener
@@ -52,9 +51,7 @@ internal class AppContainer(
     val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
     val postponeReminder = PostponeReminder(FirstReminderSchedule(clock), reminders, clock, alarms)
     val backup = Backup(database, items, reminders, clock, fileGateway)
-
-    // Rebuilding every alarm after an import arrives with the recovery issue (#26).
-    val backupImport = BackupImport(database, items, reminders, clock, fileGateway, ScheduleRebuilder { })
+    val backupImport = BackupImport(database, items, reminders, clock, fileGateway, alarms)
 
     /** What the reminder detail reads of the alarm: the refusal, and a retry that settles it again. */
     val scheduleStatus =
@@ -76,7 +73,7 @@ internal class AppContainer(
 
         /** The graph of the running application: the device clock and zone, and the file picker's gateway. */
         fun create(context: Context): AppContainer {
-            val clock = Clock.systemDefaultZone()
+            val clock = DeviceClock(SystemTimeZone)
             return AppContainer(
                 database = RiffsDatabase.open(context),
                 clock = clock,

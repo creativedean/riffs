@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import java.time.ZoneId
 
 /** Reads and writes the `reminders` table; only the `reminders` module calls it. */
 @Dao
@@ -20,6 +21,10 @@ internal interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE itemId = :itemId")
     suspend fun find(itemId: String): ReminderEntity?
+
+    /** A change of zone is not an edit, so `updatedAt` stays. */
+    @Query("UPDATE reminders SET zoneId = :zoneId WHERE zoneId != :zoneId")
+    suspend fun updateZone(zoneId: ZoneId)
 
     /** Stable snapshot order for the backup document (docs/api.md §4). */
     @Query("SELECT * FROM reminders ORDER BY itemId")

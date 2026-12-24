@@ -30,6 +30,32 @@ class RefusingAlarmManager {
     ): Unit = throw SecurityException("refused")
 }
 
+/** An `AlarmManager` at its limit of concurrent alarms per application. */
+@Implements(AlarmManager::class)
+class FullAlarmManager {
+    @Suppress("UNUSED_PARAMETER")
+    @Implementation
+    fun setAndAllowWhileIdle(
+        type: Int,
+        triggerAtMillis: Long,
+        operation: PendingIntent,
+    ): Unit = error("maximum limit of concurrent alarms")
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [REFUSAL_TEST_SDK], shadows = [FullAlarmManager::class])
+class AndroidAlarmSchedulerLimitTest {
+    @Test
+    fun an_alarm_over_the_platform_limit_is_reported_as_a_schedule_failure() {
+        val scheduler =
+            AndroidAlarmScheduler(ApplicationProvider.getApplicationContext()) { ZoneId.of("Europe/Lisbon") }
+
+        val outcome = runCatching { scheduler.schedule("item-1", LocalDateTime.parse("2026-11-20T18:30")) }
+
+        assertThat(outcome.exceptionOrNull()).isInstanceOf(ScheduleFailure::class.java)
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [REFUSAL_TEST_SDK], shadows = [RefusingAlarmManager::class])
 class AndroidAlarmSchedulerRefusalTest {

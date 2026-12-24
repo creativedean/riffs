@@ -11,11 +11,15 @@ internal class InMemoryScheduler : Scheduler {
     /** When set, the next [schedule] throws it, as the platform would on a refused alarm. */
     var failure: ScheduleFailure? = null
 
+    /** Items whose [schedule] is refused while the others go through. */
+    val refusedItems = mutableSetOf<String>()
+
     override fun schedule(
         itemId: String,
         occurrenceLocal: LocalDateTime,
     ) {
         failure?.let { throw it }
+        if (itemId in refusedItems) throw ScheduleFailure(IllegalStateException("refused"))
         alarms[itemId] = occurrenceLocal
     }
 
