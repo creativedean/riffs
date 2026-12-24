@@ -40,6 +40,7 @@ class BackStackTest {
                 .push(Destination.Detail("b"))
                 .push(detail)
                 .push(Destination.Edit("a"))
+                .push(Destination.Postpone("a"))
                 .without("a")
 
         assertThat(stack.entries).containsExactly(Destination.Reminders, Destination.Detail("b")).inOrder()
@@ -54,7 +55,13 @@ class BackStackTest {
 
     @Test
     fun the_stack_survives_the_save_and_restore_of_the_process() {
-        val stack = BackStack().push(detail).push(Destination.Edit("a")).push(Destination.Create)
+        val stack =
+            BackStack()
+                .push(
+                    detail,
+                ).push(Destination.Edit("a"))
+                .push(Destination.Postpone("a"))
+                .push(Destination.Create)
 
         assertThat(BackStack.restore(stack.save())).isEqualTo(stack)
     }

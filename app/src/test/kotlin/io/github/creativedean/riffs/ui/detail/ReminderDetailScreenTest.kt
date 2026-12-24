@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui.detail
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -33,7 +34,10 @@ class ReminderDetailScreenTest {
     private fun text(id: Int): String =
         ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
 
-    private fun show(state: ReminderDetailUiState) {
+    private fun show(
+        state: ReminderDetailUiState,
+        postponedNotice: Boolean = false,
+    ) {
         compose.setContent {
             ReminderDetailContent(
                 state,
@@ -42,6 +46,7 @@ class ReminderDetailScreenTest {
                     onRetry = { calls += "retry" },
                     onRetrySchedule = { calls += "retry_schedule" },
                     onEdit = { calls += "edit" },
+                    onPostpone = { calls += "postpone" },
                     delete =
                         DeleteActions(
                             onRequest = { calls += "request_delete" },
@@ -49,6 +54,7 @@ class ReminderDetailScreenTest {
                             onConfirm = { calls += "delete" },
                         ),
                 ),
+                postponedNotice = postponedNotice,
             )
         }
     }
@@ -106,10 +112,46 @@ class ReminderDetailScreenTest {
     }
 
     @Test
+    fun the_postpone_action_opens_the_postpone_screen() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onNodeWithText(text(R.string.postpone)).performClick()
+
+        assertThat(calls).containsExactly("postpone")
+    }
+
+    @Test
+    fun postpone_stays_on_screen_when_the_facts_do_not_fit() {
+        show(ReminderDetailUiState.Content(detail.copy(title = "A very long title\n".repeat(80))))
+
+        compose.onNodeWithText(text(R.string.postpone)).assertIsDisplayed()
+    }
+
+    @Test
+    fun a_completed_reminder_offers_no_postpone_action() {
+        show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.COMPLETED, effectiveLocal = null)))
+
+        compose.onAllNodesWithText(text(R.string.postpone)).assertCountEquals(0)
+    }
+
+    @Test
+    fun the_success_message_shows_only_when_asked() {
+        show(ReminderDetailUiState.Content(detail))
+        compose.onAllNodesWithText(text(R.string.postpone_success)).assertCountEquals(0)
+    }
+
+    @Test
+    fun after_a_postponement_the_detail_confirms_it() {
+        show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.POSTPONED)), postponedNotice = true)
+
+        compose.onNodeWithText(text(R.string.postpone_success)).assertExists()
+    }
+
+    @Test
     fun the_edit_action_opens_the_edit_form() {
         show(ReminderDetailUiState.Content(detail))
 
-        compose.onNodeWithText(text(R.string.edit)).performClick()
+        compose.onNodeWithText(text(R.string.edit)).performScrollTo().performClick()
 
         assertThat(calls).containsExactly("edit")
     }

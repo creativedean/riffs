@@ -56,6 +56,17 @@
     <string name="state_overdue">Em atraso</string>
     <string name="item_completed">Concluído</string>
 
+    <!-- Postpone occurrence (SCR-006). Keys and text follow docs/ui-copy.md. -->
+    <string name="postpone">Adiar</string>
+    <string name="postpone_title">Adiar ocorrência</string>
+    <string name="postpone_later_today">Mais tarde hoje</string>
+    <string name="postpone_tomorrow">Amanhã</string>
+    <string name="postpone_week">Daqui a 7 dias</string>
+    <string name="postpone_pick">Escolher data</string>
+    <string name="postpone_keeps">Adiar muda só esta ocorrência. A repetição mantém-se.</string>
+    <string name="postpone_success">Lembrete adiado.</string>
+    <string name="postpone_error">Não foi possível adiar o lembrete. Tenta novamente.</string>
+
     <!-- Delete reminder. Keys and text follow docs/ui-copy.md. -->
     <string name="delete">Eliminar</string>
     <string name="delete_title">Eliminar lembrete?</string>

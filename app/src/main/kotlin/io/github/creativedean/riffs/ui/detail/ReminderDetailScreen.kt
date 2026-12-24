@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -38,17 +40,17 @@ import io.github.creativedean.riffs.reminders.OccurrenceState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/** Stateful entry: [onGone] runs when the reminder no longer exists, so the host leaves the detail. */
+/** Stateful entry: owns nothing but the wiring. */
 @Composable
 internal fun ReminderDetailRoute(
     viewModel: ReminderDetailViewModel,
-    onEdit: () -> Unit,
-    onGone: () -> Unit,
+    navigation: DetailNavigation,
     modifier: Modifier = Modifier,
+    postponedNotice: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state) {
-        if (state == ReminderDetailUiState.Gone) onGone()
+        if (state == ReminderDetailUiState.Gone) navigation.onGone()
     }
     val actions =
         remember(viewModel) {
@@ -56,11 +58,12 @@ internal fun ReminderDetailRoute(
                 onOpenContent = viewModel::openContent,
                 onRetry = viewModel::retry,
                 onRetrySchedule = viewModel::retrySchedule,
-                onEdit = onEdit,
+                onEdit = navigation.onEdit,
+                onPostpone = navigation.onPostpone,
                 delete = DeleteActions(viewModel::requestDelete, viewModel::dismissDelete, viewModel::confirmDelete),
             )
         }
-    ReminderDetailContent(state, actions, modifier)
+    ReminderDetailContent(state, actions, modifier, postponedNotice)
 }
 
 @Composable
@@ -68,6 +71,7 @@ internal fun ReminderDetailContent(
     uiState: ReminderDetailUiState,
     actions: ReminderDetailActions,
     modifier: Modifier = Modifier,
+    postponedNotice: Boolean = false,
 ) {
     when (uiState) {
         ReminderDetailUiState.Loading, ReminderDetailUiState.Gone -> {
@@ -79,7 +83,7 @@ internal fun ReminderDetailContent(
         }
 
         is ReminderDetailUiState.Content -> {
-            Facts(uiState.detail, actions, modifier)
+            Facts(uiState.detail, actions, postponedNotice, modifier)
             if (uiState.detail.deletion == DeletionState.CONFIRMING) {
                 DeleteConfirmation(uiState.detail.title, actions.delete.onDismiss, actions.delete.onConfirm)
             }
@@ -108,38 +112,61 @@ private fun Notice(
 private fun Facts(
     detail: ReminderDetailUi,
     actions: ReminderDetailActions,
+    postponedNotice: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(detail.title, style = MaterialTheme.typography.headlineSmall)
-        HorizontalDivider()
-        detail.effectiveLocal?.let { Fact(R.string.label_next_occurrence, it.format(DATE_LINE)) }
-        Fact(R.string.label_state, stateText(detail.state))
-        ScheduleNotice(detail.schedule, actions.onRetrySchedule)
-        detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
-        Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
-        HorizontalDivider()
-        OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
-        if (detail.openFailed) OpenContentMessage()
-        // A completed item has no schedule to change (docs/ARCHITECTURE.md, `reminders`).
-        if (detail.state != OccurrenceState.COMPLETED) {
-            OutlinedButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.edit))
+    // A completed item has no schedule to change (docs/ARCHITECTURE.md, `reminders`).
+    val scheduled = detail.state != OccurrenceState.COMPLETED
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        bottomBar = {
+            // Fixed, so postponing never needs a scroll (ux-specification.md, SCR-005).
+            if (scheduled) {
+                OutlinedButton(
+                    onClick = actions.onPostpone,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(R.string.postpone))
+                }
             }
-        }
-        HorizontalDivider()
-        // Outlined, never filled: the destructive action must not look like the primary one.
-        OutlinedButton(
-            onClick = actions.delete.onRequest,
-            enabled = detail.deletion != DeletionState.DELETING,
-            modifier = Modifier.heightIn(min = 48.dp),
+        },
+    ) { padding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.delete))
+            Text(detail.title, style = MaterialTheme.typography.headlineSmall)
+            HorizontalDivider()
+            detail.effectiveLocal?.let { Fact(R.string.label_next_occurrence, it.format(DATE_LINE)) }
+            Fact(R.string.label_state, stateText(detail.state))
+            if (postponedNotice) LiveMessage(R.string.postpone_success)
+            ScheduleNotice(detail.schedule, actions.onRetrySchedule)
+            detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
+            Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
+            HorizontalDivider()
+            OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
+            if (detail.openFailed) LiveMessage(R.string.open_content_error, MaterialTheme.colorScheme.error)
+            if (scheduled) {
+                OutlinedButton(onClick = actions.onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.edit))
+                }
+            }
+            HorizontalDivider()
+            // Outlined, never filled: the destructive action must not look like the primary one.
+            OutlinedButton(
+                onClick = actions.delete.onRequest,
+                enabled = detail.deletion != DeletionState.DELETING,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.delete))
+            }
+            if (detail.deletion == DeletionState.FAILED) DeleteErrorMessage()
         }
-        if (detail.deletion == DeletionState.FAILED) DeleteErrorMessage()
     }
 }
 
@@ -229,13 +256,19 @@ private fun OpenContentRow(
     }
 }
 
-/** Announced when it appears, and it stays until the next attempt; the reminder above is untouched. */
+/**
+ * A message announced when it appears: `postpone_success` once after coming back from the postpone
+ * screen, and `open_content_error` until the next attempt, with the reminder above untouched.
+ */
 @Composable
-private fun OpenContentMessage() {
+private fun LiveMessage(
+    @StringRes message: Int,
+    color: Color = Color.Unspecified,
+) {
     Text(
-        text = stringResource(R.string.open_content_error),
+        text = stringResource(message),
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.error,
+        color = color,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
