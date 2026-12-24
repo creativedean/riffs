@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui
 
 import androidx.compose.runtime.Immutable
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.AgendaGroup
 import java.time.LocalDateTime
 
@@ -34,4 +35,5 @@ internal data class ReminderCardUi(
     val effectiveLocal: LocalDateTime?,
     val isOverdue: Boolean,
     val isPostponed: Boolean,
+    val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
 )

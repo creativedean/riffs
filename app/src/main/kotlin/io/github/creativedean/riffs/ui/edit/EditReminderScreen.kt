@@ -88,6 +88,7 @@ internal fun EditReminderScreen(
                         saveRes = R.string.save_changes,
                         storageErrorRes = R.string.edit_error,
                         noticeRes = R.string.edit_postponed_notice.takeIf { uiState.postponed },
+                        recurrenceNoticeRes = R.string.edit_rule_notice.takeIf { uiState.changesRule },
                     ),
             )
         }

@@ -36,7 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
+import io.github.creativedean.riffs.ui.recurrence.summary
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -143,6 +145,9 @@ private fun Facts(
             Text(detail.title, style = MaterialTheme.typography.headlineSmall)
             HorizontalDivider()
             detail.effectiveLocal?.let { Fact(R.string.label_next_occurrence, it.format(DATE_LINE)) }
+            if (detail.recurrence != RecurrenceChoice.NONE) {
+                Fact(R.string.label_recurrence, stringResource(detail.recurrence.summary()))
+            }
             Fact(R.string.label_state, stateText(detail.state))
             if (postponedNotice) LiveMessage(R.string.postpone_success)
             ScheduleNotice(detail.schedule, actions.onRetrySchedule)

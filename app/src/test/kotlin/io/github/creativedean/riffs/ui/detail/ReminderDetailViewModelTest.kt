@@ -5,6 +5,8 @@ package io.github.creativedean.riffs.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.Frequency
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.ui.AdjustableClock
@@ -103,6 +105,16 @@ class ReminderDetailViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
             assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Loading)
+        }
+
+    @Test
+    fun the_detail_carries_the_repetition_of_the_reminder() =
+        runTest {
+            val weekly = content(viewModel(MutableStateFlow(detail().copy(frequency = Frequency.WEEKLY))))
+            val once = content(viewModel(MutableStateFlow(detail())))
+
+            assertThat(weekly.recurrence).isEqualTo(RecurrenceChoice.WEEKLY)
+            assertThat(once.recurrence).isEqualTo(RecurrenceChoice.NONE)
         }
 
     @Test

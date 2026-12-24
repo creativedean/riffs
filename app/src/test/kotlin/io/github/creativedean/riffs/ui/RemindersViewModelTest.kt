@@ -4,12 +4,15 @@ package io.github.creativedean.riffs.ui
 
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.Frequency
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.AgendaEntry
 import io.github.creativedean.riffs.reminders.AgendaGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -65,6 +68,23 @@ class RemindersViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect { states += it } }
 
             assertThat(states.single()).isEqualTo(RemindersUiState.Loading)
+        }
+
+    @Test
+    fun a_card_carries_the_repetition_of_its_reminder() =
+        runTest {
+            val weekly = entry("a", "2026-11-15T18:00").copy(frequency = Frequency.WEEKLY)
+            val model = viewModel(MutableStateFlow(listOf(weekly)))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect { } }
+
+            val content = model.uiState.value as RemindersUiState.Content
+            assertThat(
+                content.sections
+                    .single()
+                    .cards
+                    .single()
+                    .recurrence,
+            ).isEqualTo(RecurrenceChoice.WEEKLY)
         }
 
     @Test

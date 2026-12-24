@@ -138,7 +138,7 @@ class CreateReminderTest {
             assertThat(asked).isEqualTo(CreateReminderResult.NeedsDomainConfirmation(url, "example.com"))
             assertThat(storedCount()).isEqualTo(0)
 
-            val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, Confirmed(unknownDomain = true))
+            val confirmed = createReminder.create(url, FUTURE_DATE, FUTURE_TIME, FormChoices(unknownDomain = true))
 
             assertThat(
                 confirmed,
@@ -160,7 +160,12 @@ class CreateReminderTest {
     fun text_that_is_not_a_link_is_rejected_with_invalid_url() =
         runBlocking {
             val result =
-                createReminder.create("javascript:alert(1)", FUTURE_DATE, FUTURE_TIME, Confirmed(unknownDomain = true))
+                createReminder.create(
+                    "javascript:alert(1)",
+                    FUTURE_DATE,
+                    FUTURE_TIME,
+                    FormChoices(unknownDomain = true),
+                )
 
             assertThat(result).isEqualTo(CreateReminderResult.Rejected(link = UrlError.InvalidUrl, schedule = null))
             assertThat(storedCount()).isEqualTo(0)
@@ -224,7 +229,7 @@ class CreateReminderTest {
         runBlocking {
             saveExisting(SPOTIFY)
 
-            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME, Confirmed(duplicate = true))
+            val result = createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME, FormChoices(duplicate = true))
 
             assertThat(result).isEqualTo(CreateReminderResult.Created(ITEM_ID, navigationWarning = false))
             assertThat(storedCount()).isEqualTo(2)

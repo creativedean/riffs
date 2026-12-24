@@ -19,6 +19,7 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
+import io.github.creativedean.riffs.reminders.readRules
 import io.github.creativedean.riffs.schedule.RecordingSync
 import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import kotlinx.coroutines.Dispatchers
@@ -314,6 +315,57 @@ class EditReminderViewModelTest {
             model.uiState.first { it.status != EditStatus.LOADING }
 
             assertThat(model.uiState.value.status).isEqualTo(EditStatus.ERROR)
+        }
+
+    private suspend fun storedWeekly() {
+        val local = LocalDateTime.parse("2026-11-20T18:30")
+        val rule = RecurrenceChoice.WEEKLY.toRule(local.toLocalDate(), local.toLocalTime())
+        reminders.createWithItem(SPOTIFY, local, zone, rule)
+    }
+
+    @Test
+    fun the_form_opens_with_the_stored_repeat_and_saving_can_remove_it() =
+        runBlocking {
+            storedWeekly()
+            val model = loaded()
+            assertThat(model.uiState.value.form.recurrence).isEqualTo(RecurrenceChoice.WEEKLY)
+
+            model.onRecurrenceChange(RecurrenceChoice.NONE)
+            model.save()
+
+            model.uiState.first { it.saved }
+            assertThat(reminders.readRules()).isEmpty()
+        }
+
+    @Test
+    fun the_rule_notice_follows_what_saving_would_do_to_the_repetition() =
+        runBlocking {
+            storedWeekly()
+            val model = loaded()
+            assertThat(model.uiState.value.changesRule).isFalse()
+
+            model.onLinkChange(BANDCAMP)
+            assertThat(model.uiState.value.changesRule).isFalse()
+
+            model.onDateChange(LocalDate.parse("2026-11-21"))
+            assertThat(model.uiState.value.changesRule).isTrue()
+
+            model.onDateChange(LocalDate.parse("2026-11-20"))
+            model.onRecurrenceChange(RecurrenceChoice.DAILY)
+            assertThat(model.uiState.value.changesRule).isTrue()
+        }
+
+    @Test
+    fun a_one_off_reminder_shows_the_rule_notice_only_once_a_repeat_is_picked() =
+        runBlocking {
+            stored()
+            val model = loaded()
+
+            model.onDateChange(LocalDate.parse("2026-12-24"))
+            assertThat(model.uiState.value.changesRule).isFalse()
+
+            model.onRecurrenceChange(RecurrenceChoice.DAILY)
+            assertThat(model.uiState.value.changesRule).isTrue()
         }
 
     private companion object {

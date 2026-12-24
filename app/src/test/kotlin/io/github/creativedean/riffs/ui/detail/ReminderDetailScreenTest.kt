@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +97,21 @@ class ReminderDetailScreenTest {
 
         compose.onAllNodesWithText(text(R.string.schedule_error)).assertCountEquals(0)
         compose.onAllNodesWithText(text(R.string.reschedule_success)).assertCountEquals(0)
+    }
+
+    @Test
+    fun a_repeating_reminder_shows_its_rule_and_a_one_off_shows_none() {
+        show(ReminderDetailUiState.Content(detail.copy(recurrence = RecurrenceChoice.WEEKLY)))
+
+        compose.onNodeWithText(text(R.string.label_recurrence)).assertExists()
+        compose.onNodeWithText(text(R.string.recurrence_weekly_summary)).assertExists()
+    }
+
+    @Test
+    fun a_one_off_reminder_has_no_repetition_line() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onAllNodesWithText(text(R.string.label_recurrence)).assertCountEquals(0)
     }
 
     @Test

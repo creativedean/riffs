@@ -5,9 +5,9 @@ package io.github.creativedean.riffs.ui.edit
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.creativedean.riffs.capture.Confirmed
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.EditReminderResult
+import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ReminderDetail
@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 internal enum class EditStatus {
@@ -44,7 +45,18 @@ internal data class EditReminderUiState(
     val postponed: Boolean = false,
     /** Set once the changes are stored; the screen returns to the detail, then calls `onSavedHandled`. */
     val saved: Boolean = false,
-)
+    /** The repeat choice and the moment as stored, to tell what saving would do to the repetition. */
+    val storedRecurrence: RecurrenceChoice = RecurrenceChoice.NONE,
+    val storedLocal: LocalDateTime? = null,
+) {
+    /** A new choice, or a new moment on a repeating reminder, changes the next occurrences. */
+    val changesRule: Boolean
+        get() =
+            form.recurrence != storedRecurrence ||
+                (storedRecurrence != RecurrenceChoice.NONE && formLocal() != storedLocal)
+
+    private fun formLocal(): LocalDateTime? = form.date?.let { LocalDateTime.of(it, form.time) }
+}
 
 internal class EditReminderViewModel(
     savedStateHandle: SavedStateHandle,
@@ -134,7 +146,7 @@ internal class EditReminderViewModel(
                         form.link,
                         form.date,
                         form.time,
-                        Confirmed(allowUnknownDomain, form.duplicateAccepted),
+                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted),
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -197,14 +209,18 @@ private fun ReminderDetail?.toUiState(
         }
 
         else -> {
+            val repeat = RecurrenceChoice.of(frequency)
             EditReminderUiState(
                 status = EditStatus.READY,
+                storedRecurrence = repeat,
+                storedLocal = effectiveLocal,
                 form =
                     CreateReminderUiState(
                         link = url,
                         date = effectiveLocal?.toLocalDate(),
                         time = effectiveLocal?.toLocalTime() ?: defaultReminderTime,
                         navigationWarning = editReminder.hasNavigationWarning(url),
+                        recurrence = repeat,
                     ),
                 postponed = isPostponed,
             )

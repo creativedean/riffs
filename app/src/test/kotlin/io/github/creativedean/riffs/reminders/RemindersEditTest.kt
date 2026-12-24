@@ -68,7 +68,14 @@ class RemindersEditTest {
             val before = requireNotNull(reminders.find(id))
             now = Instant.parse("2026-11-16T10:00:00Z")
 
-            val edited = reminders.edit(id, "https://example.com/b", LocalDateTime.parse("2026-12-01T08:15"), tokyo)
+            val edited =
+                reminders.edit(
+                    id,
+                    "https://example.com/b",
+                    LocalDateTime.parse("2026-12-01T08:15"),
+                    tokyo,
+                    rule = null,
+                )
 
             assertThat(edited).isTrue()
             val item = requireNotNull(database.itemDao().find(id))
@@ -94,8 +101,8 @@ class RemindersEditTest {
         runBlocking {
             val id = reminders.createWithItem("https://example.com/a", LocalDateTime.parse("2026-11-20T18:30"), lisbon)
 
-            reminders.edit(id, "https://example.com/b", LocalDateTime.parse("2026-11-21T18:30"), lisbon)
-            reminders.edit(id, "https://example.com/c", LocalDateTime.parse("2026-11-22T18:30"), lisbon)
+            reminders.edit(id, "https://example.com/b", LocalDateTime.parse("2026-11-21T18:30"), lisbon, rule = null)
+            reminders.edit(id, "https://example.com/c", LocalDateTime.parse("2026-11-22T18:30"), lisbon, rule = null)
 
             assertThat(database.itemDao().readAll()).hasSize(1)
             assertThat(database.reminderDao().readAll()).hasSize(1)
@@ -107,7 +114,7 @@ class RemindersEditTest {
             val id = reminders.createWithItem("https://example.com/a", LocalDateTime.parse("2026-11-20T18:30"), lisbon)
 
             val whenLocal = LocalDateTime.parse("2026-11-21T18:30")
-            val edited = reminders.edit("missing", "https://example.com/b", whenLocal, lisbon)
+            val edited = reminders.edit("missing", "https://example.com/b", whenLocal, lisbon, rule = null)
 
             assertThat(edited).isFalse()
             assertThat(requireNotNull(database.itemDao().find(id)).url).isEqualTo("https://example.com/a")

@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.reminders
 
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.Frequency
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -22,6 +23,8 @@ internal data class ReminderDetail(
     val lastCompletedAt: Instant?,
     /** When the item was saved. */
     val savedAt: Instant,
+    /** Null on a one-off reminder. */
+    val frequency: Frequency? = null,
 )
 
 /** State of the current occurrence, shown on the detail (docs/ux-specification.md, SCR-005). */

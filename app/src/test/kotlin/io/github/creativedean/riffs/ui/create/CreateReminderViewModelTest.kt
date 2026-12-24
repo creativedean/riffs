@@ -11,6 +11,7 @@ import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
@@ -403,6 +404,18 @@ class CreateReminderViewModelTest {
 
             viewModel.uiState.first { it.createdItemId != null }
             assertThat(reminders.observeAll().first()).hasSize(2)
+        }
+
+    @Test
+    fun saving_stores_the_picked_repeat() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.onRecurrenceChange(RecurrenceChoice.DAILY)
+
+            viewModel.save()
+
+            viewModel.uiState.first { it.createdItemId != null }
+            assertThat(reminders.observeDetail(ITEM_ID).first()?.frequency).isEqualTo(Frequency.DAILY)
         }
 
     private suspend fun saveExisting(url: String) {

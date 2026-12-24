@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.AgendaEntry
 import io.github.creativedean.riffs.reminders.AgendaGroup
 import io.github.creativedean.riffs.reminders.toAgendaSections
@@ -59,6 +60,7 @@ private fun List<AgendaEntry>.toUiState(clock: Clock): RemindersUiState {
                             effectiveLocal = entry.effectiveLocal,
                             isOverdue = section.group == AgendaGroup.OVERDUE,
                             isPostponed = entry.isPostponed,
+                            recurrence = RecurrenceChoice.of(entry.frequency),
                         )
                     },
             )

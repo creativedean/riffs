@@ -26,13 +26,9 @@ class RecurrenceChoiceTest {
     }
 
     @Test
-    fun a_rule_maps_back_to_its_choice() {
-        assertThat(
-            RecurrenceChoice.of(RecurrenceRule(Frequency.DAILY, 1, date, time)),
-        ).isEqualTo(RecurrenceChoice.DAILY)
-        assertThat(
-            RecurrenceChoice.of(RecurrenceRule(Frequency.WEEKLY, 1, date, time)),
-        ).isEqualTo(RecurrenceChoice.WEEKLY)
+    fun a_stored_frequency_maps_back_to_its_choice() {
+        assertThat(RecurrenceChoice.of(Frequency.DAILY)).isEqualTo(RecurrenceChoice.DAILY)
+        assertThat(RecurrenceChoice.of(Frequency.WEEKLY)).isEqualTo(RecurrenceChoice.WEEKLY)
     }
 
     @Test

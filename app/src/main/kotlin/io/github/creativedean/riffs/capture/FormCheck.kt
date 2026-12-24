@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.capture
 
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
 import io.github.creativedean.riffs.reminders.ScheduleResult
@@ -27,8 +28,9 @@ internal sealed interface FormCheck {
     ) : FormCheck
 }
 
-/** What the user already confirmed on this form: the unknown host, and the duplicate warning. */
-internal data class Confirmed(
+/** What the user decided besides the link and the date: the repeat choice and the warnings accepted. */
+internal data class FormChoices(
+    val repeat: RecurrenceChoice = RecurrenceChoice.NONE,
     val unknownDomain: Boolean = false,
     val duplicate: Boolean = false,
 )
