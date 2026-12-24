@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.creativedean.riffs.AppContainer
+import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.notification.openNotificationSettings
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.ui.create.CreateReminderRoute
@@ -175,13 +176,16 @@ private fun notificationsNotice(container: AppContainer): NotificationsNotice {
 private inline fun <reified T : ViewModel> factory(crossinline create: () -> T) =
     viewModelFactory { initializer { create() } }
 
-private fun createViewModel(container: AppContainer) =
-    CreateReminderViewModel(
-        container.createReminder,
-        FirstReminderSchedule(container.clock),
-        container.defaultReminderTime,
-        container.notifier::canPost,
-    )
+internal fun createViewModel(
+    container: AppContainer,
+    received: SharedContent? = null,
+) = CreateReminderViewModel(
+    container.createReminder,
+    FirstReminderSchedule(container.clock),
+    container.defaultReminderTime,
+    container.notifier::canPost,
+    received,
+)
 
 @Suppress("VisibleForTests")
 private fun argumentsOf(itemId: String) = SavedStateHandle(mapOf(ITEM_ID_ARGUMENT to itemId))

@@ -37,6 +37,12 @@
     <string name="duplicate_open_existing">Abrir lembrete existente</string>
     <string name="duplicate_save_anyway">Guardar mesmo assim</string>
 
+    <!-- Android share (SCR-003). Keys and text follow docs/ui-copy.md. -->
+    <string name="shared_from">Recebido de %1$s</string>
+    <string name="shared_from_unknown">Recebido de outra aplicação</string>
+    <string name="share_too_large_title">Partilha demasiado grande</string>
+    <string name="share_too_large">O texto partilhado é demasiado grande para ser tratado. Copia apenas o link e tenta novamente.</string>
+
     <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
     <string name="edit_title">Editar lembrete</string>
     <string name="save_changes">Guardar alterações</string>

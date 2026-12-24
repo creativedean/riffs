@@ -38,8 +38,25 @@ internal sealed interface CaptureResult {
     ) : CaptureResult
 }
 
+/** What a text received from another application holds (PRD FR-CAP-003, D-016). */
+internal sealed interface SharedContent {
+    data class Link(
+        val url: String,
+    ) : SharedContent
+
+    /** No link was found: [text] fills the Link field so the user can correct it. */
+    data class NoLink(
+        val text: String,
+    ) : SharedContent
+
+    data object TooLarge : SharedContent
+}
+
+private val SHARED_LINK = Regex("""https?://[^\s\p{Z}<>"\uFFFC]+""", RegexOption.IGNORE_CASE)
+private const val TRAILING_PUNCTUATION = ".,;:!?)]}"
+
 /**
- * Turns typed text into a validated link: scheme and size checks, the supported-service list and the
+ * Turns typed or shared text into a validated link: scheme and size checks, the supported-service list and the
  * navigation-path warning (PRD FR-CAP-001 and FR-CAP-007). It owns nothing persisted.
  */
 internal class Capture {
@@ -55,6 +72,27 @@ internal class Capture {
         } else {
             CaptureResult.NeedsDomainConfirmation(url)
         }
+    }
+
+    /**
+     * The first `http(s)` link of a shared text. [text] wins over [html], which is only decoded when
+     * there is no text; above 64 KiB neither is read.
+     */
+    fun extract(
+        text: String?,
+        html: String?,
+        decodeHtml: (String) -> String,
+    ): SharedContent {
+        val plain = text?.takeUnless { it.isBlank() }
+        val source = plain ?: html.orEmpty()
+        if (isTooLarge(source)) return SharedContent.TooLarge
+        val received = plain ?: decodeHtml(source).trim()
+        val url =
+            SHARED_LINK
+                .findAll(received)
+                .map { match -> match.value.trimEnd { it in TRAILING_PUNCTUATION } }
+                .firstOrNull { it.substringAfter("://", missingDelimiterValue = "").isNotEmpty() }
+        return url?.let { SharedContent.Link(it) } ?: SharedContent.NoLink(received)
     }
 
     /**
@@ -94,7 +132,7 @@ internal class Capture {
     /** Null when [url] is not an absolute `http(s)` URL with a host, or is above the 64 KiB cap. */
     private fun parse(url: String): URI? {
         val uri =
-            if (url.toByteArray(Charsets.UTF_8).size > MAX_LINK_BYTES) {
+            if (isTooLarge(url)) {
                 null
             } else {
                 try {
@@ -106,6 +144,8 @@ internal class Capture {
         val scheme = uri?.scheme?.lowercase(Locale.ROOT)
         return uri?.takeIf { (scheme == "http" || scheme == "https") && !it.host.isNullOrEmpty() }
     }
+
+    private fun isTooLarge(text: String): Boolean = text.toByteArray(Charsets.UTF_8).size > MAX_LINK_BYTES
 
     private fun isSupported(host: String): Boolean =
         SUPPORTED_APEXES.any { host == it || host.endsWith(".$it") } ||

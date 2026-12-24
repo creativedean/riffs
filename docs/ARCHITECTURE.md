@@ -56,7 +56,7 @@ Modules are deep: a small interface that hides a lot. A module name is a stable 
 ### `capture`
 
 - **Purpose:** turn shared or typed text into a validated link, check the supported-service list and detect an equivalent link already stored, on creation and on edit.
-- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` or `Rejected(urlError)`.
+- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` or `Rejected(urlError)`; `extract(text, html, decodeHtml): SharedContent` — `Link(url)`, `NoLink(text)` or `TooLarge`, for a shared text.
 - **Owns:** nothing persisted.
 - **Depends on:** `reminders` to look for duplicates and to store the use cases' writes, `items` for the item status the use cases read, `schedule` for `AlarmSync` (the forms ask for the alarm to be brought in line after a write), and `database` for `StorageFailure`.
 - **Hides:** URL extraction, `EXTRA_TEXT`/`EXTRA_HTML_TEXT` precedence, the allow-list from PRD FR-CAP-007, navigation-path warning, whitespace and case rules, duplicate comparison.
@@ -123,8 +123,9 @@ Transport types between modules: `ItemDraft` (`url`, `title?`, `notes?`), `Recur
 - **Purpose:** receive share intents from Android and deliver the content to `capture`.
 - **Interface:** an exported activity that accepts `ACTION_SEND` of text and returns the pre-filled capture screen.
 - **Owns:** nothing persisted.
-- **Depends on:** `capture`, Android intent APIs.
+- **Depends on:** `capture`, the create form in `ui`, the open-reminder intent of `notification`, Android intent APIs.
 - **Hides:** intent reading, MIME, cancellation and cold start.
+- **Behaviour:** `ShareActivity` accepts `text/plain` and `text/html` and hosts the create form, with `shared_from` naming the referrer application or `shared_from_unknown`. The HTML fallback is decoded without rendering: a link's `href` counts as part of its text, and a blank `EXTRA_TEXT` counts as absent. Saving, or opening the duplicate, starts `MainActivity` on that reminder's detail; cancel and back return to the source application. A share above 64 KiB shows the `share_too_large` dialog, which closes the activity.
 
 ### `schedule`
 
@@ -211,7 +212,7 @@ The database is the source of truth. The alarms and the notifications are a rebu
 
 ### Composition root
 
-`RiffsApplication` holds one `AppContainer` per process, built by `AppContainer.create(context)` from the real seams (device clock and zone, UUID v4, `ACTION_VIEW` opener, Storage Access Framework gateway); tests build the same class from fakes. `MainActivity` is the launcher activity and the only exported component until `share` arrives; it hosts `RiffsApp` and reads the container from the application. The database is `RiffsDatabase.open(context)`: the private file `riffs.db`, every migration registered and no destructive fallback. Room opens the file on the first query, so the failure paths below start there. The clock is a `DeviceClock`, which reads the zone on every call; `Alarms` is the `ScheduleRebuilder` of the import; `Scheduler` and `Notifier` are built from `AndroidAlarmScheduler` and `Notifications`, and the backup has no screen yet: both are wired but have no caller in the UI.
+`RiffsApplication` holds one `AppContainer` per process, built by `AppContainer.create(context)` from the real seams (device clock and zone, UUID v4, `ACTION_VIEW` opener, Storage Access Framework gateway); tests build the same class from fakes. `MainActivity` is the launcher activity and hosts `RiffsApp`; with `share.ShareActivity` it is one of the two exported components, and both read the container from the application. The database is `RiffsDatabase.open(context)`: the private file `riffs.db`, every migration registered and no destructive fallback. Room opens the file on the first query, so the failure paths below start there. The clock is a `DeviceClock`, which reads the zone on every call; `Alarms` is the `ScheduleRebuilder` of the import; `Scheduler` and `Notifier` are built from `AndroidAlarmScheduler` and `Notifications`, and the backup has no screen yet: both are wired but have no caller in the UI.
 
 ### Startup and recovery
 

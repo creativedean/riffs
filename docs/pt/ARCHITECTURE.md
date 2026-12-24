@@ -56,7 +56,7 @@ Os módulos são profundos: uma interface pequena que esconde muito. O nome de u
 ### `capture`
 
 - **Propósito:** transformar texto partilhado ou escrito num link validado e detetar um link equivalente já guardado, na criação e na edição.
-- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` ou `Rejected(urlError)`.
+- **Interface:** `capture(raw: String, allowUnknownDomain: Boolean = false): CaptureResult` — `Accepted(url, duplicateOf: ItemId?, navigationWarning: Boolean)`, `NeedsDomainConfirmation(url)` ou `Rejected(urlError)`; `extract(text, html, decodeHtml): SharedContent` — `Link(url)`, `NoLink(text)` ou `TooLarge`, para um texto partilhado.
 - **Possui:** nada persistido.
 - **Depende de:** `reminders` para procurar duplicados e gravar o que os casos de uso escrevem, `items` para o estado do item que os casos de uso leem, `schedule` para o `AlarmSync` (os formulários pedem que o alarme seja alinhado depois de uma escrita) e `database` para `StorageFailure`.
 - **Esconde:** extração do URL, espaços, regras de caixa no esquema e domínio, comparação de duplicados.
@@ -123,8 +123,9 @@ Tipos de transporte entre módulos: `ItemDraft` (`url`, `title?`, `notes?`), `Re
 - **Propósito:** receber intents de partilha do Android e entregar o conteúdo a `capture`.
 - **Interface:** uma atividade exportada que aceita `ACTION_SEND` de texto e devolve o ecrã de captura pré-preenchido.
 - **Possui:** nada persistido.
-- **Depende de:** `capture`, APIs de intent do Android.
+- **Depende de:** `capture`, o formulário de criação em `ui`, o intent de abrir lembrete de `notification`, APIs de intent do Android.
 - **Esconde:** leitura do intent, MIME, cancelamento e arranque a frio.
+- **Comportamento:** a `ShareActivity` aceita `text/plain` e `text/html` e aloja o formulário de criação, com `shared_from` a nomear a aplicação de origem (referrer) ou `shared_from_unknown`. O HTML alternativo é descodificado sem ser renderizado: o `href` de um link conta como parte do seu texto, e um `EXTRA_TEXT` em branco conta como ausente. Guardar, ou abrir o duplicado, inicia a `MainActivity` no detalhe desse lembrete; cancelar e voltar regressam à aplicação de origem. Uma partilha acima de 64 KiB mostra o diálogo `share_too_large`, que fecha a atividade.
 
 ### `schedule`
 
@@ -211,7 +212,7 @@ A base de dados é a fonte de verdade. Os alarmes e as notificações são uma r
 
 ### Raiz de composição
 
-O `RiffsApplication` guarda um `AppContainer` por processo, criado por `AppContainer.create(context)` a partir das costuras reais (relógio e fuso do dispositivo, UUID v4, abertor `ACTION_VIEW`, gateway do Storage Access Framework); os testes constroem a mesma classe com falsos. O `MainActivity` é a atividade de arranque e o único componente exportado até chegar o `share`; aloja o `RiffsApp` e lê o contentor da aplicação. A base de dados é `RiffsDatabase.open(context)`: o ficheiro privado `riffs.db`, todas as migrações registadas e sem recurso destrutivo. O Room abre o ficheiro na primeira consulta, por isso os caminhos de falha abaixo começam aí. O relógio é um `DeviceClock`, que lê o fuso em cada chamada; o `Alarms` é o `ScheduleRebuilder` da importação; o `Scheduler` e o `Notifier` são criados a partir do `AndroidAlarmScheduler` e do `Notifications`, e o backup ainda não tem ecrã: ambos estão ligados mas sem chamador na UI.
+O `RiffsApplication` guarda um `AppContainer` por processo, criado por `AppContainer.create(context)` a partir das costuras reais (relógio e fuso do dispositivo, UUID v4, abertor `ACTION_VIEW`, gateway do Storage Access Framework); os testes constroem a mesma classe com falsos. O `MainActivity` é a atividade de arranque e aloja o `RiffsApp`; com a `share.ShareActivity` é um dos dois componentes exportados, e ambos leem o contentor da aplicação. A base de dados é `RiffsDatabase.open(context)`: o ficheiro privado `riffs.db`, todas as migrações registadas e sem recurso destrutivo. O Room abre o ficheiro na primeira consulta, por isso os caminhos de falha abaixo começam aí. O relógio é um `DeviceClock`, que lê o fuso em cada chamada; o `Alarms` é o `ScheduleRebuilder` da importação; o `Scheduler` e o `Notifier` são criados a partir do `AndroidAlarmScheduler` e do `Notifications`, e o backup ainda não tem ecrã: ambos estão ligados mas sem chamador na UI.
 
 ### Arranque e recuperação
 

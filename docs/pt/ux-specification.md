@@ -291,7 +291,7 @@ A comparação é conservadora: ignora espaços à volta e a caixa no esquema e 
 - O link partilhado deve ser preservado. Quando a aplicação de origem estiver disponível, mostrar `shared_from`; caso contrário, mostrar `shared_from_unknown`.
 - O texto partilhado segue a precedência do FR-CAP-003: `EXTRA_TEXT`, depois o `EXTRA_HTML_TEXT` descodificado; retira-se o primeiro URL `http(s)` e remove-se a pontuação final.
 - O host é verificado contra os serviços suportados. Um host fora da lista mostra uma confirmação que nomeia o host; só uma confirmação explícita guarda, e cancelar mantém o formulário com os dados já introduzidos.
-- Um texto partilhado acima de 64 KiB é rejeitado com `share_too_large`; o formulário não é preenchido.
+- Um texto partilhado acima de 64 KiB é rejeitado com `share_too_large`; o formulário não é preenchido. Abre apenas um diálogo (`share_too_large_title`, `share_too_large`), e `ok` regressa à aplicação de origem.
 - Um caminho de navegação mostra um aviso não bloqueante e permite guardar.
 - O utilizador deve conseguir cancelar sem criar um registo.
 - Se o texto partilhado contiver um URL, ele é extraído; se não contiver, o texto recebido preenche o campo Link e `invalid_url` é mostrado, para o utilizador o corrigir sem perder o texto.
