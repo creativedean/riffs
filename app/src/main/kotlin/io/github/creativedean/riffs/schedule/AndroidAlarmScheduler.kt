@@ -46,9 +46,18 @@ internal class AndroidAlarmScheduler(
         try {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, operation)
         } catch (refused: SecurityException) {
-            cancel(itemId)
-            throw ScheduleFailure(refused)
+            fail(itemId, refused)
+        } catch (overLimit: IllegalStateException) {
+            fail(itemId, overLimit)
         }
+    }
+
+    private fun fail(
+        itemId: String,
+        cause: Exception,
+    ): Nothing {
+        cancel(itemId)
+        throw ScheduleFailure(cause)
     }
 
     override fun cancel(itemId: String) {
