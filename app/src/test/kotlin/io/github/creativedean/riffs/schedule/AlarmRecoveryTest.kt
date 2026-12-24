@@ -46,7 +46,12 @@ class AlarmRecoveryTest {
         Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), RiffsDatabase::class.java).build()
     private var created = 0
     private val reminders =
-        Reminders(database, Items(database, clock, IdGenerator { "item-${++created}" }), clock)
+        Reminders(
+            database,
+            Items(database, clock, IdGenerator { "item-${++created}" }),
+            clock,
+            IdGenerator { "unused-rule" },
+        )
     private val scheduler = InMemoryScheduler()
     private val notifier = RecordingNotifier()
     private val alarms = Alarms(ReminderEvents(database, clock), AlarmPorts(scheduler, notifier))
