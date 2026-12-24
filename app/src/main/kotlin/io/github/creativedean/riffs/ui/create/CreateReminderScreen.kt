@@ -54,6 +54,7 @@ internal fun CreateReminderRoute(
     onCreated: (itemId: String) -> Unit,
     onOpenExisting: (itemId: String) -> Unit,
     onCancel: () -> Unit,
+    texts: FormTexts = FormTexts(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val request =
@@ -97,6 +98,7 @@ internal fun CreateReminderRoute(
                 viewModel::saveAnyway,
                 onOpenExisting,
             ),
+        texts = texts,
     )
 }
 
@@ -124,6 +126,8 @@ internal class FormTexts(
     @StringRes val saveRes: Int = R.string.save,
     @StringRes val storageErrorRes: Int = R.string.save_error,
     @StringRes val noticeRes: Int? = null,
+    /** SCR-003: the already formatted line that names where a shared link came from. */
+    val receivedFrom: String? = null,
 )
 
 /** The create form; the edit screen reuses it with its own title and storage-error message (SCR-007). */
@@ -148,6 +152,7 @@ internal fun CreateReminderScreen(
         ) {
             Text(stringResource(texts.titleRes), style = MaterialTheme.typography.headlineSmall)
             texts.noticeRes?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            texts.receivedFrom?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             LinkField(uiState, form.onLinkChange)
             if (uiState.navigationWarning) {
                 Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)

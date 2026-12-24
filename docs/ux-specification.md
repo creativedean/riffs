@@ -291,7 +291,7 @@ The comparison is conservative: it ignores surrounding spaces and the case of th
 - The shared link must be preserved. When the source application is available, show `shared_from`; otherwise show `shared_from_unknown`.
 - The shared text follows the precedence in FR-CAP-003: `EXTRA_TEXT`, then decoded `EXTRA_HTML_TEXT`; the first `http(s)` URL is extracted and trailing punctuation is trimmed.
 - The host is checked against the supported services. A host outside the list shows a confirmation that names the host; only an explicit confirmation saves, and cancelling keeps the form with the data already entered.
-- Shared text above 64 KiB is rejected with `share_too_large`; the form is not filled.
+- Shared text above 64 KiB is rejected with `share_too_large`; the form is not filled. A dialog (`share_too_large_title`, `share_too_large`) is all that opens, and `ok` returns to the source application.
 - A navigation path shows a non-blocking warning and still allows saving.
 - The user must be able to cancel without creating a record.
 - If the shared text contains a URL, it is extracted; if it does not, the received text fills the Link field and `invalid_url` is shown, so the user can correct it without losing the text.

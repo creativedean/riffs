@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.capture.Confirmed
 import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.CreateReminderResult
+import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
@@ -50,8 +51,10 @@ internal class CreateReminderViewModel(
     schedule: FirstReminderSchedule,
     defaultReminderTime: LocalTime,
     private val notificationsEnabled: () -> Boolean,
+    received: SharedContent? = null,
 ) : ViewModel() {
-    private val mutableUiState = MutableStateFlow(initialState(schedule, defaultReminderTime))
+    private val mutableUiState =
+        MutableStateFlow(initialState(schedule, defaultReminderTime).receiving(received, createReminder))
     val uiState: StateFlow<CreateReminderUiState> = mutableUiState.asStateFlow()
 
     fun onLinkChange(link: String) =
@@ -166,3 +169,22 @@ private fun initialState(
     val first = schedule.initial(defaultReminderTime)
     return CreateReminderUiState(date = first.toLocalDate(), time = first.toLocalTime())
 }
+
+/** The form as a share from another application opens it (SCR-003). */
+private fun CreateReminderUiState.receiving(
+    shared: SharedContent?,
+    createReminder: CreateReminder,
+): CreateReminderUiState =
+    when (shared) {
+        is SharedContent.Link -> {
+            copy(link = shared.url, navigationWarning = createReminder.hasNavigationWarning(shared.url))
+        }
+
+        is SharedContent.NoLink -> {
+            copy(link = shared.text, linkError = UrlError.InvalidUrl)
+        }
+
+        SharedContent.TooLarge, null -> {
+            this
+        }
+    }
