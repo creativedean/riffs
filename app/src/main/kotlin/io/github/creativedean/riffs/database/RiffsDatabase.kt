@@ -11,6 +11,9 @@ import androidx.room.migration.Migration
 import io.github.creativedean.riffs.items.ItemDao
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemTypeConverters
+import io.github.creativedean.riffs.reminders.RecurrenceRuleDao
+import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
+import io.github.creativedean.riffs.reminders.RecurrenceRuleTypeConverters
 import io.github.creativedean.riffs.reminders.ReminderDao
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.ReminderTypeConverters
@@ -22,23 +25,25 @@ import io.github.creativedean.riffs.reminders.ReminderTypeConverters
  * `fallbackToDestructiveMigration` is forbidden (docs/data-model.md §5); detekt fails the build on it.
  */
 @Database(
-    entities = [ItemEntity::class, ReminderEntity::class],
+    entities = [ItemEntity::class, ReminderEntity::class, RecurrenceRuleEntity::class],
     version = RiffsDatabase.VERSION,
     exportSchema = true,
 )
-@TypeConverters(ItemTypeConverters::class, ReminderTypeConverters::class)
+@TypeConverters(ItemTypeConverters::class, ReminderTypeConverters::class, RecurrenceRuleTypeConverters::class)
 internal abstract class RiffsDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
 
     abstract fun reminderDao(): ReminderDao
 
+    abstract fun recurrenceRuleDao(): RecurrenceRuleDao
+
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
 
         /** The one database file of the application, in its private storage. */
         const val FILE_NAME = "riffs.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Schema1To2Migration)
+        val MIGRATIONS: Array<Migration> = arrayOf(Schema1To2Migration, Schema2To3Migration)
 
         /**
          * Opens the application database. Room opens the file on the first query, so a file that

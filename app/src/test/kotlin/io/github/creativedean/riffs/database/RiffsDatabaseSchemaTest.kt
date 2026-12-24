@@ -19,15 +19,15 @@ class RiffsDatabaseSchemaTest {
         MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RiffsDatabase::class.java)
 
     @Test
-    fun exported_schema_version_2_is_the_one_the_entities_declare() {
+    fun exported_schema_version_3_is_the_one_the_entities_declare() {
         helper.createDatabase(TEST_DATABASE, RiffsDatabase.VERSION).close()
 
-        // No migration runs at the latest version: Room validates the file against 2.json.
+        // No migration runs at the latest version: Room validates the file against 3.json.
         helper.runMigrationsAndValidate(TEST_DATABASE, RiffsDatabase.VERSION, true).close()
     }
 
     @Test
-    fun version_1_data_survives_the_reminder_migration() {
+    fun version_1_data_survives_the_migrations_to_the_latest_schema() {
         helper.createDatabase(TEST_DATABASE, 1).apply {
             execSQL(
                 "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
@@ -36,7 +36,7 @@ class RiffsDatabaseSchemaTest {
             close()
         }
 
-        helper.runMigrationsAndValidate(TEST_DATABASE, 2, true, *RiffsDatabase.MIGRATIONS).use { db ->
+        helper.runMigrationsAndValidate(TEST_DATABASE, 3, true, *RiffsDatabase.MIGRATIONS).use { db ->
             db.execSQL(
                 "INSERT INTO reminders (itemId, ruleId, effectiveLocal, zoneId, isPostponed, " +
                     "lastCompletedAt, createdAt, updatedAt) VALUES " +
@@ -53,8 +53,44 @@ class RiffsDatabaseSchemaTest {
     }
 
     @Test
+    fun version_2_data_survives_the_recurrence_rule_migration() {
+        helper.createDatabase(TEST_DATABASE, 2).apply {
+            execSQL(
+                "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
+                    "VALUES ('00000000-0000-4000-8000-000000000001', 'https://example.com/a', 'active', 1, 1)",
+            )
+            execSQL(
+                "INSERT INTO reminders (itemId, ruleId, effectiveLocal, zoneId, isPostponed, " +
+                    "lastCompletedAt, createdAt, updatedAt) VALUES " +
+                    "('00000000-0000-4000-8000-000000000001', NULL, '2026-11-20T09:00', " +
+                    "'Europe/Lisbon', 0, NULL, 1, 1)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DATABASE, 3, true, Schema2To3Migration).use { db ->
+            db.execSQL(
+                "INSERT INTO recurrence_rules (id, frequency, interval, anchorLocalDate, " +
+                    "anchorLocalTime, anchorDayOfMonth, advancePolicy, createdAt, updatedAt) VALUES " +
+                    "('00000000-0000-4000-8000-000000000002', 'daily', 1, '2026-11-20', " +
+                    "'09:00:00', NULL, 'fixed', 1, 1)",
+            )
+            db
+                .query(
+                    "SELECT r.effectiveLocal, rr.frequency FROM reminders r " +
+                        "JOIN recurrence_rules rr ON rr.id = '00000000-0000-4000-8000-000000000002'",
+                ).use { cursor ->
+                    assertThat(cursor.count).isEqualTo(1)
+                    cursor.moveToFirst()
+                    assertThat(cursor.getString(0)).isEqualTo("2026-11-20T09:00")
+                    assertThat(cursor.getString(1)).isEqualTo("daily")
+                }
+        }
+    }
+
+    @Test
     fun the_database_declares_the_version_of_the_latest_exported_schema() {
-        assertThat(RiffsDatabase.VERSION).isEqualTo(2)
+        assertThat(RiffsDatabase.VERSION).isEqualTo(3)
     }
 
     private companion object {

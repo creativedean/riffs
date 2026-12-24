@@ -69,7 +69,8 @@ class EditReminderViewModelTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock, IdGenerator { "unused-rule" })
         editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, RecordingSync())
     }
 
@@ -242,7 +243,13 @@ class EditReminderViewModelTest {
     fun editing_to_an_equivalent_link_warns_then_saves_anyway() =
         runBlocking {
             stored()
-            val other = Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock)
+            val other =
+                Reminders(
+                    database,
+                    Items(database, clock, IdGenerator { OTHER_ID }),
+                    clock,
+                    IdGenerator { "unused-rule" },
+                )
             other.createWithItem(BANDCAMP, LocalDateTime.parse("2026-11-20T09:00"), zone)
             val model = loaded()
             model.onLinkChange("HTTPS://artist.bandcamp.com/track/2")
@@ -294,7 +301,13 @@ class EditReminderViewModelTest {
     fun a_storage_failure_while_loading_is_an_error() =
         runBlocking {
             stored()
-            val failing = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+            val failing =
+                Reminders(
+                    database,
+                    Items(database, clock, IdGenerator { ITEM_ID }),
+                    clock,
+                    IdGenerator { "unused-rule" },
+                )
             database.close()
             val model = EditReminderViewModel(arguments(ITEM_ID), editReminder, failing, LocalTime.parse("09:00"))
 

@@ -47,7 +47,13 @@ class RemindersEditTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { "item-${nextId++}" }), clock)
+        reminders =
+            Reminders(
+                database,
+                Items(database, clock, IdGenerator { "item-${nextId++}" }),
+                clock,
+                IdGenerator { "unused-rule" },
+            )
     }
 
     @After

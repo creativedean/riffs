@@ -38,7 +38,8 @@ class ReminderEventsTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock, IdGenerator { "unused-rule" })
         events = ReminderEvents(database, clock)
     }
 

@@ -42,7 +42,7 @@ class RemindersPersistenceTest {
                     RiffsDatabase::class.java,
                 ).build()
         val ids = IdGenerator { ITEM_ID }
-        reminders = Reminders(database, Items(database, clock, ids), clock)
+        reminders = Reminders(database, Items(database, clock, ids), clock, IdGenerator { "unused-rule" })
     }
 
     @After
@@ -116,7 +116,8 @@ class RemindersPersistenceTest {
                     ),
                 )
             val sequentialIds = IdGenerator { generated.removeFirst() }
-            val sequential = Reminders(database, Items(database, clock, sequentialIds), clock)
+            val sequential =
+                Reminders(database, Items(database, clock, sequentialIds), clock, IdGenerator { "unused-rule" })
             val later = sequential.createWithItem(URL, LocalDateTime.parse("2026-11-20T09:00"), ZONE_ID)
             val completed = sequential.createWithItem(URL, LocalDateTime.parse("2026-11-18T09:00"), ZONE_ID)
             val entry = requireNotNull(sequential.find(completed))

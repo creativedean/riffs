@@ -61,6 +61,7 @@ class CreateReminderViewModelTest {
                 database,
                 Items(database, clock, IdGenerator { if (idGeneratorFails) error("boom") else ITEM_ID }),
                 clock,
+                IdGenerator { "unused-rule" },
             )
         val schedule = FirstReminderSchedule(clock)
         viewModel =
@@ -405,7 +406,13 @@ class CreateReminderViewModelTest {
         }
 
     private suspend fun saveExisting(url: String) {
-        val existing = Reminders(database, Items(database, clock, IdGenerator { EXISTING_ID }), clock)
+        val existing =
+            Reminders(
+                database,
+                Items(database, clock, IdGenerator { EXISTING_ID }),
+                clock,
+                IdGenerator { "unused-rule" },
+            )
         existing.createWithItem(url, java.time.LocalDateTime.parse("2026-11-20T09:00"), zone)
     }
 
