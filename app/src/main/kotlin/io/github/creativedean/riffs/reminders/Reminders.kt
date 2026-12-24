@@ -3,49 +3,58 @@
 package io.github.creativedean.riffs.reminders
 
 import androidx.room.withTransaction
+import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.database.storageGuarded
 import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.InvalidRecurrenceRule
+import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import kotlinx.coroutines.flow.Flow
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Persistence for the reminder and the item it brings back. Creation is the only path that writes
- * both tables, in one transaction, so an item never exists without its reminder
+ * Persistence for the reminder, its recurrence rule and the item it brings back. Creation is the
+ * only path that writes all three tables, in one transaction, so an item never exists without its
+ * reminder and a reminder never points at a rule that was not written with it
  * (docs/ARCHITECTURE.md, `reminders`).
  */
 internal class Reminders(
     private val database: RiffsDatabase,
     private val items: Items,
     private val clock: Clock,
+    ids: IdGenerator,
 ) {
+    internal val rules = RecurrenceRules(database, clock, ids)
+
     suspend fun createWithItem(
         url: String,
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
-    ): String =
-        database.guardedTransaction {
+        rule: RecurrenceRule? = null,
+    ): String {
+        if (rule != null && !rules.isValid(rule)) throw InvalidRecurrenceRule(rule)
+        return database.guardedTransaction {
             val now = clock.instant()
-            val itemId =
-                items.insert(url).also { id ->
-                    database.reminderDao().insert(
-                        ReminderEntity(
-                            itemId = id,
-                            ruleId = null,
-                            effectiveLocal = firstLocal,
-                            zoneId = zoneId,
-                            isPostponed = false,
-                            lastCompletedAt = null,
-                            createdAt = now,
-                            updatedAt = now,
-                        ),
-                    )
-                }
+            val itemId = items.insert(url)
+            val savedRule = rule?.let { rules.create(it, now) }
+            database.reminderDao().insert(
+                ReminderEntity(
+                    itemId = itemId,
+                    ruleId = savedRule?.id,
+                    effectiveLocal = firstLocal,
+                    zoneId = zoneId,
+                    isPostponed = false,
+                    lastCompletedAt = null,
+                    createdAt = now,
+                    updatedAt = now,
+                ),
+            )
             itemId
         }
+    }
 
     /**
      * Replaces the link and the schedule of an existing item in one transaction, so a failure leaves
@@ -114,15 +123,26 @@ internal class Reminders(
             .observeDetail(itemId)
             .storageGuarded()
 
-    suspend fun delete(itemId: String): Boolean = storageGuarded { items.delete(itemId) }
+    /** Deletes the item, its reminder and its rule in one transaction (docs/data-model.md §6). */
+    suspend fun delete(itemId: String): Boolean =
+        database.guardedTransaction {
+            val ruleId = database.reminderDao().find(itemId)?.ruleId
+            val deleted = items.delete(itemId)
+            if (deleted && ruleId != null) rules.delete(ruleId)
+            deleted
+        }
 
     /**
-     * Replaces the table with the restored rows, preserving the identifiers, the effective local
-     * date, the zone and the completion; only the `backup` module calls it, inside the import
-     * transaction (docs/ARCHITECTURE.md, `reminders`).
+     * Replaces the tables with the restored rows, preserving the identifiers, the effective local
+     * date, the zone, the completion and every rule field; only the `backup` module calls it,
+     * inside the import transaction (docs/ARCHITECTURE.md, `reminders`).
      */
-    suspend fun restoreAll(reminders: List<ReminderEntity>) {
+    suspend fun restoreAll(
+        reminders: List<ReminderEntity>,
+        restoredRules: List<RecurrenceRuleEntity>,
+    ) {
         database.reminderDao().deleteAll()
+        rules.restoreAll(restoredRules)
         if (reminders.isNotEmpty()) database.reminderDao().insertAll(reminders)
     }
 
@@ -131,5 +151,5 @@ internal class Reminders(
 }
 
 /** One transaction whose platform failure leaves as a [io.github.creativedean.riffs.database.StorageFailure]. */
-private suspend fun <T> RiffsDatabase.guardedTransaction(block: suspend () -> T): T =
+internal suspend fun <T> RiffsDatabase.guardedTransaction(block: suspend () -> T): T =
     storageGuarded { withTransaction(block) }

@@ -15,8 +15,14 @@ import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.AdvancePolicy
+import io.github.creativedean.riffs.recurrence.Frequency
+import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
+import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.findRule
+import io.github.creativedean.riffs.reminders.readRules
 import io.github.creativedean.riffs.schedule.RecordingSync
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
 import kotlinx.coroutines.runBlocking
@@ -55,7 +61,7 @@ class BackupImportTest {
                     RiffsDatabase::class.java,
                 ).build()
         items = Items(database, CLOCK, IdGenerator { ITEM_ID })
-        reminders = Reminders(database, items, CLOCK)
+        reminders = Reminders(database, items, CLOCK, IdGenerator { RULE_ID })
     }
 
     @After
@@ -374,23 +380,243 @@ class BackupImportTest {
         }
 
     @Test
-    fun a_non_empty_recurrence_rule_list_is_rejected_until_rules_are_persisted() =
-        runBlocking {
-            val rule =
-                BackupRecurrenceRule(
-                    id = ITEM_ID_2,
-                    frequency = "daily",
+    fun import_restores_a_recurrence_rule_and_the_reminder_link() =
+        runBlocking<Unit> {
+            val document = recurringDocument()
+
+            val result = importFrom(BackupCodec.encode(document).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).ruleId).isEqualTo(RULE_ID)
+            assertThat(reminders.readRules()).containsExactly(
+                RecurrenceRuleEntity(
+                    id = RULE_ID,
+                    frequency = Frequency.WEEKLY,
                     interval = 1,
-                    anchorLocalDate = "2026-11-22",
-                    anchorLocalTime = "09:00:00",
+                    anchorLocalDate = LocalDate.parse("2026-11-20"),
+                    anchorLocalTime = LocalTime.parse("09:00"),
                     anchorDayOfMonth = null,
-                    advancePolicy = "fixed",
-                    createdAt = "2026-11-15T09:00:00Z",
-                    updatedAt = "2026-11-15T09:00:00Z",
+                    advancePolicy = AdvancePolicy.FIXED,
+                    createdAt = Instant.parse("2026-11-15T09:00:00Z"),
+                    updatedAt = Instant.parse("2026-11-15T09:00:00Z"),
+                ),
+            )
+        }
+
+    @Test
+    fun import_replaces_existing_rules_with_the_document() =
+        runBlocking {
+            reminders.createWithItem(
+                SECOND_URL,
+                FIRST_LOCAL,
+                ZONE_ID,
+                RecurrenceRule(Frequency.DAILY, 1, LocalDate.parse("2026-11-22"), LocalTime.parse("09:00")),
+            )
+
+            val result = importFrom(BackupCodec.encode(validDocument()).toByteArray())
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(reminders.readRules()).isEmpty()
+            assertThat(requireNotNull(reminders.find(ITEM_ID)).ruleId).isNull()
+        }
+
+    @Test
+    fun export_then_import_round_trips_the_recurrence_rule() =
+        runBlocking {
+            reminders.createWithItem(
+                URL,
+                FIRST_LOCAL,
+                ZONE_ID,
+                RecurrenceRule(Frequency.DAILY, 1, LocalDate.parse("2026-11-20"), LocalTime.parse("09:00")),
+            )
+            val exported = RecordingFileGateway()
+            Backup(database, items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
+            reminders.delete(ITEM_ID)
+
+            val result = importFrom(requireNotNull(exported.written))
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            val reminder = reminders.readAll().single()
+            assertThat(reminder.ruleId).isEqualTo(RULE_ID)
+            assertThat(requireNotNull(reminders.findRule(ITEM_ID)).frequency).isEqualTo(Frequency.DAILY)
+        }
+
+    @Test
+    fun a_reminder_referencing_a_missing_rule_is_rejected() =
+        runBlocking {
+            val reminder = validReminder().copy(ruleId = RULE_ID)
+            val invalid = validDocument().copy(reminders = listOf(reminder))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.DANGLING_REFERENCE)
+        }
+
+    @Test
+    fun duplicate_rule_ids_are_rejected() =
+        runBlocking {
+            val rule = validRule()
+            val invalid = validDocument().copy(recurrenceRules = listOf(rule, rule))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.DUPLICATE_ID)
+        }
+
+    @Test
+    fun a_rule_without_a_reminder_is_rejected() =
+        runBlocking {
+            val invalid = validDocument().copy(recurrenceRules = listOf(validRule()))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_rule_shared_by_two_reminders_is_rejected() =
+        runBlocking {
+            val secondItemId = "00000000-0000-4000-8000-000000000004"
+            val item = validItem().copy(id = secondItemId)
+            val reminder =
+                validReminder().copy(
+                    itemId = secondItemId,
+                    ruleId = RULE_ID,
                 )
+            val invalid =
+                validDocument().copy(
+                    items = validDocument().items + item,
+                    reminders = listOf(validReminder().copy(ruleId = RULE_ID), reminder),
+                    recurrenceRules = listOf(validRule()),
+                )
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_completed_reminder_with_a_rule_is_rejected() =
+        runBlocking {
+            val item = validItem().copy(status = "completed")
+            val reminder =
+                validReminder().copy(
+                    ruleId = RULE_ID,
+                    effectiveLocal = null,
+                    lastCompletedAt = "2026-11-15T09:30:00Z",
+                )
+            val invalid =
+                validDocument().copy(
+                    items = listOf(item),
+                    reminders = listOf(reminder),
+                    recurrenceRules = listOf(validRule()),
+                )
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_rule_with_an_interval_other_than_one_is_rejected() =
+        runBlocking {
+            val invalid = recurringDocument(validRule().copy(interval = 2))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_rule_with_an_interval_outside_the_schema_range_is_rejected() =
+        runBlocking {
+            listOf(0, 100).forEach { interval ->
+                val invalid = recurringDocument(validRule().copy(interval = interval))
+
+                assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+            }
+        }
+
+    @Test
+    fun a_rule_with_an_unknown_frequency_is_rejected() =
+        runBlocking {
+            val rule = validRule().copy(frequency = "monthly")
             val invalid = validDocument().copy(recurrenceRules = listOf(rule))
 
             assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_rule_with_an_unknown_advance_policy_is_rejected() =
+        runBlocking {
+            val rule = validRule().copy(advancePolicy = "after_completion")
+            val invalid = validDocument().copy(recurrenceRules = listOf(rule))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_rule_with_an_invalid_anchor_date_or_time_is_rejected() =
+        runBlocking {
+            val invalidDate = validRule().copy(anchorLocalDate = "2026-02-30")
+            val invalidTime = validRule().copy(anchorLocalTime = "25:00:00")
+
+            assertRejected(
+                BackupCodec.encode(validDocument().copy(recurrenceRules = listOf(invalidDate))).toByteArray(),
+                ImportError.INVALID_DOCUMENT,
+            )
+            assertRejected(
+                BackupCodec.encode(validDocument().copy(recurrenceRules = listOf(invalidTime))).toByteArray(),
+                ImportError.INVALID_DOCUMENT,
+            )
+        }
+
+    @Test
+    fun a_rule_with_an_uppercase_id_is_rejected() =
+        runBlocking {
+            val rule = validRule().copy(id = "00000000-0000-4000-8000-00000000000A")
+            val invalid = recurringDocument(rule)
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_rule_with_an_anchor_day_of_month_is_rejected() =
+        runBlocking {
+            val invalid = recurringDocument(validRule().copy(anchorDayOfMonth = 15))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun a_rule_with_an_out_of_range_anchor_day_of_month_is_rejected() =
+        runBlocking {
+            val invalid = recurringDocument(validRule().copy(anchorDayOfMonth = 32))
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_DOCUMENT)
+        }
+
+    @Test
+    fun a_rule_updated_before_it_was_created_is_rejected() =
+        runBlocking {
+            val rule =
+                validRule().copy(
+                    createdAt = "2026-11-15T09:00:00Z",
+                    updatedAt = "2026-11-15T08:00:00Z",
+                )
+            val invalid = recurringDocument(rule)
+
+            assertRejected(BackupCodec.encode(invalid).toByteArray(), ImportError.INVALID_STATE)
+        }
+
+    @Test
+    fun unknown_fields_on_a_recurrence_rule_are_ignored() =
+        runBlocking {
+            val encoded =
+                Json
+                    .parseToJsonElement(BackupCodec.encode(recurringDocument()))
+                    .jsonObject
+            val rules =
+                JsonArray(
+                    encoded.getValue("recurrenceRules").jsonArray.map {
+                        JsonObject(it.jsonObject + ("futureRuleField" to JsonPrimitive("ignored")))
+                    },
+                )
+            val document = JsonObject(encoded + ("recurrenceRules" to rules)).toString().toByteArray()
+
+            val result = importFrom(document)
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(requireNotNull(reminders.findRule(ITEM_ID)).frequency)
+                .isEqualTo(Frequency.WEEKLY)
         }
 
     @Test
@@ -440,7 +666,7 @@ class BackupImportTest {
     }
 
     private suspend fun seedExisting() {
-        reminders.createWithItem(SECOND_URL, FIRST_LOCAL, ZONE_ID)
+        if (items.readAll().isEmpty()) reminders.createWithItem(SECOND_URL, FIRST_LOCAL, ZONE_ID)
     }
 
     private suspend fun assertExistingUnchanged() {
@@ -521,9 +747,29 @@ class BackupImportTest {
             updatedAt = "2026-11-15T09:00:00Z",
         )
 
+    private fun validRule(): BackupRecurrenceRule =
+        BackupRecurrenceRule(
+            id = RULE_ID,
+            frequency = "weekly",
+            interval = 1,
+            anchorLocalDate = "2026-11-20",
+            anchorLocalTime = "09:00:00",
+            anchorDayOfMonth = null,
+            advancePolicy = "fixed",
+            createdAt = "2026-11-15T09:00:00Z",
+            updatedAt = "2026-11-15T09:00:00Z",
+        )
+
+    private fun recurringDocument(rule: BackupRecurrenceRule = validRule()): BackupDocument =
+        validDocument().copy(
+            reminders = validDocument().reminders.map { it.copy(ruleId = rule.id) },
+            recurrenceRules = listOf(rule),
+        )
+
     private companion object {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
         const val ITEM_ID_2 = "00000000-0000-4000-8000-000000000002"
+        const val RULE_ID = "00000000-0000-4000-8000-000000000003"
         const val URL = "https://example.com/album"
         const val SECOND_URL = "https://example.com/song"
         val SOURCE: Uri = Uri.parse("content://test/backup.json")

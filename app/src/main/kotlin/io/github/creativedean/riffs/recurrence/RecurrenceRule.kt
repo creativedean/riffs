@@ -6,7 +6,33 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** The repeat cadence of a rule. Monthly and custom intervals are P1 and do not exist yet. */
-internal enum class Frequency { DAILY, WEEKLY }
+internal enum class Frequency(
+    val stored: String,
+) {
+    DAILY("daily"),
+    WEEKLY("weekly"),
+    ;
+
+    companion object {
+        fun fromStored(value: String): Frequency =
+            entries.firstOrNull { it.stored == value }
+                ?: throw IllegalArgumentException("Unknown stored frequency: $value")
+    }
+}
+
+/** How the next occurrence advances. After-completion is P2 and does not exist yet. */
+internal enum class AdvancePolicy(
+    val stored: String,
+) {
+    FIXED("fixed"),
+    ;
+
+    companion object {
+        fun fromStored(value: String): AdvancePolicy =
+            entries.firstOrNull { it.stored == value }
+                ?: throw IllegalArgumentException("Unknown stored advance policy: $value")
+    }
+}
 
 /**
  * A recurrence rule as the calculation sees it (docs/data-model.md §2): the cadence, the interval and the

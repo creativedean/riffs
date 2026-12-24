@@ -48,7 +48,8 @@ class EditReminderTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock, IdGenerator { "unused-rule" })
         editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, sync)
     }
 
@@ -301,7 +302,8 @@ class EditReminderTest {
     }
 
     private suspend fun saveOther(url: String) {
-        val other = Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock)
+        val other =
+            Reminders(database, Items(database, clock, IdGenerator { OTHER_ID }), clock, IdGenerator { "unused-rule" })
         other.createWithItem(url, LocalDateTime.parse("2026-11-20T09:00"), zone)
     }
 

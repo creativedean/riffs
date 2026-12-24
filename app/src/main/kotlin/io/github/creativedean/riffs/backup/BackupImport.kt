@@ -103,7 +103,7 @@ internal class BackupImport(
             is ValidationResult.Valid -> {
                 database.withTransaction {
                     items.restoreAll(validation.items)
-                    reminders.restoreAll(validation.reminders)
+                    reminders.restoreAll(validation.reminders, validation.rules)
                 }
                 reschedule()
             }

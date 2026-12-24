@@ -46,7 +46,7 @@ internal class AppContainer(
     val notifier: Notifier = alarmPorts.notifier
 
     val items = Items(database, clock, ids)
-    val reminders = Reminders(database, items, clock)
+    val reminders = Reminders(database, items, clock, ids)
     val alarms = Alarms(ReminderEvents(database, clock), alarmPorts)
     val createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)
     val editReminder = EditReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, alarms)

@@ -6,8 +6,10 @@ import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.readRules
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -41,8 +43,8 @@ internal class Backup(
     }
 
     /**
-     * Reads both tables in one Room transaction, so the exported set is one consistent snapshot and
-     * an item cannot be exported without the reminder that was written with it.
+     * Reads every table in one Room transaction, so the exported set is one consistent snapshot and
+     * an item cannot be exported without the reminder and rule that were written with it.
      */
     private suspend fun readSnapshot(now: Instant): BackupDocument =
         database.withTransaction {
@@ -51,7 +53,7 @@ internal class Backup(
                 exportedAt = BackupCodec.instant(now),
                 items = items.readAll().map { it.toBackupItem() },
                 reminders = reminders.readAll().map { it.toBackupReminder() },
-                recurrenceRules = emptyList(),
+                recurrenceRules = reminders.readRules().map { it.toBackupRule() },
                 preferences = defaultPreferences(now),
             )
         }
@@ -113,6 +115,19 @@ private fun ItemEntity.toBackupItem(): BackupItem =
         contentType = null,
         notes = null,
         status = status.stored,
+        createdAt = BackupCodec.instant(createdAt),
+        updatedAt = BackupCodec.instant(updatedAt),
+    )
+
+private fun RecurrenceRuleEntity.toBackupRule(): BackupRecurrenceRule =
+    BackupRecurrenceRule(
+        id = id,
+        frequency = frequency.stored,
+        interval = interval,
+        anchorLocalDate = BackupCodec.localDate(anchorLocalDate),
+        anchorLocalTime = BackupCodec.localTime(anchorLocalTime),
+        anchorDayOfMonth = anchorDayOfMonth,
+        advancePolicy = advancePolicy.stored,
         createdAt = BackupCodec.instant(createdAt),
         updatedAt = BackupCodec.instant(updatedAt),
     )

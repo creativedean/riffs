@@ -44,7 +44,8 @@ class AlarmRequestTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, RiffsDatabase::class.java).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM }), clock, IdGenerator { "unused-rule" })
         alarms = Alarms(ReminderEvents(database, clock), AlarmPorts(InMemoryScheduler(), notifier))
     }
 

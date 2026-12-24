@@ -41,7 +41,7 @@ class RemindersAgendaTest {
                     RiffsDatabase::class.java,
                 ).build()
         val ids = IdGenerator { "item-${nextId++}" }
-        reminders = Reminders(database, Items(database, clock, ids), clock)
+        reminders = Reminders(database, Items(database, clock, ids), clock, IdGenerator { "unused-rule" })
     }
 
     @After

@@ -12,6 +12,8 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.Frequency
+import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import io.github.creativedean.riffs.reminders.Reminders
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -30,7 +32,9 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -52,7 +56,7 @@ class BackupExportTest {
                     RiffsDatabase::class.java,
                 ).build()
         items = Items(database, CREATE_CLOCK, IdGenerator { ITEM_ID })
-        reminders = Reminders(database, items, CREATE_CLOCK)
+        reminders = Reminders(database, items, CREATE_CLOCK, IdGenerator { RULE_ID })
     }
 
     @After
@@ -75,17 +79,20 @@ class BackupExportTest {
         }
 
     @Test
-    fun export_sorts_items_and_reminders_by_stable_id() =
+    fun export_sorts_items_reminders_and_rules_by_stable_id() =
         runBlocking {
-            val generated = ArrayDeque(listOf(ITEM_ID_2, ITEM_ID_1))
+            val itemIds = ArrayDeque(listOf(ITEM_ID_2, ITEM_ID_1))
+            val ruleIds = ArrayDeque(listOf(RULE_ID_2, RULE_ID_1))
             val ordered =
                 Reminders(
                     database,
-                    Items(database, CREATE_CLOCK, IdGenerator { generated.removeFirst() }),
+                    Items(database, CREATE_CLOCK, IdGenerator { itemIds.removeFirst() }),
                     CREATE_CLOCK,
+                    IdGenerator { ruleIds.removeFirst() },
                 )
-            ordered.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
-            ordered.createWithItem(URL_2, FIRST_LOCAL, ZONE_ID)
+            val rule = RecurrenceRule(Frequency.DAILY, 1, ANCHOR_DATE, ANCHOR_TIME)
+            ordered.createWithItem(URL, FIRST_LOCAL, ZONE_ID, rule)
+            ordered.createWithItem(URL_2, FIRST_LOCAL, ZONE_ID, rule)
             val gateway = FakeFileGateway()
 
             val result = Backup(database, items, ordered, EXPORT_CLOCK, gateway).export(LOCATION)
@@ -108,6 +115,14 @@ class BackupExportTest {
                 },
             ).containsExactly(ITEM_ID_1, ITEM_ID_2)
                 .inOrder()
+            assertThat(
+                document["recurrenceRules"]!!.jsonArray.map {
+                    it.jsonObject
+                        .getValue("id")
+                        .jsonPrimitive.content
+                },
+            ).containsExactly(RULE_ID_1, RULE_ID_2)
+                .inOrder()
         }
 
     @Test
@@ -124,6 +139,34 @@ class BackupExportTest {
             assertThat(item.getValue("createdAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
             assertThat(reminder.getValue("effectiveLocal").jsonPrimitive.content).isEqualTo("2026-11-22T09:00:00")
             assertThat(reminder.getValue("zoneId").jsonPrimitive.content).isEqualTo("Europe/Lisbon")
+        }
+
+    @Test
+    fun export_includes_the_recurrence_rule_fields() =
+        runBlocking {
+            reminders.createWithItem(
+                URL,
+                FIRST_LOCAL,
+                ZONE_ID,
+                RecurrenceRule(Frequency.WEEKLY, 1, ANCHOR_DATE, ANCHOR_TIME),
+            )
+            val gateway = FakeFileGateway()
+
+            backup(gateway).export(LOCATION)
+
+            val document = parse(requireNotNull(gateway.written)).jsonObject
+            val reminder = document["reminders"]!!.jsonArray.single().jsonObject
+            assertThat(reminder.getValue("ruleId").jsonPrimitive.content).isEqualTo(RULE_ID)
+            val rule = document["recurrenceRules"]!!.jsonArray.single().jsonObject
+            assertThat(rule.getValue("id").jsonPrimitive.content).isEqualTo(RULE_ID)
+            assertThat(rule.getValue("frequency").jsonPrimitive.content).isEqualTo("weekly")
+            assertThat(rule.getValue("interval").jsonPrimitive.content).isEqualTo("1")
+            assertThat(rule.getValue("anchorLocalDate").jsonPrimitive.content).isEqualTo("2026-11-20")
+            assertThat(rule.getValue("anchorLocalTime").jsonPrimitive.content).isEqualTo("09:00:00")
+            assertThat(rule.getValue("anchorDayOfMonth").jsonPrimitive.content).isEqualTo("null")
+            assertThat(rule.getValue("advancePolicy").jsonPrimitive.content).isEqualTo("fixed")
+            assertThat(rule.getValue("createdAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
+            assertThat(rule.getValue("updatedAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
         }
 
     @Test
@@ -277,11 +320,16 @@ class BackupExportTest {
         const val ITEM_ID = "00000000-0000-4000-8000-000000000001"
         const val ITEM_ID_1 = "00000000-0000-4000-8000-000000000001"
         const val ITEM_ID_2 = "00000000-0000-4000-8000-000000000002"
+        const val RULE_ID = "00000000-0000-4000-8000-000000000003"
+        const val RULE_ID_1 = "00000000-0000-4000-8000-000000000003"
+        const val RULE_ID_2 = "00000000-0000-4000-8000-000000000004"
         const val URL = "https://example.com/album"
         const val URL_2 = "https://example.com/song"
         val DESTINATION: Uri = Uri.parse("content://test/backup.json")
         val LOCATION: FileLocation = FileLocation(DESTINATION.toString())
         val FIRST_LOCAL: LocalDateTime = LocalDateTime.parse("2026-11-22T09:00")
+        val ANCHOR_DATE: LocalDate = LocalDate.parse("2026-11-20")
+        val ANCHOR_TIME: LocalTime = LocalTime.parse("09:00")
         val ZONE_ID: ZoneId = ZoneId.of("Europe/Lisbon")
         val CREATE_CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), ZONE_ID)
         val EXPORT_CLOCK: Clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZONE_ID)

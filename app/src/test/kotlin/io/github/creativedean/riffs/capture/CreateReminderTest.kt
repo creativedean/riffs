@@ -46,7 +46,8 @@ class CreateReminderTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock, IdGenerator { "unused-rule" })
         createReminder = CreateReminder(Capture(), FirstReminderSchedule(clock), reminders, clock, sync)
     }
 
@@ -262,7 +263,13 @@ class CreateReminderTest {
         }
 
     private suspend fun saveExisting(url: String) {
-        val existing = Reminders(database, Items(database, clock, IdGenerator { EXISTING_ID }), clock)
+        val existing =
+            Reminders(
+                database,
+                Items(database, clock, IdGenerator { EXISTING_ID }),
+                clock,
+                IdGenerator { "unused-rule" },
+            )
         existing.createWithItem(url, LocalDateTime.of(FUTURE_DATE, FUTURE_TIME), zone)
     }
 

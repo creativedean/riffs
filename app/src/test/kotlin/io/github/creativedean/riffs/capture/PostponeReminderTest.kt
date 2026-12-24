@@ -54,7 +54,8 @@ class PostponeReminderTest {
                     ApplicationProvider.getApplicationContext(),
                     RiffsDatabase::class.java,
                 ).build()
-        reminders = Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock)
+        reminders =
+            Reminders(database, Items(database, clock, IdGenerator { ITEM_ID }), clock, IdGenerator { "unused-rule" })
         postponeReminder = PostponeReminder(FirstReminderSchedule(clock), reminders, clock, sync)
     }
 
