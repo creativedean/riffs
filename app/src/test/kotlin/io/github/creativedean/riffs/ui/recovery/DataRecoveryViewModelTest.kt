@@ -7,9 +7,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.database.LocalData
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemStatus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -20,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -28,7 +34,8 @@ class DataRecoveryViewModelTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val file: File = context.getDatabasePath(RiffsDatabase.FILE_NAME)
     private val dispatcher = UnconfinedTestDispatcher()
-    private val data = LocalData(context, dispatcher)
+    private val io = HoldableDispatcher()
+    private val data = LocalData(context, io)
     private var deletions = 0
     private var recoveries = 0
     private var afterRecovery: suspend () -> Unit = {}
@@ -169,19 +176,58 @@ class DataRecoveryViewModelTest {
     }
 
     @Test
-    fun a_screen_left_behind_cannot_delete_the_data_another_one_already_recovered() {
+    fun a_confirmation_left_open_cannot_delete_what_another_screen_recovered() {
         val behind = damagedViewModel()
         behind.requestDelete()
-        val other = viewModel()
-        other.requestDelete()
-        other.confirmDelete()
+        recoverOnAnotherScreenAndSave()
 
-        behind.recheck()
         behind.confirmDelete()
 
+        assertThat(savedUrls()).containsExactly(URL)
         assertThat(behind.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
         assertThat(deletions).isEqualTo(1)
     }
+
+    @Test
+    fun confirming_while_the_recheck_is_still_running_removes_nothing() {
+        val behind = damagedViewModel()
+        behind.requestDelete()
+        recoverOnAnotherScreenAndSave()
+
+        io.hold()
+        behind.recheck()
+        behind.confirmDelete()
+        io.release()
+
+        assertThat(savedUrls()).containsExactly(URL)
+        assertThat(behind.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
+        assertThat(deletions).isEqualTo(1)
+    }
+
+    private fun recoverOnAnotherScreenAndSave() {
+        val other = viewModel()
+        other.requestDelete()
+        other.confirmDelete()
+        runBlocking {
+            data.database.itemDao().insert(
+                ItemEntity(
+                    "00000000-0000-4000-8000-000000000001",
+                    URL,
+                    ItemStatus.ACTIVE,
+                    Instant.EPOCH,
+                    Instant.EPOCH,
+                ),
+            )
+        }
+    }
+
+    private fun savedUrls(): List<String> =
+        runBlocking {
+            data.database
+                .itemDao()
+                .readLinks()
+                .map { it.url }
+        }
 
     @Test
     fun rechecking_an_unreadable_file_keeps_the_screen_and_the_file() {
@@ -194,7 +240,30 @@ class DataRecoveryViewModelTest {
         assertThat(file.readBytes()).isEqualTo(GARBAGE)
     }
 
+    /** Runs inline, except while held: then the I/O waits, as it does on a busy device. */
+    private class HoldableDispatcher : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+        private var held = false
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            if (held) waiting.add(block) else block.run()
+        }
+
+        fun hold() {
+            held = true
+        }
+
+        fun release() {
+            held = false
+            while (waiting.isNotEmpty()) waiting.removeFirst().run()
+        }
+    }
+
     private companion object {
+        const val URL = "https://example.com/a"
         val GARBAGE = ByteArray(8_192) { 0x5A }
     }
 }

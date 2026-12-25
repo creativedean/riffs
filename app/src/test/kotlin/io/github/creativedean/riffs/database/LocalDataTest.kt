@@ -93,6 +93,28 @@ class LocalDataTest {
     }
 
     @Test
+    fun delete_removes_a_file_whose_damage_only_a_query_found() {
+        createFileWithOneItem()
+        corruptTheItemsPage()
+        assertThrows(SQLException::class.java) { savedUrls() }
+
+        val deleted = runBlocking { data.delete() }
+
+        assertThat(deleted).isTrue()
+        assertThat(savedUrls()).isEmpty()
+    }
+
+    @Test
+    fun delete_keeps_data_that_can_be_read() {
+        createFileWithOneItem()
+
+        val deleted = runBlocking { data.delete() }
+
+        assertThat(deleted).isFalse()
+        assertThat(savedUrls()).containsExactly(URL)
+    }
+
+    @Test
     fun a_file_that_cannot_be_removed_is_not_reported_as_deleted() {
         // A directory with content in the database's place can be neither opened nor deleted.
         File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")

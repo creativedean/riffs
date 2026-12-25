@@ -33,10 +33,7 @@ internal class DataRecoveryViewModel(
         }
     }
 
-    /**
-     * The screen is shown again: the other activity may have recovered the data meanwhile, and a
-     * confirmation left here must not delete what was saved since. Nothing is closed or removed.
-     */
+    /** The screen is shown again and the other activity may have recovered the data meanwhile. */
     fun recheck() {
         if (state.value !is DataRecoveryUiState.Damaged) return
         viewModelScope.launch {
@@ -61,9 +58,8 @@ internal class DataRecoveryViewModel(
     fun confirmDelete() {
         if (state.value != DataRecoveryUiState.Damaged(confirmingDelete = true)) return
         attempt {
-            val deleted = data.delete()
-            if (deleted) onDeleted()
-            deleted && data.open()
+            if (data.delete()) onDeleted()
+            data.open()
         }
     }
 
