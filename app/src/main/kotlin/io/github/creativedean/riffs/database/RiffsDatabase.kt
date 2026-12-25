@@ -17,6 +17,7 @@ import io.github.creativedean.riffs.reminders.RecurrenceRuleTypeConverters
 import io.github.creativedean.riffs.reminders.ReminderDao
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.ReminderTypeConverters
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The single Room database. The schema is exported to `app/schemas/` and reviewed like code.
@@ -31,6 +32,9 @@ import io.github.creativedean.riffs.reminders.ReminderTypeConverters
 )
 @TypeConverters(ItemTypeConverters::class, ReminderTypeConverters::class, RecurrenceRuleTypeConverters::class)
 internal abstract class RiffsDatabase : RoomDatabase() {
+    /** Set when SQLite reports the file as corrupt or not a database; [LocalData] reads it. */
+    val damaged = MutableStateFlow(false)
+
     abstract fun itemDao(): ItemDao
 
     abstract fun reminderDao(): ReminderDao
@@ -50,10 +54,14 @@ internal abstract class RiffsDatabase : RoomDatabase() {
          * cannot be read or migrated fails there, never silently as an empty list (docs/ARCHITECTURE.md,
          * Startup and recovery). Every version bump is covered by [MIGRATIONS].
          */
-        fun open(context: Context): RiffsDatabase =
-            Room
+        fun open(context: Context): RiffsDatabase {
+            var opened: RiffsDatabase? = null
+            return Room
                 .databaseBuilder(context.applicationContext, RiffsDatabase::class.java, FILE_NAME)
+                .openHelperFactory(keepingCorruptFile { opened?.damaged?.value = true })
                 .also { builder -> MIGRATIONS.forEach { builder.addMigrations(it) } }
                 .build()
+                .also { opened = it }
+        }
     }
 }

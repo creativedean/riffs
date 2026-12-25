@@ -85,10 +85,13 @@ internal class AppContainer(
         private const val DEFAULT_HOUR = 9
 
         /** The graph of the running application: the device clock and zone, and the file picker's gateway. */
-        fun create(context: Context): AppContainer {
+        fun create(
+            context: Context,
+            database: RiffsDatabase,
+        ): AppContainer {
             val clock = DeviceClock(SystemTimeZone)
             return AppContainer(
-                database = RiffsDatabase.open(context),
+                database = database,
                 clock = clock,
                 ids = UuidV4,
                 contentOpener = AndroidContentOpener(context.applicationContext),

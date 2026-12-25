@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.creativedean.riffs.AppContainer
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.RiffsApplication
 import io.github.creativedean.riffs.capture.Capture
@@ -30,6 +31,7 @@ import io.github.creativedean.riffs.notification.openReminderIntent
 import io.github.creativedean.riffs.ui.create.CreateReminderRoute
 import io.github.creativedean.riffs.ui.create.FormTexts
 import io.github.creativedean.riffs.ui.createViewModel
+import io.github.creativedean.riffs.ui.recovery.DataRecoveryGate
 
 /**
  * The share target (SCR-003): reads one `ACTION_SEND` text and hosts the create form filled in with
@@ -52,7 +54,11 @@ internal class ShareActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                    if (shared == SharedContent.TooLarge) TooLargeDialog(::finish) else Form(shared, texts)
+                    if (shared == SharedContent.TooLarge) {
+                        TooLargeDialog(::finish)
+                    } else {
+                        DataRecoveryGate(application as RiffsApplication) { Form(it, shared, texts) }
+                    }
                 }
             }
         }
@@ -60,12 +66,17 @@ internal class ShareActivity : ComponentActivity() {
 
     @Composable
     private fun Form(
+        container: AppContainer,
         shared: SharedContent,
         texts: FormTexts,
     ) {
-        val container = (application as RiffsApplication).container
         CreateReminderRoute(
-            viewModel = viewModel(factory = viewModelFactory { initializer { createViewModel(container, shared) } }),
+            // Keyed by the graph: a form from before a recovery would save into a closed database.
+            viewModel =
+                viewModel(
+                    key = System.identityHashCode(container).toString(),
+                    factory = viewModelFactory { initializer { createViewModel(container, shared) } },
+                ),
             onCreated = ::openReminder,
             onOpenExisting = ::openReminder,
             onCancel = ::finish,

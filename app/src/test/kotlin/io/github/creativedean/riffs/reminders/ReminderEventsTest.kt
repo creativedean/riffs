@@ -74,6 +74,19 @@ class ReminderEventsTest {
         }
 
     @Test
+    fun nothing_is_written_to_a_database_reported_as_damaged() =
+        runBlocking {
+            reminders.createWithItem(LINK, LocalDateTime.parse("2026-11-14T09:00"), ZoneId.of("Asia/Tokyo"))
+            val stored = database.reminderDao().find(ITEM_ID)
+            database.damaged.value = true
+
+            assertThat(events.reinterpretInCurrentZone()).isEmpty()
+            assertThat(events.onAlarm(ITEM_ID, LocalDateTime.parse("2026-11-14T09:00"))).isNull()
+
+            assertThat(database.reminderDao().find(ITEM_ID)).isEqualTo(stored)
+        }
+
+    @Test
     fun an_unknown_item_has_no_next_event() =
         runBlocking {
             assertThat(events.nextEvent("missing")).isNull()

@@ -20,6 +20,14 @@ internal class ScreenStores : ViewModel() {
     }
 
     private val slots = mutableMapOf<Int, Slot>()
+    private var data: Any? = null
+
+    /** Clears every screen when [current] is not the data they were built over, and returns it. */
+    fun <T : Any> over(current: T): T {
+        if (data !== current) reconcile(emptyList())
+        data = current
+        return current
+    }
 
     /** The owner of the screen at [depth]; composition only reads it, a missing slot is created lazily. */
     fun ownerAt(
