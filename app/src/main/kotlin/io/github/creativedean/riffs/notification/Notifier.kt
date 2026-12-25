@@ -14,4 +14,7 @@ internal interface Notifier {
 
     /** Removes the item's notification, if shown. */
     fun dismiss(itemId: String)
+
+    /** Removes every notification shown, for when the local data is deleted. */
+    fun dismissAll()
 }

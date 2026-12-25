@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.database
+
+import android.content.Context
+import android.database.SQLException
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemStatus
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [LOCAL_DATA_TEST_SDK])
+class LocalDataTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val file: File = context.getDatabasePath(RiffsDatabase.FILE_NAME)
+    private val data = LocalData(context)
+
+    @After
+    fun tearDown() {
+        data.database.close()
+    }
+
+    @Test
+    fun a_file_that_is_not_a_database_does_not_open_and_is_kept_byte_for_byte() {
+        writeGarbage()
+
+        val opened = runBlocking { data.open() }
+
+        assertThat(opened).isFalse()
+        assertThat(file.readBytes()).isEqualTo(GARBAGE)
+    }
+
+    @Test
+    fun a_file_that_cannot_be_migrated_does_not_open_and_retry_reads_the_same_file() {
+        createFileWithOneItem()
+        setVersion(UNKNOWN_VERSION)
+
+        assertThat(runBlocking { data.open() }).isFalse()
+        assertThat(runBlocking { data.reopen() }).isFalse()
+
+        setVersion(RiffsDatabase.VERSION)
+        assertThat(runBlocking { data.reopen() }).isTrue()
+        assertThat(savedUrls()).containsExactly(URL)
+    }
+
+    @Test
+    fun a_query_that_finds_a_corrupt_page_reports_the_damage_and_keeps_the_file() {
+        createFileWithOneItem()
+        corruptTheItemsPage()
+
+        assertThrows(SQLException::class.java) { savedUrls() }
+
+        assertThat(data.database.damaged.value).isTrue()
+        assertThat(file.exists()).isTrue()
+    }
+
+    @Test
+    fun an_ordinary_query_error_is_not_damage() {
+        runBlocking { data.open() }
+
+        assertThrows(
+            SQLException::class.java,
+        ) {
+            data.database.openHelper.writableDatabase
+                .execSQL("SELECT * FROM nothing")
+        }
+
+        assertThat(data.database.damaged.value).isFalse()
+    }
+
+    @Test
+    fun delete_removes_the_unreadable_file_and_an_empty_database_opens_in_its_place() {
+        writeGarbage()
+        runBlocking { data.open() }
+
+        val deleted = runBlocking { data.delete() }
+
+        assertThat(deleted).isTrue()
+        assertThat(data.database.damaged.value).isFalse()
+        assertThat(runBlocking { data.open() }).isTrue()
+        assertThat(savedUrls()).isEmpty()
+    }
+
+    @Test
+    fun a_file_that_cannot_be_removed_is_not_reported_as_deleted() {
+        // A directory with content in the database's place can be neither opened nor deleted.
+        File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")
+
+        assertThat(runBlocking { data.open() }).isFalse()
+        assertThat(runBlocking { data.delete() }).isFalse()
+        assertThat(File(file, "kept").exists()).isTrue()
+    }
+
+    private fun writeGarbage() {
+        requireNotNull(file.parentFile).mkdirs()
+        file.writeBytes(GARBAGE)
+    }
+
+    private fun createFileWithOneItem() {
+        val database = RiffsDatabase.open(context)
+        runBlocking {
+            database.itemDao().insert(
+                ItemEntity(
+                    "00000000-0000-4000-8000-000000000001",
+                    URL,
+                    ItemStatus.ACTIVE,
+                    Instant.EPOCH,
+                    Instant.EPOCH,
+                ),
+            )
+        }
+        database.close()
+    }
+
+    private fun setVersion(version: Int) {
+        SQLiteDatabase
+            .openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+            .use { it.version = version }
+    }
+
+    /** Overwrites the first page of the `items` table and leaves the header and the schema readable. */
+    private fun corruptTheItemsPage() {
+        val raw =
+            SQLiteDatabase
+                .openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+        val (page, size) =
+            raw.use {
+                it.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { cursor -> cursor.moveToFirst() }
+                val root = it.rawQuery("SELECT rootpage FROM sqlite_master WHERE name = 'items'", null)
+                val pageSize = it.pageSize.toInt()
+                root.use { cursor -> cursor.moveToFirst().let { cursor.getInt(0) } to pageSize }
+            }
+        val bytes = file.readBytes()
+        bytes.fill(0x5A, (page - 1) * size, page * size)
+        file.writeBytes(bytes)
+    }
+
+    private fun savedUrls(): List<String> =
+        runBlocking {
+            data.database
+                .itemDao()
+                .readLinks()
+                .map { it.url }
+        }
+
+    private companion object {
+        const val URL = "https://example.com/a"
+        const val UNKNOWN_VERSION = 99
+        val GARBAGE = ByteArray(8_192) { 0x5A }
+    }
+}
+
+private const val LOCAL_DATA_TEST_SDK = 35

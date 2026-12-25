@@ -39,6 +39,8 @@ internal class Notifications(
 
     override fun dismiss(itemId: String) = manager.cancel(itemId, NOTIFICATION_ID)
 
+    override fun dismissAll() = manager.cancelAll()
+
     private fun ensureChannel() {
         val channel =
             NotificationChannel(

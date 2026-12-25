@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.ui.recovery
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.creativedean.riffs.AppContainer
+import io.github.creativedean.riffs.RiffsApplication
+import io.github.creativedean.riffs.schedule.recover
+import io.github.creativedean.riffs.ui.ScreenStores
+
+/**
+ * The blocking startup state (SCR-015): [content] shows only while the data can be read, over the
+ * graph of the database open at that moment.
+ */
+@Composable
+internal fun DataRecoveryGate(
+    application: RiffsApplication,
+    content: @Composable (AppContainer) -> Unit,
+) {
+    val viewModel =
+        viewModel<DataRecoveryViewModel>(
+            factory =
+                viewModelFactory {
+                    initializer {
+                        DataRecoveryViewModel(
+                            data = application.localData,
+                            onDeleted = { application.container.notifier.dismissAll() },
+                            onRecovered = { application.container.alarms.recover() },
+                        )
+                    }
+                },
+        )
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val screens: ScreenStores = viewModel()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.recheck()
+        onPauseOrDispose {}
+    }
+    if (state == DataRecoveryUiState.Ready) {
+        content(application.container)
+    } else {
+        // The screens held the closed database; the next ones start from nothing, as on first launch.
+        LaunchedEffect(Unit) { screens.reconcile(emptyList()) }
+        DataRecoveryScreen(
+            state = state,
+            actions =
+                DataRecoveryActions(
+                    onRetry = viewModel::retry,
+                    onDelete = viewModel::requestDelete,
+                    onKeep = viewModel::keepData,
+                    onConfirmDelete = viewModel::confirmDelete,
+                ),
+        )
+    }
+}

@@ -31,4 +31,8 @@ internal class RecordingNotifier(
         log += "dismiss:$itemId"
         dismissed += itemId
     }
+
+    override fun dismissAll() {
+        log += "dismissAll"
+    }
 }

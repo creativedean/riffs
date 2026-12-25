@@ -15,6 +15,15 @@
     <string name="retry">Tentar novamente</string>
     <string name="opening_data">A abrir os teus dados…</string>
 
+    <!-- Data recovery (SCR-015). Keys and text follow docs/ui-copy.md. -->
+    <string name="db_recover_title">Não foi possível abrir os teus dados.</string>
+    <string name="db_recover_body">O ficheiro de dados locais está danificado. Podes tentar novamente ou apagar os dados locais. Um backup exportado pode ser importado depois.</string>
+    <string name="db_retry">Tentar novamente</string>
+    <string name="db_delete_title">Apagar dados locais?</string>
+    <string name="db_delete_body">Todos os lembretes e preferências guardados neste dispositivo serão apagados. Esta ação não pode ser desfeita.</string>
+    <string name="db_delete_confirm">Apagar dados</string>
+    <string name="db_delete_keep">Manter dados</string>
+
     <!-- Create form. Keys and text follow docs/ui-copy.md. -->
     <string name="save">Guardar lembrete</string>
     <string name="cancel">Cancelar</string>
