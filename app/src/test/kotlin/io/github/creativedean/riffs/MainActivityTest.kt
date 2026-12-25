@@ -67,7 +67,7 @@ internal class MainActivityTest {
     fun a_first_launch_shows_the_empty_list_and_can_open_and_leave_the_create_form() {
         compose.awaitText(text(R.string.empty_title))
 
-        compose.onNodeWithText(text(R.string.create)).performClick()
+        compose.onNodeWithText(text(R.string.save_first)).performClick()
         compose.awaitText(text(R.string.field_link))
 
         compose.onNodeWithText(text(R.string.cancel)).performClick()

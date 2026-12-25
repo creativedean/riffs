@@ -37,6 +37,9 @@ import io.github.creativedean.riffs.ui.edit.EditReminderRoute
 import io.github.creativedean.riffs.ui.edit.EditReminderViewModel
 import io.github.creativedean.riffs.ui.postpone.PostponeRoute
 import io.github.creativedean.riffs.ui.postpone.PostponeViewModel
+import io.github.creativedean.riffs.ui.settings.AboutScreen
+import io.github.creativedean.riffs.ui.settings.SettingsRoute
+import io.github.creativedean.riffs.ui.settings.SettingsViewModel
 
 private val BackStackSaver = Saver<BackStack, List<String>>(save = { it.save() }, restore = { BackStack.restore(it) })
 
@@ -68,7 +71,10 @@ internal fun RiffsApp(
         CompositionLocalProvider(
             LocalViewModelStoreOwner provides stores.ownerAt(stack.entries.lastIndex, destination),
         ) {
-            Screen(destination, container, stack, navigate, PostponedNotice(postponedItem) { postponedItem = it })
+            val postponed = PostponedNotice(postponedItem) { postponedItem = it }
+            TopLevelFrame(destination, onSelect = navigate) {
+                Screen(destination, container, stack, navigate, postponed)
+            }
         }
     }
 }
@@ -112,6 +118,14 @@ private fun Screen(
             )
         }
 
+        Destination.Settings -> {
+            SettingsDestination(container, onAbout = { navigate(stack.push(Destination.About)) })
+        }
+
+        Destination.About -> {
+            AboutScreen(onBack = { navigate(stack.pop()) })
+        }
+
         is Destination.Detail -> {
             DetailScreen(destination.itemId, container, stack, navigate, postponed.itemId == destination.itemId)
         }
@@ -139,6 +153,18 @@ private fun Screen(
             )
         }
     }
+}
+
+@Composable
+private fun SettingsDestination(
+    container: AppContainer,
+    onAbout: () -> Unit,
+) {
+    SettingsRoute(
+        viewModel = viewModel(factory = factory { SettingsViewModel(container.backup, container.backupImport) }),
+        notifications = notificationsNotice(container),
+        onAbout = onAbout,
+    )
 }
 
 @Composable

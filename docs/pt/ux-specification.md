@@ -181,7 +181,7 @@ Título: «Ainda não tens lembretes»
 
 Texto: «Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde.»
 
-Ação principal: «Criar lembrete»
+Sem dados, este é também o primeiro arranque (SCR-014): o ecrã acrescenta `welcome_title` e a ação principal é `save_first`.
 
 **Estado sem resultados de filtro:**
 
@@ -588,6 +588,8 @@ Os valores de tema usam `theme_system`, `theme_light` e `theme_dark`; os valores
 
 As integrações Spotify e Google Drive devem ser apresentadas como funcionalidades opcionais, não como requisitos para o funcionamento básico.
 
+**Na versão atual:** o estado das notificações é ativadas ou desativadas, com `open_settings`; depois, exportar, importar, `data_local`, a versão e o Sobre. `notification_status_unset`, `last_backup`/`backup_empty`, a hora predefinida, o tema e o formato de data aguardam o módulo `preferences`; não há integrações para mostrar.
+
 ### SCR-012 — Exportar dados
 
 **Objetivo:** permitir ao utilizador criar um backup que possa guardar num serviço à sua escolha.
@@ -643,6 +645,8 @@ Se o ficheiro for inválido ou incompatível, a aplicação preserva a base de d
 Não exigir uma conta, uma ligação Spotify ou uma configuração de backup para começar.
 
 O utilizador deve conseguir criar o primeiro lembrete sem completar um tutorial obrigatório.
+
+As boas-vindas são o que a lista de lembretes mostra enquanto não há dados: depois de instalar, depois de apagar os dados locais (SCR-015) e depois de eliminar o último lembrete. Não se guarda nada para distinguir estes casos. Mostra `welcome_title`, `empty_title`, `empty_body` (o mesmo texto de `welcome_body`) e `save_first`, com a navegação inferior, para que as Definições e a importação fiquem ao alcance.
 
 ### SCR-015 — Recuperação de dados
 

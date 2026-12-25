@@ -36,6 +36,23 @@ internal class BackupImport(
             is ReadResult.Success -> replace(read.document)
         }
 
+    /** Why [source] would be refused, without touching the data; asked before the user confirms. */
+    fun check(source: FileLocation): ImportError? =
+        when (val read = read(source)) {
+            is ReadResult.Failure -> {
+                read.error
+            }
+
+            is ReadResult.Success -> {
+                (
+                    BackupValidator.validate(
+                        read.document,
+                        clock,
+                    ) as? ValidationResult.Invalid
+                )?.error
+            }
+        }
+
     private fun read(source: FileLocation): ReadResult =
         when (val outcome = fileGateway.read(source, Backup.MAX_DOCUMENT_BYTES)) {
             ReadOutcome.Failed -> ReadResult.Failure(ImportError.IO_ERROR)

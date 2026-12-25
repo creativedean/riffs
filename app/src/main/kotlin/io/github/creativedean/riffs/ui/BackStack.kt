@@ -2,11 +2,15 @@
 
 package io.github.creativedean.riffs.ui
 
-/** The screens of the 0.2.0 and 0.3.0 flows. A reminder is always named by its item id. */
+/** The screens of the application. A reminder is always named by its item id. */
 internal sealed interface Destination {
     data object Reminders : Destination
 
     data object Create : Destination
+
+    data object Settings : Destination
+
+    data object About : Destination
 
     data class Detail(
         val itemId: String,
@@ -27,7 +31,7 @@ internal sealed interface Destination {
                 is Detail -> itemId
                 is Edit -> itemId
                 is Postpone -> itemId
-                Reminders, Create -> null
+                Reminders, Create, Settings, About -> null
             }
 }
 
@@ -59,6 +63,8 @@ internal data class BackStack(
             when (entry) {
                 Destination.Reminders -> null
                 Destination.Create -> CREATE
+                Destination.Settings -> SETTINGS
+                Destination.About -> ABOUT
                 is Destination.Detail -> "$DETAIL${entry.itemId}"
                 is Destination.Edit -> "$EDIT${entry.itemId}"
                 is Destination.Postpone -> "$POSTPONE${entry.itemId}"
@@ -67,6 +73,8 @@ internal data class BackStack(
 
     companion object {
         private const val CREATE = "create"
+        private const val SETTINGS = "settings"
+        private const val ABOUT = "about"
         private const val DETAIL = "detail:"
         private const val EDIT = "edit:"
         private const val POSTPONE = "postpone:"
@@ -88,6 +96,8 @@ internal data class BackStack(
         private fun String.toDestination(): Destination? =
             when {
                 this == CREATE -> Destination.Create
+                this == SETTINGS -> Destination.Settings
+                this == ABOUT -> Destination.About
                 startsWith(DETAIL) -> Destination.Detail(removePrefix(DETAIL))
                 startsWith(EDIT) -> Destination.Edit(removePrefix(EDIT))
                 startsWith(POSTPONE) -> Destination.Postpone(removePrefix(POSTPONE))

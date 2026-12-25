@@ -4,6 +4,46 @@
     <string name="empty_title">Ainda não tens lembretes</string>
     <string name="empty_body">Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde.</string>
     <string name="create">Criar lembrete</string>
+    <!-- First launch (SCR-014). Keys and text follow docs/ui-copy.md. -->
+    <string name="welcome_title">Bem-vindo ao Riffs</string>
+    <string name="save_first">Guardar a primeira música</string>
+
+    <!-- Navigation, settings (SCR-011) and about (SCR-017). Keys and text follow docs/ui-copy.md. -->
+    <string name="nav_reminders">Lembretes</string>
+    <string name="nav_settings">Definições</string>
+    <string name="action_back">Voltar</string>
+    <string name="settings_notifications">Notificações</string>
+    <string name="notification_status_on">Ativadas</string>
+    <string name="notification_status_off">Desativadas</string>
+    <string name="notification_approx">A notificação pode chegar por volta da hora indicada.</string>
+    <string name="notification_lock_note">No ecrã bloqueado, a notificação mostra apenas o texto público.</string>
+    <string name="settings_data_backup">Dados e backup</string>
+    <string name="data_local">Os teus dados ficam guardados neste dispositivo.</string>
+    <string name="export_data">Exportar dados</string>
+    <string name="backup_warning">O ficheiro exportado contém os teus dados e não está encriptado. Guarda-o num local seguro.</string>
+    <string name="export_local_only">O ficheiro fica apenas no destino que escolheres.</string>
+    <string name="export_preparing">A preparar o ficheiro…</string>
+    <string name="export_no_data">Ainda não tens lembretes para exportar.</string>
+    <string name="export_success">O ficheiro foi guardado no destino que escolheste.</string>
+    <string name="export_cancelled">Exportação cancelada. Nada foi guardado.</string>
+    <string name="export_too_large">Os dados são demasiado grandes para um único ficheiro de backup. Não foi criado nenhum ficheiro.</string>
+    <string name="export_error">Não foi possível exportar os teus dados. Tenta novamente.</string>
+    <string name="export_partial_warning">A exportação falhou e pode ter ficado um ficheiro incompleto no destino. Verifica e elimina-o.</string>
+    <string name="import_data">Importar dados</string>
+    <string name="import_summary">Vais substituir os dados atuais e as preferências pelos do backup.</string>
+    <string name="import_confirm">Substituir dados</string>
+    <string name="import_success">Dados importados.</string>
+    <string name="import_error">Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados.</string>
+    <string name="import_too_large">O ficheiro é demasiado grande para ser importado. Os teus dados atuais não foram alterados.</string>
+    <string name="import_reschedule_error">Os dados foram importados, mas não foi possível reagendar as notificações. Tenta novamente.</string>
+    <string name="settings_app">Aplicação</string>
+    <string name="label_version">Versão</string>
+    <string name="label_about">Informação sobre o produto e sobre os dados locais</string>
+    <string name="about_title">Sobre o Riffs</string>
+    <string name="about_1">O Riffs guarda links de músicas, álbuns e playlists e faz-os voltar na data que escolheres.</string>
+    <string name="about_2">Funciona sem Internet e sem conta. Os teus dados ficam neste dispositivo e podes exportá-los quando quiseres.</string>
+    <string name="about_3">O Riffs não reproduz música nem é uma rede social: só te lembra de voltar.</string>
+
     <string name="overdue">Em atraso</string>
     <string name="today">Hoje</string>
     <string name="tomorrow">Amanhã</string>

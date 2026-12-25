@@ -156,7 +156,7 @@ The channel identifier is `reminders`, with default importance and private visib
 ### `backup`
 
 - **Purpose:** export and import the JSON backup.
-- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; the file picker lives in the UI adapter and passes the chosen URI.
+- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`, plus `readiness()` and `check(source)`, which answer whether each would be refused without writing anything; the file picker lives in the UI adapter and passes the chosen URI.
 - **Owns:** the JSON codec and the schema version.
 - **Depends on:** `items`, `reminders`, `preferences`, `schedule`, `database`, `FileGateway`.
 - **Hides:** validation, referential integrity, atomic replacement and schema compatibility.
@@ -183,7 +183,7 @@ The channel identifier is `reminders`, with default importance and private visib
 - **Hides:** layout, accessibility semantics, texts and navigation.
 - **Time and failures:** state that depends on the time of day (overdue, today, tomorrow, postponed) is derived from the injected `Clock` and re-derived on a minute tick, not only when the stored data changes. A save that fails with anything but cancellation ends in the storage-error state, never in a stuck `saving`.
 
-The navigation is an immutable `BackStack` of `Destination`s (list, create, detail, edit) whose bottom is always the list. `RiffsApp` hosts it: it is saved across a process restart, Back pops it, a created reminder replaces the form with its detail and a deleted one removes every screen of it. `ScreenStores` gives each screen on the stack its own `ViewModelStore`, so a screen keeps its state while another is above it and a new screen never inherits a form the user left. The screens report what the user did; only `RiffsApp` knows where to go.
+The navigation is an immutable `BackStack` of `Destination`s (list, create, detail, edit, postpone, settings, about) whose bottom is always the list. A bottom navigation bar switches between the list and Settings and shows on those two only. `RiffsApp` hosts it: it is saved across a process restart, Back pops it, a created reminder replaces the form with its detail and a deleted one removes every screen of it. `ScreenStores` gives each screen on the stack its own `ViewModelStore`, so a screen keeps its state while another is above it and a new screen never inherits a form the user left. The screens report what the user did; only `RiffsApp` knows where to go.
 
 ## Seams
 

@@ -51,15 +51,16 @@ internal fun RemindersContent(
 ) {
     when (uiState) {
         RemindersUiState.Loading -> {
-            Message(R.string.opening_data, null, null, {}, modifier)
+            Message(MessageTexts(R.string.opening_data), {}, modifier)
         }
 
+        // With no data this is the first launch (SCR-014), also after the data was deleted.
         RemindersUiState.Empty -> {
-            Message(R.string.empty_title, R.string.empty_body, R.string.create, actions.onCreate, modifier)
+            Message(FIRST_LAUNCH, actions.onCreate, modifier)
         }
 
         RemindersUiState.Error -> {
-            Message(R.string.list_error, null, R.string.retry, actions.onRetry, modifier)
+            Message(MessageTexts(R.string.list_error, action = R.string.retry), actions.onRetry, modifier)
         }
 
         is RemindersUiState.Content -> {
@@ -68,11 +69,19 @@ internal fun RemindersContent(
     }
 }
 
+private class MessageTexts(
+    @StringRes val title: Int,
+    @StringRes val body: Int? = null,
+    @StringRes val action: Int? = null,
+    @StringRes val heading: Int? = null,
+)
+
+private val FIRST_LAUNCH =
+    MessageTexts(R.string.empty_title, R.string.empty_body, R.string.save_first, R.string.welcome_title)
+
 @Composable
 private fun Message(
-    @StringRes title: Int,
-    @StringRes body: Int?,
-    @StringRes action: Int?,
+    texts: MessageTexts,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,9 +90,10 @@ private fun Message(
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
-        body?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-        action?.let { Button(onClick = onAction) { Text(stringResource(it)) } }
+        texts.heading?.let { Text(stringResource(it), style = MaterialTheme.typography.headlineMedium) }
+        Text(stringResource(texts.title), style = MaterialTheme.typography.titleLarge)
+        texts.body?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        texts.action?.let { Button(onClick = onAction) { Text(stringResource(it)) } }
     }
 }
 

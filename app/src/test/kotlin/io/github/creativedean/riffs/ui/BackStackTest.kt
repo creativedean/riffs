@@ -62,6 +62,8 @@ class BackStackTest {
                 ).push(Destination.Edit("a"))
                 .push(Destination.Postpone("a"))
                 .push(Destination.Create)
+                .push(Destination.Settings)
+                .push(Destination.About)
 
         assertThat(BackStack.restore(stack.save())).isEqualTo(stack)
     }

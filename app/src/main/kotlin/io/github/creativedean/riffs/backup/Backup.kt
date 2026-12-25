@@ -34,13 +34,39 @@ internal class Backup(
 
     suspend fun export(destination: FileLocation): ExportResult {
         val document = readSnapshot(clock.instant())
-        val bytes = BackupCodec.encode(document).toByteArray(Charsets.UTF_8)
+        val bytes = encode(document)
+        return refusal(document, bytes) ?: write(destination, bytes)
+    }
+
+    /** Asked before the user picks a destination, so no file is created for data that cannot be exported. */
+    suspend fun readiness(): ExportReadiness {
+        val document = readSnapshot(clock.instant())
         return when {
-            bytes.size > maxDocumentBytes -> ExportResult.TooLarge
-            !isValid(document) -> ExportResult.Failure(partialFileMayRemain = false)
-            else -> write(destination, bytes)
+            document.items.isEmpty() -> {
+                ExportReadiness.NO_DATA
+            }
+
+            else -> {
+                when (refusal(document, encode(document))) {
+                    null -> ExportReadiness.READY
+                    ExportResult.TooLarge -> ExportReadiness.TOO_LARGE
+                    else -> ExportReadiness.INVALID
+                }
+            }
         }
     }
+
+    private fun encode(document: BackupDocument): ByteArray = BackupCodec.encode(document).toByteArray(Charsets.UTF_8)
+
+    private fun refusal(
+        document: BackupDocument,
+        bytes: ByteArray,
+    ): ExportResult? =
+        when {
+            bytes.size > maxDocumentBytes -> ExportResult.TooLarge
+            !isValid(document) -> ExportResult.Failure(partialFileMayRemain = false)
+            else -> null
+        }
 
     /**
      * Reads every table in one Room transaction, so the exported set is one consistent snapshot and
@@ -96,6 +122,8 @@ internal class Backup(
         private val FILE_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm")
     }
 }
+
+internal enum class ExportReadiness { READY, NO_DATA, TOO_LARGE, INVALID }
 
 internal sealed interface ExportResult {
     data object Success : ExportResult
