@@ -3,8 +3,9 @@
 package io.github.creativedean.riffs.ui.recovery
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,16 +39,19 @@ internal fun DataRecoveryGate(
                 },
         )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val database by application.localData.instance.collectAsStateWithLifecycle()
+    // The same store RiffsApp takes its screens from: both ask the activity for it by type.
     val screens: ScreenStores = viewModel()
     LifecycleResumeEffect(viewModel) {
         viewModel.recheck()
         onPauseOrDispose {}
     }
     if (state == DataRecoveryUiState.Ready) {
-        content(application.container)
+        // Before the content composes, so no screen reads an instance that was closed.
+        val container = remember(database) { screens.over(application.container) }
+        // What was saved on screen before a deletion is dropped, as on first launch (D-027).
+        key(application.localData.deletions) { content(container) }
     } else {
-        // The screens held the closed database; the next ones start from nothing, as on first launch.
-        LaunchedEffect(Unit) { screens.reconcile(emptyList()) }
         DataRecoveryScreen(
             state = state,
             actions =

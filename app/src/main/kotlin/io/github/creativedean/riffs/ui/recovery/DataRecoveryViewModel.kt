@@ -24,6 +24,8 @@ internal class DataRecoveryViewModel(
 
     init {
         attempt { data.open() }
+        // The other activity may replace the instance while this screen stays on.
+        viewModelScope.launch { data.instance.collect { recheck() } }
         viewModelScope.launch {
             data.damaged.collect { damaged ->
                 if (damaged && state.value !is DataRecoveryUiState.Damaged) {
@@ -33,7 +35,7 @@ internal class DataRecoveryViewModel(
         }
     }
 
-    /** The screen is shown again and the other activity may have recovered the data meanwhile. */
+    /** The other activity may have recovered the data meanwhile. */
     fun recheck() {
         if (state.value !is DataRecoveryUiState.Damaged) return
         viewModelScope.launch {

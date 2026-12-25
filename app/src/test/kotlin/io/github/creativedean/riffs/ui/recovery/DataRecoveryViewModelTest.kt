@@ -13,6 +13,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -189,37 +191,69 @@ class DataRecoveryViewModelTest {
     }
 
     @Test
-    fun confirming_while_the_recheck_is_still_running_removes_nothing() {
+    fun confirming_before_the_screen_has_caught_up_with_a_recovery_removes_nothing() {
         val behind = damagedViewModel()
         behind.requestDelete()
-        recoverOnAnotherScreenAndSave()
+        val other = viewModel()
+        other.requestDelete()
+        val unreadable = data.database
 
         io.hold()
-        behind.recheck()
+        other.confirmDelete()
+        while (data.database === unreadable) io.runNext()
+        val recovered = data.database
         behind.confirmDelete()
         io.release()
 
-        assertThat(savedUrls()).containsExactly(URL)
+        assertThat(data.database).isSameInstanceAs(recovered)
         assertThat(behind.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
         assertThat(deletions).isEqualTo(1)
+    }
+
+    @Test
+    fun retry_on_a_screen_left_behind_does_not_close_what_another_screen_recovered() {
+        val behind = damagedViewModel()
+        val other = viewModel()
+        file.delete()
+        other.retry()
+        val recovered = data.database
+
+        behind.retry()
+
+        runBlocking { recovered.itemDao().insert(item()) }
+        assertThat(savedUrls()).containsExactly(URL)
+    }
+
+    @Test
+    fun a_screen_in_recovery_is_ready_as_soon_as_another_recovers_the_data() {
+        val behind = damagedViewModel()
+
+        recoverOnAnotherScreenAndSave()
+
+        assertThat(behind.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
+    }
+
+    @Test
+    fun opening_waits_while_the_instance_is_being_replaced() {
+        val viewModel = damagedViewModel()
+        io.hold()
+        viewModel.retry()
+
+        MainScope().launch { data.open() }
+
+        assertThat(io.pending).isEqualTo(1)
+        io.release()
     }
 
     private fun recoverOnAnotherScreenAndSave() {
         val other = viewModel()
         other.requestDelete()
         other.confirmDelete()
-        runBlocking {
-            data.database.itemDao().insert(
-                ItemEntity(
-                    "00000000-0000-4000-8000-000000000001",
-                    URL,
-                    ItemStatus.ACTIVE,
-                    Instant.EPOCH,
-                    Instant.EPOCH,
-                ),
-            )
-        }
+        runBlocking { data.database.itemDao().insert(item()) }
     }
+
+    private fun item() =
+        ItemEntity("00000000-0000-4000-8000-000000000001", URL, ItemStatus.ACTIVE, Instant.EPOCH, Instant.EPOCH)
 
     private fun savedUrls(): List<String> =
         runBlocking {
@@ -251,6 +285,10 @@ class DataRecoveryViewModelTest {
         ) {
             if (held) waiting.add(block) else block.run()
         }
+
+        val pending: Int get() = waiting.size
+
+        fun runNext() = waiting.removeFirst().run()
 
         fun hold() {
             held = true

@@ -55,6 +55,16 @@ class LocalDataTest {
     }
 
     @Test
+    fun retry_leaves_a_database_that_can_be_read_in_place() {
+        createFileWithOneItem()
+        val instance = data.database
+
+        assertThat(runBlocking { data.reopen() }).isTrue()
+
+        assertThat(data.database).isSameInstanceAs(instance)
+    }
+
+    @Test
     fun a_query_that_finds_a_corrupt_page_reports_the_damage_and_keeps_the_file() {
         createFileWithOneItem()
         corruptTheItemsPage()

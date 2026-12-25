@@ -18,9 +18,14 @@ internal class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val riffs = application as RiffsApplication
         val openItemId = openItemIdOf(intent)
+        val deletionsAtLaunch = riffs.localData.deletions
         setContent {
             MaterialTheme {
-                DataRecoveryGate(riffs) { container -> RiffsApp(container, openItemId = openItemId) }
+                DataRecoveryGate(riffs) { container ->
+                    // A notification from before a deletion names a reminder that is gone.
+                    val stillThere = riffs.localData.deletions == deletionsAtLaunch
+                    RiffsApp(container, openItemId = openItemId.takeIf { stillThere })
+                }
             }
         }
     }

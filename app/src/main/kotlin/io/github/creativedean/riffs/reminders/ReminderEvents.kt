@@ -38,6 +38,8 @@ internal class ReminderEvents(
      * need rebuilding.
      */
     suspend fun reinterpretInCurrentZone(): List<String> {
+        // These two writes run without a screen: a file reported as damaged waits for the user (FR-BKP-007).
+        if (database.damaged.value) return emptyList()
         database.reminderDao().updateZone(clock.zone)
         val itemIds = database.reminderDao().readAll().map { it.itemId }
         itemIds.forEach { advance(it) }
@@ -53,8 +55,9 @@ internal class ReminderEvents(
     suspend fun onAlarm(
         itemId: String,
         occurrenceLocal: LocalDateTime,
-    ): AgendaEntry? =
-        database.guardedTransaction {
+    ): AgendaEntry? {
+        if (database.damaged.value) return null
+        return database.guardedTransaction {
             val before = database.reminderDao().find(itemId)?.effectiveLocal
             advance(itemId)
             database
@@ -63,6 +66,7 @@ internal class ReminderEvents(
                 ?.takeIf { it.status == ItemStatus.ACTIVE }
                 ?.takeIf { occurrenceLocal == before || occurrenceLocal == it.effectiveLocal }
         }
+    }
 
     /**
      * Moves a recurring reminder to the latest regular date reached without user action
