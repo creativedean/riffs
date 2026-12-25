@@ -30,21 +30,6 @@ internal class RecurrenceRules(
         require(rule == null || isValid(rule)) { "Unsupported recurrence interval" }
     }
 
-    /** The first regular occurrence that is still ahead of [now], in [zone] wall-clock time. */
-    fun nextAfter(
-        rule: RecurrenceRuleEntity,
-        now: Instant,
-        zone: ZoneId,
-    ): LocalDateTime {
-        val series = RecurrenceRule(rule.frequency, rule.interval, rule.anchorLocalDate, rule.anchorLocalTime)
-        var next = recurrence.next(series, LocalDateTime.ofInstant(now, zone), zone).getOrThrow()
-        // In the repeated autumn hour a later local time can be an instant that has already gone by.
-        while (!next.atZone(zone).toInstant().isAfter(now)) {
-            next = recurrence.next(series, next, zone).getOrThrow()
-        }
-        return next
-    }
-
     suspend fun create(
         rule: RecurrenceRule,
         now: Instant,
@@ -129,6 +114,30 @@ internal class RecurrenceRules(
         if (rules.isNotEmpty()) database.recurrenceRuleDao().insertAll(rules)
     }
 }
+
+/** The first regular occurrence that is still ahead of [now], in [zone] wall-clock time. */
+internal fun Recurrence.firstAhead(
+    rule: RecurrenceRuleEntity,
+    now: Instant,
+    zone: ZoneId,
+): LocalDateTime {
+    val series = rule.toSeries()
+    var next = next(series, LocalDateTime.ofInstant(now, zone), zone).getOrThrow()
+    // In the repeated autumn hour a later local time can be an instant that has already gone by.
+    while (!next.atZone(zone).toInstant().isAfter(now)) {
+        next = next(series, next, zone).getOrThrow()
+    }
+    return next
+}
+
+/** The latest regular occurrence already reached at [now]; null while the first one is still ahead. */
+internal fun Recurrence.lastReached(
+    rule: RecurrenceRuleEntity,
+    now: Instant,
+    zone: ZoneId,
+): LocalDateTime? = regularAt(rule.toSeries(), firstAhead(rule, now, zone).minusNanos(1), zone)
+
+private fun RecurrenceRuleEntity.toSeries() = RecurrenceRule(frequency, interval, anchorLocalDate, anchorLocalTime)
 
 private fun RecurrenceRuleEntity.with(
     rule: RecurrenceRule,

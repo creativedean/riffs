@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.reminders
 
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.recurrence.Recurrence
 import java.time.Clock
 
 /** Completes occurrences for [Reminders]; the reminder and the item change in one transaction. */
@@ -13,6 +14,8 @@ internal class OccurrenceCompletion(
     private val rules: RecurrenceRules,
     private val clock: Clock,
 ) {
+    private val recurrence = Recurrence()
+
     suspend fun complete(itemId: String): Boolean =
         database.guardedTransaction {
             val current = database.reminderDao().find(itemId)
@@ -20,7 +23,7 @@ internal class OccurrenceCompletion(
                 false
             } else {
                 val now = clock.instant()
-                val next = rules.find(itemId)?.let { rules.nextAfter(it, now, clock.zone) }
+                val next = rules.find(itemId)?.let { recurrence.firstAhead(it, now, clock.zone) }
                 database.reminderDao().update(
                     current.copy(
                         effectiveLocal = next,

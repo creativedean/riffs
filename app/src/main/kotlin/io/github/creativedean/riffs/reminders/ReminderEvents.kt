@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.reminders
 
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.Recurrence
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -12,41 +13,92 @@ internal class ReminderEvents(
     private val database: RiffsDatabase,
     private val clock: Clock,
 ) {
+    private val recurrence = Recurrence()
+
     /**
-     * The earliest future local date at which an alarm must fire for [itemId], or null when there is
-     * none: a completed or unknown item, or a date that has already been reached. It never returns a
-     * date in the past, so a caller cannot reschedule in a loop (docs/ARCHITECTURE.md, `reminders`).
+     * The earliest future local date at which an alarm must fire for [itemId]: the effective date or
+     * the next regular one. Null when there is none: a completed or unknown item, or a one-off date
+     * already reached. It never returns a date in the past, so a caller cannot reschedule in a loop.
      * The comparison is between instants, so a time skipped in spring is still ahead until the moment
      * it moves to, and one repeated in autumn counts only the first time (FR-NOT-007).
      */
-    suspend fun nextEvent(itemId: String): LocalDateTime? =
-        database
-            .reminderDao()
-            .findEntry(itemId)
-            ?.takeIf { it.status == ItemStatus.ACTIVE }
-            ?.effectiveLocal
-            ?.takeIf { it.atZone(clock.zone).toInstant().isAfter(clock.instant()) }
-
-    /**
-     * Records the device zone as the zone of the last interpretation, keeping every local time
-     * (ADR 0007), and returns the items whose alarms may need rebuilding.
-     */
-    suspend fun reinterpretInCurrentZone(): List<String> {
-        database.reminderDao().updateZone(clock.zone)
-        return database.reminderDao().readAll().map { it.itemId }
+    suspend fun nextEvent(itemId: String): LocalDateTime? {
+        val entry = database.reminderDao().findEntry(itemId)?.takeIf { it.status == ItemStatus.ACTIVE }
+        val effective = entry?.effectiveLocal ?: return null
+        val now = clock.instant()
+        val regular = findRule(itemId)?.let { recurrence.firstAhead(it, now, clock.zone) }
+        return listOfNotNull(effective, regular)
+            .filter { it.atZone(clock.zone).toInstant().isAfter(now) }
+            .minByOrNull { it.atZone(clock.zone).toInstant() }
     }
 
     /**
-     * What an alarm that fired for [occurrenceLocal] must present: the entry while that key is still
-     * the effective one of an active item, null once the item was deleted, completed or moved, so a
-     * stale alarm presents nothing (FR-NOT-008).
+     * Records the device zone as the zone of the last interpretation, keeping every local time
+     * (ADR 0007), brings the recurring reminders up to date and returns the items whose alarms may
+     * need rebuilding.
+     */
+    suspend fun reinterpretInCurrentZone(): List<String> {
+        database.reminderDao().updateZone(clock.zone)
+        val itemIds = database.reminderDao().readAll().map { it.itemId }
+        itemIds.forEach { advance(it) }
+        return itemIds
+    }
+
+    /**
+     * What an alarm that fired for [occurrenceLocal] must present: the entry when that key is the
+     * effective one of an active item, before or after the reminder is brought up to date. So a
+     * regular date that has arrived is presented in place of a late postponement, and an alarm for
+     * a deleted, completed or moved item presents nothing (FR-NOT-008).
      */
     suspend fun onAlarm(
         itemId: String,
         occurrenceLocal: LocalDateTime,
     ): AgendaEntry? =
+        database.guardedTransaction {
+            val before = database.reminderDao().find(itemId)?.effectiveLocal
+            advance(itemId)
+            database
+                .reminderDao()
+                .findEntry(itemId)
+                ?.takeIf { it.status == ItemStatus.ACTIVE }
+                ?.takeIf { occurrenceLocal == before || occurrenceLocal == it.effectiveLocal }
+        }
+
+    /**
+     * Moves a recurring reminder to the latest regular date reached without user action
+     * (docs/data-model.md §4). A postponement made after that date arrived is kept.
+     */
+    private suspend fun advance(itemId: String) =
+        database.guardedTransaction {
+            val current = database.reminderDao().find(itemId)
+            val effective = current?.effectiveLocal
+            val rule = findRule(itemId)
+            if (effective != null && rule != null) {
+                val now = clock.instant()
+                val reached = recurrence.lastReached(rule, now, clock.zone)
+                if (reached != null && current.isReplacedBy(reached)) {
+                    database.reminderDao().update(
+                        current.copy(
+                            effectiveLocal = reached,
+                            zoneId = clock.zone,
+                            isPostponed = false,
+                            updatedAt = now,
+                        ),
+                    )
+                }
+            }
+        }
+
+    private fun ReminderEntity.isReplacedBy(reached: LocalDateTime): Boolean {
+        val effective = effectiveLocal ?: return false
+        val arrivedAfterPostponing = isPostponed && reached.atZone(clock.zone).toInstant() > updatedAt
+        return effective < reached || arrivedAfterPostponing
+    }
+
+    private suspend fun findRule(itemId: String): RecurrenceRuleEntity? =
         database
             .reminderDao()
-            .findEntry(itemId)
-            ?.takeIf { it.status == ItemStatus.ACTIVE && it.effectiveLocal == occurrenceLocal }
+            .find(itemId)
+            ?.ruleId
+            ?.let { database.recurrenceRuleDao().find(it) }
 }
