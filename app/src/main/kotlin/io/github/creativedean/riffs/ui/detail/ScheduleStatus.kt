@@ -13,9 +13,10 @@ internal interface ScheduleStatus {
     suspend fun retry(itemId: String): Boolean
 }
 
-/** The three platform-facing seams the detail drives: opening the link, deleting, and the alarm. */
+/** The seams the detail drives: opening the link, deleting, completing and the alarm. */
 internal class DetailPorts(
     val opener: ContentOpener,
     val deleter: ReminderDeleter,
+    val completer: ReminderCompleter,
     val schedule: ScheduleStatus,
 )

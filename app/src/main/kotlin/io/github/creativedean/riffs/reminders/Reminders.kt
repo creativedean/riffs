@@ -27,6 +27,7 @@ internal class Reminders(
     ids: IdGenerator,
 ) {
     internal val rules = RecurrenceRules(database, clock, ids)
+    internal val completion = OccurrenceCompletion(database, items, rules, clock)
 
     suspend fun createWithItem(
         url: String,

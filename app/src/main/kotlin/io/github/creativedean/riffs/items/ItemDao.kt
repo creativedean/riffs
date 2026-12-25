@@ -32,6 +32,13 @@ internal interface ItemDao {
         updatedAt: Instant,
     ): Int
 
+    @Query("UPDATE items SET status = :status, updatedAt = :updatedAt WHERE id = :itemId")
+    suspend fun updateStatus(
+        itemId: String,
+        status: ItemStatus,
+        updatedAt: Instant,
+    ): Int
+
     @Query("DELETE FROM items WHERE id = :itemId")
     suspend fun delete(itemId: String): Int
 

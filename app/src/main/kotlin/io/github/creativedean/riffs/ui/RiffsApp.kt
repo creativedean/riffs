@@ -196,7 +196,13 @@ private fun detailViewModel(
 ) = ReminderDetailViewModel(
     savedStateHandle = arguments,
     observeDetail = container.reminders::observeDetail,
-    ports = DetailPorts(container.contentOpener, { container.delete(it) }, container.scheduleStatus),
+    ports =
+        DetailPorts(
+            opener = container.contentOpener,
+            deleter = { container.delete(it) },
+            completer = { container.complete(it) },
+            schedule = container.scheduleStatus,
+        ),
     clock = container.clock,
 )
 

@@ -18,6 +18,7 @@ import io.github.creativedean.riffs.notification.Notifier
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEvents
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.complete
 import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.Alarms
 import io.github.creativedean.riffs.schedule.AndroidAlarmScheduler
@@ -67,6 +68,18 @@ internal class AppContainer(
     /** Deletes the item, then drops its alarm and its notification so neither outlives it (FR-MGT-005). */
     suspend fun delete(itemId: String): Boolean =
         reminders.delete(itemId).also { deleted -> if (deleted) alarms.cancel(itemId) }
+
+    /**
+     * Completes the current occurrence, then drops its alarm and notification and places the alarm of
+     * the next one, if there is one (FR-OCC-002).
+     */
+    suspend fun complete(itemId: String): Boolean =
+        reminders.complete(itemId).also { completed ->
+            if (completed) {
+                alarms.cancel(itemId)
+                alarms.sync(itemId)
+            }
+        }
 
     companion object {
         private const val DEFAULT_HOUR = 9

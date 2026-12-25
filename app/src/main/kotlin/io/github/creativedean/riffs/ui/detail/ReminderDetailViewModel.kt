@@ -43,6 +43,7 @@ internal class ReminderDetailViewModel(
     private val failedUrl = MutableStateFlow<String?>(null)
     private val deletion = MutableStateFlow(DeletionState.IDLE)
     private val restored = MutableStateFlow(false)
+    private val completion = MutableStateFlow(CompletionState.IDLE)
     private val itemId: String = checkNotNull(savedStateHandle[ITEM_ID_ARGUMENT])
 
     val uiState: StateFlow<ReminderDetailUiState> =
@@ -51,13 +52,15 @@ internal class ReminderDetailViewModel(
             failedUrl,
             deletion,
             scheduleState(),
-        ) { state, failedUrl, deletion, scheduleState ->
+            completion,
+        ) { state, failedUrl, deletion, scheduleState, completion ->
             if (state is ReminderDetailUiState.Content) {
                 ReminderDetailUiState.Content(
                     state.detail.copy(
                         openFailed = failedUrl == state.detail.url,
                         deletion = deletion,
                         schedule = scheduleState,
+                        completion = completion,
                     ),
                 )
             } else {
@@ -88,6 +91,28 @@ internal class ReminderDetailViewModel(
     fun openContent() {
         val url = (uiState.value as? ReminderDetailUiState.Content)?.detail?.url ?: return
         failedUrl.value = url.takeIf { ports.opener.open(url) == OpenOutcome.FAILED }
+    }
+
+    /** Completes the current occurrence; ignored while a completion is already running. */
+    fun complete() {
+        val itemId = (uiState.value as? ReminderDetailUiState.Content)?.detail?.itemId ?: return
+        if (completion.value == CompletionState.COMPLETING) return
+        completion.value = CompletionState.COMPLETING
+        viewModelScope.launch {
+            completion.value =
+                try {
+                    if (ports.completer.complete(itemId)) CompletionState.DONE else CompletionState.IDLE
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    CompletionState.FAILED
+                }
+        }
+    }
+
+    /** Forgets the outcome of the last completion, when the user moves on to another action. */
+    fun dismissCompletion() {
+        completion.value = CompletionState.IDLE
     }
 
     /** Opens the confirmation; nothing is deleted until [confirmDelete]. */

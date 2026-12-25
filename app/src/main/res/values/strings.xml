@@ -59,6 +59,9 @@
     <string name="label_next_occurrence">Próxima ocorrência</string>
     <string name="label_recurrence">Repetição</string>
     <string name="label_state">Estado</string>
+    <string name="complete">Concluir</string>
+    <string name="complete_success">Ocorrência concluída.</string>
+    <string name="complete_error">Não foi possível concluir a ocorrência. O lembrete mantém-se. Tenta novamente.</string>
     <string name="last_completed">Última conclusão</string>
     <string name="state_pending">Pendente</string>
     <string name="state_overdue">Em atraso</string>

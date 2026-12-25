@@ -11,8 +11,10 @@ import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.backup.ImportResult
 import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
+import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.notification.RecordingNotifier
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.InMemoryScheduler
 import io.github.creativedean.riffs.schedule.ScheduleFailure
@@ -67,6 +69,38 @@ class AppContainerTest {
 
             assertThat(scheduler.alarms).isEmpty()
             assertThat(notifier.dismissed).containsExactly(ITEM_ID).inOrder()
+        }
+
+    @Test
+    fun completing_a_one_off_reminder_drops_its_alarm_and_its_notification(): Unit =
+        runBlocking {
+            container.createReminder.create(
+                "https://open.spotify.com/track/1",
+                LocalDate.parse("2026-11-20"),
+                LocalTime.parse("18:30"),
+            )
+
+            assertThat(container.complete(ITEM_ID)).isTrue()
+
+            assertThat(scheduler.alarms).isEmpty()
+            assertThat(notifier.dismissed).containsExactly(ITEM_ID)
+        }
+
+    @Test
+    fun completing_a_repeating_reminder_places_the_alarm_of_the_next_occurrence(): Unit =
+        runBlocking {
+            container.createReminder.create(
+                "https://open.spotify.com/track/1",
+                LocalDate.parse("2026-11-20"),
+                LocalTime.parse("18:30"),
+                FormChoices(repeat = RecurrenceChoice.DAILY),
+            )
+            container.postponeReminder.postpone(ITEM_ID, LocalDate.parse("2026-11-25"), LocalTime.parse("10:00"))
+
+            container.complete(ITEM_ID)
+
+            assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-20T18:30"))
+            assertThat(notifier.dismissed).containsExactly(ITEM_ID)
         }
 
     @Test
