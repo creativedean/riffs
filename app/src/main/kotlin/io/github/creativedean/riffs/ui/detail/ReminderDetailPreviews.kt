@@ -92,7 +92,7 @@ private fun PreviewContent(
 ) {
     ReminderDetailContent(
         state,
-        ReminderDetailActions({}, {}, {}, {}, {}, DeleteActions({}, {}, {})),
+        ReminderDetailActions({}, {}, {}, {}, OccurrenceActions({}, {}), DeleteActions({}, {}, {})),
         postponedNotice = postponedNotice,
     )
 }

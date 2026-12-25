@@ -35,6 +35,16 @@ internal enum class DeletionState {
     FAILED,
 }
 
+/** Where "Complete" stands; the dates shown always come from the stored reminder. */
+internal enum class CompletionState {
+    IDLE,
+    COMPLETING,
+    DONE,
+
+    /** The write failed; the item and the occurrence are untouched. */
+    FAILED,
+}
+
 /** What the detail says about the item's alarm (SCR-005, FR-NOT-001). */
 internal enum class ScheduleState {
     OK,
@@ -65,4 +75,5 @@ internal data class ReminderDetailUi(
     val deletion: DeletionState,
     val schedule: ScheduleState,
     val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
+    val completion: CompletionState = CompletionState.IDLE,
 )

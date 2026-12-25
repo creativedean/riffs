@@ -9,6 +9,8 @@ import io.github.creativedean.riffs.recurrence.Recurrence
 import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Writes and reads the `recurrence_rules` table for [Reminders]. Every multi-row operation runs
@@ -26,6 +28,21 @@ internal class RecurrenceRules(
     /** The forms can only build supported rules, so any other one is a programming error. */
     fun requireSupported(rule: RecurrenceRule?) {
         require(rule == null || isValid(rule)) { "Unsupported recurrence interval" }
+    }
+
+    /** The first regular occurrence that is still ahead of [now], in [zone] wall-clock time. */
+    fun nextAfter(
+        rule: RecurrenceRuleEntity,
+        now: Instant,
+        zone: ZoneId,
+    ): LocalDateTime {
+        val series = RecurrenceRule(rule.frequency, rule.interval, rule.anchorLocalDate, rule.anchorLocalTime)
+        var next = recurrence.next(series, LocalDateTime.ofInstant(now, zone), zone).getOrThrow()
+        // In the repeated autumn hour a later local time can be an instant that has already gone by.
+        while (!next.atZone(zone).toInstant().isAfter(now)) {
+            next = recurrence.next(series, next, zone).getOrThrow()
+        }
+        return next
     }
 
     suspend fun create(

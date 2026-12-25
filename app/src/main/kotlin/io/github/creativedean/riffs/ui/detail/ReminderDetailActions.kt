@@ -12,6 +12,13 @@ internal class DeleteActions(
     val onConfirm: () -> Unit,
 )
 
+/** What can be done with the current occurrence. */
+@Immutable
+internal class OccurrenceActions(
+    val onPostpone: () -> Unit,
+    val onComplete: () -> Unit,
+)
+
 /** What the detail can ask of its host; the user's intents only, the screen never changes data itself. */
 @Immutable
 internal class ReminderDetailActions(
@@ -19,7 +26,7 @@ internal class ReminderDetailActions(
     val onRetry: () -> Unit,
     val onRetrySchedule: () -> Unit,
     val onEdit: () -> Unit,
-    val onPostpone: () -> Unit,
+    val occurrence: OccurrenceActions,
     val delete: DeleteActions,
 )
 

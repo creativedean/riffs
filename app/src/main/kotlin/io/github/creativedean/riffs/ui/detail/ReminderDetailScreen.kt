@@ -60,8 +60,18 @@ internal fun ReminderDetailRoute(
                 onOpenContent = viewModel::openContent,
                 onRetry = viewModel::retry,
                 onRetrySchedule = viewModel::retrySchedule,
-                onEdit = navigation.onEdit,
-                onPostpone = navigation.onPostpone,
+                onEdit = {
+                    viewModel.dismissCompletion()
+                    navigation.onEdit()
+                },
+                occurrence =
+                    OccurrenceActions(
+                        onPostpone = {
+                            viewModel.dismissCompletion()
+                            navigation.onPostpone()
+                        },
+                        onComplete = viewModel::complete,
+                    ),
                 delete = DeleteActions(viewModel::requestDelete, viewModel::dismissDelete, viewModel::confirmDelete),
             )
         }
@@ -122,15 +132,7 @@ private fun Facts(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
-            // Fixed, so postponing never needs a scroll (ux-specification.md, SCR-005).
-            if (scheduled) {
-                OutlinedButton(
-                    onClick = actions.onPostpone,
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp),
-                ) {
-                    Text(stringResource(R.string.postpone))
-                }
-            }
+            if (scheduled) ActionBar(detail.completion, actions.occurrence)
         },
     ) { padding ->
         Column(
@@ -150,6 +152,7 @@ private fun Facts(
             }
             Fact(R.string.label_state, stateText(detail.state))
             if (postponedNotice) LiveMessage(R.string.postpone_success)
+            CompletionMessage(detail.completion)
             ScheduleNotice(detail.schedule, actions.onRetrySchedule)
             detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
             Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
@@ -262,11 +265,11 @@ private fun OpenContentRow(
 }
 
 /**
- * A message announced when it appears: `postpone_success` once after coming back from the postpone
- * screen, and `open_content_error` until the next attempt, with the reminder above untouched.
+ * A message announced when it appears, such as `postpone_success` once after coming back from the
+ * postpone screen or `open_content_error` until the next attempt, with the reminder above untouched.
  */
 @Composable
-private fun LiveMessage(
+internal fun LiveMessage(
     @StringRes message: Int,
     color: Color = Color.Unspecified,
 ) {

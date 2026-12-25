@@ -59,8 +59,20 @@ class ReminderDetailViewModelTest {
             true
         }
 
+    private val completed = mutableListOf<String>()
+    private var completeFailure: Throwable? = null
+    private var completeGate: CompletableDeferred<Unit>? = null
+
+    private val completer =
+        ReminderCompleter { itemId ->
+            completeGate?.await()
+            completeFailure?.let { throw it }
+            completed += itemId
+            true
+        }
+
     private val schedule = FakeScheduleStatus()
-    private val ports get() = DetailPorts(opener, deleter, schedule)
+    private val ports get() = DetailPorts(opener, deleter, completer, schedule)
 
     @Before
     fun setUp() {
@@ -445,6 +457,75 @@ class ReminderDetailViewModelTest {
 
             assertThat(deleted).isEmpty()
             assertThat(viewModel.uiState.value).isEqualTo(ReminderDetailUiState.Gone)
+        }
+
+    private fun ReminderDetailViewModel.completion() =
+        (uiState.value as ReminderDetailUiState.Content).detail.completion
+
+    @Test
+    fun completing_the_occurrence_confirms_it() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.complete()
+
+            assertThat(completed).containsExactly("a")
+            assertThat(viewModel.completion()).isEqualTo(CompletionState.DONE)
+        }
+
+    @Test
+    fun a_second_completion_while_one_is_running_is_ignored() =
+        runTest {
+            completeGate = CompletableDeferred()
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.complete()
+            viewModel.complete()
+            assertThat(viewModel.completion()).isEqualTo(CompletionState.COMPLETING)
+            completeGate?.complete(Unit)
+
+            assertThat(completed).containsExactly("a")
+        }
+
+    @Test
+    fun a_failed_completion_is_reported_and_can_be_tried_again() =
+        runTest {
+            completeFailure = IllegalStateException("disk full")
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.complete()
+            assertThat(viewModel.completion()).isEqualTo(CompletionState.FAILED)
+            completeFailure = null
+            viewModel.complete()
+
+            assertThat(viewModel.completion()).isEqualTo(CompletionState.DONE)
+        }
+
+    @Test
+    fun a_cancelled_completion_is_not_reported_as_a_failure() =
+        runTest {
+            completeFailure = CancellationException("scope closed")
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+
+            viewModel.complete()
+
+            assertThat(viewModel.completion()).isNotEqualTo(CompletionState.FAILED)
+        }
+
+    @Test
+    fun leaving_the_detail_forgets_the_completion_message() =
+        runTest {
+            val viewModel = viewModel(MutableStateFlow(detail()))
+            content(viewModel)
+            viewModel.complete()
+
+            viewModel.dismissCompletion()
+
+            assertThat(viewModel.completion()).isEqualTo(CompletionState.IDLE)
         }
 
     @Test

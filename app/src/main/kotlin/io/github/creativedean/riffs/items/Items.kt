@@ -33,6 +33,10 @@ internal class Items(
         url: String,
     ): Boolean = database.itemDao().updateUrl(itemId, url, clock.instant()) > 0
 
+    /** Closes a one-off item, the only domain path that writes the completed status. */
+    suspend fun complete(itemId: String): Boolean =
+        database.itemDao().updateStatus(itemId, ItemStatus.COMPLETED, clock.instant()) > 0
+
     suspend fun readLinks(): List<ItemLink> = database.itemDao().readLinks()
 
     suspend fun delete(itemId: String): Boolean = database.itemDao().delete(itemId) > 0

@@ -47,7 +47,11 @@ class ReminderDetailScreenTest {
                     onRetry = { calls += "retry" },
                     onRetrySchedule = { calls += "retry_schedule" },
                     onEdit = { calls += "edit" },
-                    onPostpone = { calls += "postpone" },
+                    occurrence =
+                        OccurrenceActions(
+                            onPostpone = { calls += "postpone" },
+                            onComplete = { calls += "complete" },
+                        ),
                     delete =
                         DeleteActions(
                             onRequest = { calls += "request_delete" },
@@ -148,6 +152,46 @@ class ReminderDetailScreenTest {
         show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.COMPLETED, effectiveLocal = null)))
 
         compose.onAllNodesWithText(text(R.string.postpone)).assertCountEquals(0)
+    }
+
+    @Test
+    fun the_complete_action_stays_on_screen_and_completes() {
+        show(ReminderDetailUiState.Content(detail.copy(title = "A very long title\n".repeat(80))))
+
+        compose.onNodeWithText(text(R.string.complete)).assertIsDisplayed().performClick()
+
+        assertThat(calls).containsExactly("complete")
+    }
+
+    @Test
+    fun a_completed_reminder_offers_no_complete_action() {
+        show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.COMPLETED, effectiveLocal = null)))
+
+        compose.onAllNodesWithText(text(R.string.complete)).assertCountEquals(0)
+    }
+
+    @Test
+    fun the_action_cannot_be_repeated_while_completing() {
+        show(ReminderDetailUiState.Content(detail.copy(completion = CompletionState.COMPLETING)))
+
+        compose.onNodeWithText(text(R.string.complete)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun a_completion_is_confirmed() {
+        show(ReminderDetailUiState.Content(detail.copy(completion = CompletionState.DONE)))
+
+        compose.onNodeWithText(text(R.string.complete_success)).assertExists()
+        compose.onNodeWithText(text(R.string.complete_error)).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_failed_completion_shows_its_message_and_keeps_the_reminder() {
+        show(ReminderDetailUiState.Content(detail.copy(completion = CompletionState.FAILED)))
+
+        compose.onNodeWithText(text(R.string.complete_error)).assertExists()
+        compose.onNodeWithText("20 Nov 2026, 18:30", substring = true).assertExists()
+        compose.onNodeWithText(text(R.string.complete)).assertIsEnabled()
     }
 
     @Test
