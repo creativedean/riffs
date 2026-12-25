@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui.detail
 
 import androidx.compose.runtime.Immutable
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import java.time.LocalDateTime
 
@@ -63,4 +64,5 @@ internal data class ReminderDetailUi(
     val openFailed: Boolean,
     val deletion: DeletionState,
     val schedule: ScheduleState,
+    val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
 )

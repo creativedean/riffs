@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.AgendaGroup
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +72,20 @@ class RemindersNoticeTest {
         compose.onNodeWithText(text(R.string.notifications_off)).assertExists()
         compose.onNodeWithText(text(R.string.open_settings)).performClick()
         assertThat(calls).containsExactly("open_settings")
+    }
+
+    @Test
+    fun only_a_repeating_reminder_carries_the_recurrence_tag() {
+        val section = content.sections.single()
+        val daily = section.cards.single().copy(itemId = "b", recurrence = RecurrenceChoice.DAILY)
+        show(RemindersUiState.Content(listOf(section.copy(cards = section.cards + daily))), notificationsOff = false)
+
+        compose
+            .onAllNodesWithText(text(R.string.recurrence_chip_daily).uppercase(), useUnmergedTree = true)
+            .assertCountEquals(1)
+        compose
+            .onAllNodesWithText(text(R.string.recurrence_chip_weekly).uppercase(), useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test

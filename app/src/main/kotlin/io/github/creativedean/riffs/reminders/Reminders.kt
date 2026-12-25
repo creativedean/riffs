@@ -8,7 +8,6 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.database.storageGuarded
 import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
-import io.github.creativedean.riffs.recurrence.InvalidRecurrenceRule
 import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import kotlinx.coroutines.flow.Flow
 import java.time.Clock
@@ -35,7 +34,7 @@ internal class Reminders(
         zoneId: ZoneId,
         rule: RecurrenceRule? = null,
     ): String {
-        if (rule != null && !rules.isValid(rule)) throw InvalidRecurrenceRule(rule)
+        rules.requireSupported(rule)
         return database.guardedTransaction {
             val now = clock.instant()
             val itemId = items.insert(url)
@@ -59,24 +58,42 @@ internal class Reminders(
     /**
      * Replaces the link and the schedule of an existing item in one transaction, so a failure leaves
      * both as they were and an edit never adds a second reminder. False when the item has no reminder.
+     *
+     * [rule] is what the form asks for, anchored on [firstLocal]; null is "do not repeat". The stored
+     * rule and the postponed flag stay while neither the date nor the frequency changes, so editing
+     * only the link never moves the series.
      */
     suspend fun edit(
         itemId: String,
         url: String,
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
-    ): Boolean =
-        database.guardedTransaction {
+        rule: RecurrenceRule?,
+    ): Boolean {
+        rules.requireSupported(rule)
+        return database.guardedTransaction {
             val current = database.reminderDao().find(itemId)
             if (current == null || !items.updateUrl(itemId, url)) {
                 false
             } else {
+                val stored = rules.find(itemId)
+                val rewrite = current.effectiveLocal != firstLocal || stored?.frequency != rule?.frequency
                 database.reminderDao().update(
-                    current.copy(effectiveLocal = firstLocal, zoneId = zoneId, updatedAt = clock.instant()),
+                    current.copy(
+                        effectiveLocal = firstLocal,
+                        zoneId = zoneId,
+                        // A rewritten rule starts at this date, so it is a regular occurrence again.
+                        isPostponed = current.isPostponed && !(rewrite && rule != null),
+                        updatedAt = clock.instant(),
+                    ),
                 )
+                if (rewrite) {
+                    if (rule == null) rules.remove(itemId) else rules.save(itemId, rule)
+                }
                 true
             }
         }
+    }
 
     /**
      * Moves only the effective occurrence of an active reminder and marks it postponed; the rule and

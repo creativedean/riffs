@@ -95,7 +95,7 @@ class ReminderEventsTest {
     fun an_alarm_for_an_old_date_presents_nothing() =
         runBlocking {
             reminders.createWithItem(LINK, future, zone)
-            reminders.edit(ITEM_ID, LINK, future.plusDays(1), zone)
+            reminders.edit(ITEM_ID, LINK, future.plusDays(1), zone, rule = null)
 
             assertThat(events.onAlarm(ITEM_ID, future)).isNull()
         }

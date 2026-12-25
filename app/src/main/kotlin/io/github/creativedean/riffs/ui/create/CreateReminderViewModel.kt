@@ -4,9 +4,9 @@ package io.github.creativedean.riffs.ui.create
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.creativedean.riffs.capture.Confirmed
 import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.CreateReminderResult
+import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
@@ -26,7 +26,7 @@ internal data class CreateReminderUiState(
     val link: String = "",
     val date: LocalDate? = null,
     val time: LocalTime = LocalTime.MIDNIGHT,
-    /** SCR-004: held with the form; storing the rule arrives with its own change. */
+    /** SCR-004: saved with the form, as a rule anchored on the date and time above. */
     val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
     val linkError: UrlError? = null,
     val scheduleError: ScheduleError? = null,
@@ -116,7 +116,7 @@ internal class CreateReminderViewModel(
                         form.link,
                         form.date,
                         form.time,
-                        Confirmed(allowUnknownDomain, form.duplicateAccepted),
+                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted),
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled

@@ -68,7 +68,7 @@ class AlarmsTest {
         runBlocking {
             reminders.createWithItem(LINK, future, zone)
             alarms.sync(ITEM_ID)
-            reminders.edit(ITEM_ID, LINK, future.plusDays(2), zone)
+            reminders.edit(ITEM_ID, LINK, future.plusDays(2), zone, rule = null)
 
             alarms.sync(ITEM_ID)
             alarms.sync(ITEM_ID)
@@ -81,7 +81,7 @@ class AlarmsTest {
         runBlocking {
             reminders.createWithItem(LINK, future, zone)
             alarms.sync(ITEM_ID)
-            reminders.edit(ITEM_ID, LINK, LocalDateTime.parse("2026-11-15T09:00"), zone)
+            reminders.edit(ITEM_ID, LINK, LocalDateTime.parse("2026-11-15T09:00"), zone, rule = null)
 
             assertThat(alarms.sync(ITEM_ID)).isEqualTo(SyncResult.NothingToSchedule)
             assertThat(scheduler.alarms).isEmpty()
@@ -167,7 +167,7 @@ class AlarmsTest {
     fun a_stale_alarm_presents_nothing() =
         runBlocking {
             reminders.createWithItem(LINK, future, zone)
-            reminders.edit(ITEM_ID, LINK, future.plusDays(1), zone)
+            reminders.edit(ITEM_ID, LINK, future.plusDays(1), zone, rule = null)
 
             alarms.fire(ITEM_ID, future)
 

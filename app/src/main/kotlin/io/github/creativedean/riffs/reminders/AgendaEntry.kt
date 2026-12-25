@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.reminders
 
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.Frequency
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -20,4 +21,6 @@ internal data class AgendaEntry(
     val zoneId: ZoneId,
     val isPostponed: Boolean,
     val lastCompletedAt: Instant?,
+    /** Null on a one-off reminder. */
+    val frequency: Frequency? = null,
 )

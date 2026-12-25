@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.capture
 
 import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -68,7 +69,7 @@ internal class EditReminder(
         rawLink: String,
         date: LocalDate?,
         time: LocalTime?,
-        confirmed: Confirmed = Confirmed(),
+        choices: FormChoices = FormChoices(),
     ): EditReminderResult {
         val current = reminders.observeDetail(itemId).first()
         return when {
@@ -83,9 +84,9 @@ internal class EditReminder(
             else -> {
                 submit(
                     itemId,
-                    FormInput(rawLink, date, time, confirmed.unknownDomain),
+                    FormInput(rawLink, date, time, choices.unknownDomain),
                     current.effectiveLocal,
-                    confirmed,
+                    choices,
                 )
             }
         }
@@ -95,7 +96,7 @@ internal class EditReminder(
         itemId: String,
         input: FormInput,
         effectiveLocal: LocalDateTime?,
-        confirmed: Confirmed,
+        choices: FormChoices,
     ): EditReminderResult =
         when (val checked = checkForm(capture, schedule, input, effectiveLocal)) {
             is FormCheck.Rejected -> {
@@ -103,12 +104,12 @@ internal class EditReminder(
             }
 
             is FormCheck.NeedsDomainConfirmation -> {
-                duplicate(itemId, checked.url, confirmed.duplicate)
+                duplicate(itemId, checked.url, choices.duplicate)
                     ?: EditReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
             }
 
             is FormCheck.Valid -> {
-                duplicate(itemId, checked.link.url, confirmed.duplicate) ?: store(itemId, checked)
+                duplicate(itemId, checked.link.url, choices.duplicate) ?: store(itemId, checked, choices.repeat)
             }
         }
 
@@ -135,9 +136,11 @@ internal class EditReminder(
     private suspend fun store(
         itemId: String,
         valid: FormCheck.Valid,
+        repeat: RecurrenceChoice,
     ): EditReminderResult =
         try {
-            if (reminders.edit(itemId, valid.link.url, valid.local, clock.zone)) {
+            val rule = repeat.toRule(valid.local.toLocalDate(), valid.local.toLocalTime())
+            if (reminders.edit(itemId, valid.link.url, valid.local, clock.zone, rule)) {
                 EditReminderResult.Saved(
                     valid.link.navigationWarning,
                     scheduleFailed = alarms.sync(itemId) == SyncResult.Failed,

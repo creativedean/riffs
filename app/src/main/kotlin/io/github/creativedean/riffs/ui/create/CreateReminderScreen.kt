@@ -126,6 +126,8 @@ internal class FormTexts(
     @StringRes val saveRes: Int = R.string.save,
     @StringRes val storageErrorRes: Int = R.string.save_error,
     @StringRes val noticeRes: Int? = null,
+    /** SCR-007: explains, next to the repeat choice, what saving does to the next occurrences. */
+    @StringRes val recurrenceNoticeRes: Int? = null,
     /** SCR-003: the already formatted line that names where a shared link came from. */
     val receivedFrom: String? = null,
 )
@@ -160,6 +162,13 @@ internal fun CreateReminderScreen(
             uiState.duplicateOf?.let { DuplicateWarning(it, submit.onOpenExisting, submit.onSaveAnyway) }
             ScheduleFields(uiState, form.onDateChange, form.onTimeChange)
             RecurrenceSection(uiState.recurrence, form.onRecurrenceChange)
+            texts.recurrenceNoticeRes?.let {
+                Text(
+                    stringResource(it),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
     uiState.unknownHost?.let { UnknownHostDialog(it, submit.onConfirmUnknownHost, submit.onDismissUnknownHost) }

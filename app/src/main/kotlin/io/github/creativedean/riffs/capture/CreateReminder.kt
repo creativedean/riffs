@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.capture
 
 import io.github.creativedean.riffs.database.StorageFailure
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -14,7 +15,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 internal sealed interface CreateReminderResult {
-    /** The item and its one-off reminder are stored; the screen opens the detail of [itemId]. */
+    /** The item and its reminder are stored; the screen opens the detail of [itemId]. */
     data class Created(
         val itemId: String,
         val navigationWarning: Boolean,
@@ -47,7 +48,7 @@ internal sealed interface CreateReminderResult {
 
 /**
  * The save action of the create screen: validates the link and the date, asks for the unknown-host
- * confirmation only once the rest is valid, then stores the item and its one-off reminder.
+ * confirmation only once the rest is valid, then stores the item, its reminder and the repeat rule.
  */
 internal class CreateReminder(
     private val capture: Capture,
@@ -62,15 +63,15 @@ internal class CreateReminder(
         rawLink: String,
         date: LocalDate?,
         time: LocalTime?,
-        confirmed: Confirmed = Confirmed(),
+        choices: FormChoices = FormChoices(),
     ): CreateReminderResult {
-        // A duplicate is reported before the unknown host is confirmed, so "save anyway" asks nothing twice.
+        // A duplicate is reported before the unknown host is choices, so "save anyway" asks nothing twice.
         return when (
             val checked =
                 checkForm(
                     capture,
                     schedule,
-                    FormInput(rawLink, date, time, confirmed.unknownDomain),
+                    FormInput(rawLink, date, time, choices.unknownDomain),
                 )
         ) {
             is FormCheck.Rejected -> {
@@ -78,12 +79,12 @@ internal class CreateReminder(
             }
 
             is FormCheck.NeedsDomainConfirmation -> {
-                duplicate(checked.url, confirmed.duplicate)
+                duplicate(checked.url, choices.duplicate)
                     ?: CreateReminderResult.NeedsDomainConfirmation(checked.url, checked.host)
             }
 
             is FormCheck.Valid -> {
-                duplicate(checked.link.url, confirmed.duplicate) ?: store(checked.link, checked.local)
+                duplicate(checked.link.url, choices.duplicate) ?: store(checked.link, checked.local, choices.repeat)
             }
         }
     }
@@ -101,10 +102,17 @@ internal class CreateReminder(
     private suspend fun store(
         accepted: CaptureResult.Accepted,
         first: LocalDateTime,
+        repeat: RecurrenceChoice,
     ): CreateReminderResult =
         try {
             val firstReminder = reminders.savedLinks().isEmpty()
-            val itemId = reminders.createWithItem(accepted.url, first, clock.zone)
+            val itemId =
+                reminders.createWithItem(
+                    accepted.url,
+                    first,
+                    clock.zone,
+                    repeat.toRule(first.toLocalDate(), first.toLocalTime()),
+                )
             CreateReminderResult.Created(
                 itemId,
                 accepted.navigationWarning,

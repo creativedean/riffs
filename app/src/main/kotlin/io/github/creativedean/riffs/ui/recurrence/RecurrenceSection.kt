@@ -74,7 +74,7 @@ private fun RecurrenceChoice.label(): Int =
         RecurrenceChoice.WEEKLY -> R.string.recurrence_weekly
     }
 
-private fun RecurrenceChoice.summary(): Int =
+internal fun RecurrenceChoice.summary(): Int =
     when (this) {
         RecurrenceChoice.NONE -> R.string.recurrence_none_summary
         RecurrenceChoice.DAILY -> R.string.recurrence_daily_summary

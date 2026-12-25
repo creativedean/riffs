@@ -142,7 +142,7 @@ class EditReminderTest {
 
             val date = LocalDate.parse("2026-11-20")
             val confirmed =
-                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, Confirmed(unknownDomain = true))
+                editReminder.edit(ITEM_ID, url, date, LocalTime.NOON, FormChoices(unknownDomain = true))
 
             assertThat(confirmed).isEqualTo(EditReminderResult.Saved(navigationWarning = false))
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(url)
@@ -244,7 +244,7 @@ class EditReminderTest {
                     BANDCAMP,
                     LocalDate.parse("2026-11-20"),
                     LocalTime.NOON,
-                    Confirmed(duplicate = true),
+                    FormChoices(duplicate = true),
                 )
 
             assertThat(result).isEqualTo(EditReminderResult.Saved(navigationWarning = false))

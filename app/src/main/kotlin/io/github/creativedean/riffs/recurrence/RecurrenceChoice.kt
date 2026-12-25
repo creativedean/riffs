@@ -24,8 +24,8 @@ internal enum class RecurrenceChoice {
         }
 
     companion object {
-        fun of(rule: RecurrenceRule?): RecurrenceChoice =
-            when (rule?.frequency) {
+        fun of(frequency: Frequency?): RecurrenceChoice =
+            when (frequency) {
                 null -> NONE
                 Frequency.DAILY -> DAILY
                 Frequency.WEEKLY -> WEEKLY

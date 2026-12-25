@@ -23,6 +23,11 @@ internal class RecurrenceRules(
 
     fun isValid(rule: RecurrenceRule): Boolean = recurrence.isValid(rule)
 
+    /** The forms can only build supported rules, so any other one is a programming error. */
+    fun requireSupported(rule: RecurrenceRule?) {
+        require(rule == null || isValid(rule)) { "Unsupported recurrence interval" }
+    }
+
     suspend fun create(
         rule: RecurrenceRule,
         now: Instant,
@@ -90,11 +95,13 @@ internal class RecurrenceRules(
         }
 
     suspend fun find(itemId: String): RecurrenceRuleEntity? =
-        database
-            .reminderDao()
-            .find(itemId)
-            ?.ruleId
-            ?.let { database.recurrenceRuleDao().find(it) }
+        database.guardedTransaction {
+            database
+                .reminderDao()
+                .find(itemId)
+                ?.ruleId
+                ?.let { database.recurrenceRuleDao().find(it) }
+        }
 
     suspend fun readAll(): List<RecurrenceRuleEntity> = database.recurrenceRuleDao().readAll()
 

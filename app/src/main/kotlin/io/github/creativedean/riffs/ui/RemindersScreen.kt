@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.reminders.AgendaGroup
+import io.github.creativedean.riffs.ui.recurrence.RecurrenceTag
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -157,6 +158,7 @@ private fun ReminderCard(
                     maxLines = 1,
                 )
             }
+            RecurrenceTag(card.recurrence)
         }
     }
 }

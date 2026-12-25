@@ -46,6 +46,7 @@
     <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
     <string name="edit_title">Editar lembrete</string>
     <string name="save_changes">Guardar alterações</string>
+    <string name="edit_rule_notice">Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar.</string>
     <string name="edit_postponed_notice">Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva.</string>
     <string name="edit_completed_notice">Este lembrete está concluído e não pode ser editado.</string>
     <string name="edit_error">Não foi possível guardar as alterações. Tenta novamente.</string>
@@ -56,6 +57,7 @@
     <string name="open_content_error">Não foi possível abrir o conteúdo. O lembrete mantém-se.</string>
     <string name="label_saved">Guardado</string>
     <string name="label_next_occurrence">Próxima ocorrência</string>
+    <string name="label_recurrence">Repetição</string>
     <string name="label_state">Estado</string>
     <string name="last_completed">Última conclusão</string>
     <string name="state_pending">Pendente</string>
@@ -82,6 +84,8 @@
 
     <!-- Recurrence (SCR-004). Keys and text follow docs/ui-copy.md. -->
     <string name="field_repeat">Repetir</string>
+    <string name="recurrence_chip_daily">Diário</string>
+    <string name="recurrence_chip_weekly">Semanal</string>
     <string name="recurrence_none">Não repetir</string>
     <string name="recurrence_daily">Todos os dias</string>
     <string name="recurrence_weekly">Todas as semanas</string>

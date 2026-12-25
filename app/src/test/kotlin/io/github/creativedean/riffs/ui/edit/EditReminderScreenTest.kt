@@ -2,6 +2,8 @@
 
 package io.github.creativedean.riffs.ui.edit
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.ui.create.CreateReminderUiState
 import io.github.creativedean.riffs.ui.create.FormCallbacks
 import io.github.creativedean.riffs.ui.create.SubmitCallbacks
@@ -85,6 +88,20 @@ class EditReminderScreenTest {
         compose.onNodeWithText(text(R.string.recurrence_daily)).performScrollTo().performClick()
 
         assertThat(calls).containsExactly("repeat")
+    }
+
+    @Test
+    fun a_change_of_repetition_is_explained_before_saving() {
+        show(ready.copy(form = ready.form.copy(recurrence = RecurrenceChoice.DAILY)))
+
+        compose.onNodeWithText(text(R.string.edit_rule_notice)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun an_untouched_form_shows_no_rule_notice() {
+        show(ready)
+
+        compose.onAllNodesWithText(text(R.string.edit_rule_notice)).assertCountEquals(0)
     }
 
     @Test

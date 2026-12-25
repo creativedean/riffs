@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ReminderDetail
 import io.github.creativedean.riffs.reminders.occurrenceState
 import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
@@ -153,6 +154,7 @@ internal class ReminderDetailViewModel(
                 openFailed = false,
                 deletion = DeletionState.IDLE,
                 schedule = ScheduleState.OK,
+                recurrence = RecurrenceChoice.of(frequency),
             ),
         )
     }
