@@ -28,7 +28,7 @@ internal class Recurrence {
         zone: ZoneId,
     ): Result<LocalDateTime> {
         if (!isValid(rule)) return Result.failure(InvalidRecurrenceRule(rule))
-        val stepDays = rule.interval.toLong() * if (rule.frequency == Frequency.WEEKLY) DAYS_PER_WEEK else 1L
+        val stepDays = stepDays(rule)
         val elapsed = ChronoUnit.DAYS.between(rule.anchorLocalDate, after.toLocalDate())
         // One step back covers a gap that moved today's occurrence to a later hour than `after`.
         var step = maxOf(0L, Math.floorDiv(elapsed, stepDays) - 1)
@@ -38,6 +38,24 @@ internal class Recurrence {
             step++
         }
     }
+
+    /** The last occurrence not after [at] in local wall-clock time; null before the anchor or for an invalid rule. */
+    fun regularAt(
+        rule: RecurrenceRule,
+        at: LocalDateTime,
+        zone: ZoneId,
+    ): LocalDateTime? {
+        if (!isValid(rule)) return null
+        val stepDays = stepDays(rule)
+        val latest = Math.floorDiv(ChronoUnit.DAYS.between(rule.anchorLocalDate, at.toLocalDate()), stepDays)
+        return generateSequence(latest) { it - 1 }
+            .takeWhile { it >= 0 }
+            .map { occurrence(rule, rule.anchorLocalDate.plusDays(it * stepDays), zone) }
+            .firstOrNull { !it.isAfter(at) }
+    }
+
+    private fun stepDays(rule: RecurrenceRule): Long =
+        rule.interval.toLong() * if (rule.frequency == Frequency.WEEKLY) DAYS_PER_WEEK else 1L
 
     private fun occurrence(
         rule: RecurrenceRule,

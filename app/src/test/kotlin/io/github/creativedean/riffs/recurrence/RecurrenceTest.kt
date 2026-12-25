@@ -77,6 +77,16 @@ class RecurrenceTest {
     }
 
     @Test
+    fun regular_at_is_the_last_occurrence_not_after_the_moment() {
+        fun regularAt(at: String) = recurrence.regularAt(weekly(), LocalDateTime.parse(at), lisbon)?.toString()
+
+        assertThat(regularAt("2026-11-15T08:59")).isNull()
+        assertThat(regularAt("2026-11-15T09:00")).isEqualTo("2026-11-15T09:00")
+        assertThat(regularAt("2026-11-22T08:59")).isEqualTo("2026-11-15T09:00")
+        assertThat(regularAt("2026-12-01T00:00")).isEqualTo("2026-11-29T09:00")
+    }
+
+    @Test
     fun a_zone_change_keeps_the_local_time() {
         val tokyo = ZoneId.of("Asia/Tokyo")
         assertThat(next(daily(), "2026-11-15T09:00", tokyo)).isEqualTo("2026-11-16T09:00")

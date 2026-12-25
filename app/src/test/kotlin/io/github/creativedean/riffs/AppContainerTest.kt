@@ -14,7 +14,9 @@ import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.notification.RecordingNotifier
+import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
+import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import io.github.creativedean.riffs.schedule.AlarmPorts
 import io.github.creativedean.riffs.schedule.InMemoryScheduler
 import io.github.creativedean.riffs.schedule.ScheduleFailure
@@ -136,6 +138,27 @@ class AppContainerTest {
 
             assertThat(result).isEqualTo(ImportResult.Success)
             assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-20T18:30"))
+        }
+
+    @Test
+    fun importing_a_backup_brings_a_past_recurring_date_up_to_date() =
+        runBlocking<Unit> {
+            val first = LocalDateTime.parse("2026-11-10T09:00")
+            val rule = RecurrenceRule(Frequency.DAILY, 1, first.toLocalDate(), first.toLocalTime())
+            container.reminders.createWithItem(
+                "https://open.spotify.com/track/1",
+                first,
+                ZoneId.of("Europe/Lisbon"),
+                rule,
+            )
+            assertThat(container.backup.export(FileLocation("backup"))).isEqualTo(ExportResult.Success)
+
+            val result = container.backupImport.import(FileLocation("backup"))
+
+            assertThat(result).isEqualTo(ImportResult.Success)
+            assertThat(container.reminders.find(ITEM_ID)?.effectiveLocal)
+                .isEqualTo(LocalDateTime.parse("2026-11-15T09:00"))
+            assertThat(scheduler.alarms).containsExactly(ITEM_ID, LocalDateTime.parse("2026-11-16T09:00"))
         }
 
     @Test
