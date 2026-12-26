@@ -181,7 +181,7 @@ Title: "You don't have any reminders yet"
 
 Text: "Save a song or an album so you can listen to it again later."
 
-Primary action: "Create reminder"
+With no data this is also the first launch (SCR-014): the screen adds `welcome_title`, and its primary action is `save_first`.
 
 **State with no filter results:**
 
@@ -591,6 +591,8 @@ Theme values use `theme_system`, `theme_light` and `theme_dark`; date format val
 
 The Spotify and Google Drive integrations must be presented as optional features, not as requirements for basic operation.
 
+**In the current build:** the notification status is on or off with `open_settings`, then export, import, `data_local`, the version and About. `notification_status_unset`, `last_backup`/`backup_empty`, the default reminder time, the theme and the date format wait for the `preferences` module; there is no integration to show.
+
 ### SCR-012 — Export data
 
 **Goal:** let the user create a backup that can be stored in a service of their choice.
@@ -646,6 +648,8 @@ If the file is invalid or incompatible, the application preserves the current da
 Do not require an account, a Spotify connection or a backup configuration to start.
 
 The user must be able to create the first reminder without completing a mandatory tutorial.
+
+The welcome is what the reminders list shows while there is no data: after installing, after the local data is deleted (SCR-015) and after the last reminder is deleted. Nothing is stored to tell these apart. It shows `welcome_title`, `empty_title`, `empty_body` (the same text as `welcome_body`) and `save_first`, with the bottom navigation, so Settings and import are within reach.
 
 ### SCR-015 — Data recovery
 

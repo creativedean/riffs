@@ -85,7 +85,7 @@ class DataRecoveryGateTest {
             compose.awaitText(text(R.string.empty_title))
 
             assertThat(shadowOf(notifications).size()).isEqualTo(0)
-            tap(R.string.create)
+            tap(R.string.save_first)
             compose.awaitText(text(R.string.field_link))
         }
     }
@@ -144,7 +144,7 @@ class DataRecoveryGateTest {
         val saved = Bundle()
         val first = Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.awaitText(text(R.string.empty_title))
-        tap(R.string.create)
+        tap(R.string.save_first)
         compose.awaitText(text(R.string.field_link))
         first
             .saveInstanceState(saved)
@@ -187,7 +187,7 @@ class DataRecoveryGateTest {
         val saved = Bundle()
         val first = Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.awaitText(text(R.string.empty_title))
-        tap(R.string.create)
+        tap(R.string.save_first)
         compose.awaitText(text(R.string.field_link))
         first
             .saveInstanceState(saved)

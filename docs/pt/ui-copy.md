@@ -191,6 +191,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `export_cancelled` | Exportação cancelada. Nada foi guardado. | Exportação |
 | `export_partial_warning` | A exportação falhou e pode ter ficado um ficheiro incompleto no destino. Verifica e elimina-o. | Exportação |
 | `import_summary` | Vais substituir os dados atuais e as preferências pelos do backup. | Confirmação de importação |
+| `import_confirm` | Substituir dados | SCR-013 |
 | `export_success` | O ficheiro foi guardado no destino que escolheste. | Exportação |
 | `import_success` | Dados importados. | Resultado da importação |
 | `import_too_large` | O ficheiro é demasiado grande para ser importado. Os teus dados atuais não foram alterados. | Importação |
@@ -271,7 +272,6 @@ Estas chaves pertencem a ecrãs P1 e não são usadas no MVP. Existem para que o
 | `clear_filters` | Limpar filtros | SCR-009 |
 | `apply` | Aplicar | SCR-009 |
 | `filter_active` | Ativos | SCR-009 |
-| `import_confirm` | Substituir dados | SCR-013 |
 | `import_body` | Escolhe um ficheiro de backup do Riffs. | SCR-013 |
 | `import_pick` | Escolher ficheiro | SCR-013 |
 | `import_incompat` | Este ficheiro foi criado por uma versão mais recente do Riffs. Os teus dados atuais não foram alterados. | SCR-013 |

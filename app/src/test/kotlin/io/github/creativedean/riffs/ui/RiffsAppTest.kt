@@ -127,7 +127,7 @@ class RiffsAppTest {
         compose.setContent { RiffsApp(container) }
 
         await(text(R.string.empty_title))
-        compose.onNodeWithText(text(R.string.create)).performClick()
+        compose.onNodeWithText(text(R.string.save_first)).performClick()
         await(text(R.string.field_link))
         compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/2")
         compose.onNodeWithText(text(R.string.field_date)).performClick()
@@ -219,7 +219,7 @@ class RiffsAppTest {
         compose.setContent { RiffsApp(container) }
 
         await(text(R.string.empty_title))
-        compose.onNodeWithText(text(R.string.create)).performClick()
+        compose.onNodeWithText(text(R.string.save_first)).performClick()
         await(text(R.string.field_link))
         compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/2")
         compose.onNodeWithText(text(R.string.field_date)).performClick()
@@ -254,7 +254,7 @@ class RiffsAppTest {
 
 private const val APP_TEST_SDK = 35
 
-/** The backup has no screen yet, so these tests never reach a file. */
+/** These tests stay away from the backup, so they never reach a file. */
 private object NoFiles : FileGateway {
     override fun read(
         source: FileLocation,

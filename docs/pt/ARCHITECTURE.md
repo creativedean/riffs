@@ -156,7 +156,7 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 ### `backup`
 
 - **Propósito:** exportar e importar o backup JSON.
-- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
+- **Interface:** `export(destination: FileLocation): ExportResult`, `import(source: FileLocation): ImportResult`, mais `readiness()` e `check(source)`, que respondem se cada um seria recusado sem escrever nada; o seletor de ficheiros vive no adaptador de UI e passa o URI escolhido.
 - **Possui:** o codec JSON e a versão do esquema.
 - **Depende de:** `items`, `reminders`, `preferences`, `schedule`, `database`, `FileGateway`.
 - **Esconde:** validação, integridade referencial, substituição atómica e compatibilidade de esquema.
@@ -183,7 +183,7 @@ O identificador do canal é `reminders`, com importância predefinida e visibili
 - **Esconde:** layout, semântica de acessibilidade, textos e navegação.
 - **Tempo e falhas:** o estado que depende da hora do dia (em atraso, hoje, amanhã, adiado) é derivado do `Clock` injetado e derivado de novo a cada minuto, e não apenas quando os dados guardados mudam. Um guardar que falha com qualquer coisa que não seja cancelamento termina no estado de erro de armazenamento, nunca num `saving` preso.
 
-A navegação é uma `BackStack` imutável de `Destination` (lista, criar, detalhe, editar) cuja base é sempre a lista. O `RiffsApp` aloja-a: é guardada entre reinícios do processo, Voltar retira o topo, um lembrete criado substitui o formulário pelo seu detalhe e um eliminado remove todos os seus ecrãs. O `ScreenStores` dá a cada ecrã da pilha o seu próprio `ViewModelStore`, para que um ecrã mantenha o estado enquanto outro está por cima e um ecrã novo nunca herde um formulário que o utilizador deixou. Os ecrãs reportam o que o utilizador fez; só o `RiffsApp` sabe para onde ir.
+A navegação é uma `BackStack` imutável de `Destination` (lista, criar, detalhe, editar, adiar, definições, sobre) cuja base é sempre a lista. Uma barra de navegação inferior alterna entre a lista e as Definições e só aparece nesses dois ecrãs. O `RiffsApp` aloja-a: é guardada entre reinícios do processo, Voltar retira o topo, um lembrete criado substitui o formulário pelo seu detalhe e um eliminado remove todos os seus ecrãs. O `ScreenStores` dá a cada ecrã da pilha o seu próprio `ViewModelStore`, para que um ecrã mantenha o estado enquanto outro está por cima e um ecrã novo nunca herde um formulário que o utilizador deixou. Os ecrãs reportam o que o utilizador fez; só o `RiffsApp` sabe para onde ir.
 
 ## Costuras
 
