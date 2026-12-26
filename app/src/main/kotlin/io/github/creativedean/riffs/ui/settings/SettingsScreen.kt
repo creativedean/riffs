@@ -34,9 +34,12 @@ import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.backup.Backup
 import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.ui.NotificationsNotice
+import java.time.format.DateTimeFormatter
 
 // D-033: the content is validated whatever type the provider declares.
 private val IMPORT_TYPES = arrayOf(Backup.MIME_TYPE, "text/plain")
+
+private val BACKUP_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")
 
 /** Stateful entry: owns the two system file pickers and hands what they return to the view model. */
 @Composable
@@ -94,7 +97,7 @@ internal fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
-        NotificationsSection(notifications)
+        NotificationsSection(notifications, uiState.records)
         BackupSection(uiState, actions)
         Section(R.string.settings_app) {
             Text("${stringResource(R.string.label_version)} ${installedVersion()}")
@@ -104,10 +107,14 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun NotificationsSection(notifications: NotificationsNotice) {
+private fun NotificationsSection(
+    notifications: NotificationsNotice,
+    records: SettingsRecords?,
+) {
     Section(R.string.settings_notifications) {
-        val status = if (notifications.off) R.string.notification_status_off else R.string.notification_status_on
-        Text(stringResource(status), style = MaterialTheme.typography.bodyLarge)
+        notificationStatus(notifications.off, records)?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.bodyLarge)
+        }
         Note(R.string.notification_approx)
         Note(R.string.notification_lock_note)
         SettingsButton(R.string.open_settings, notifications.onOpenSettings)
@@ -121,6 +128,16 @@ private fun BackupSection(
 ) {
     Section(R.string.settings_data_backup) {
         Text(stringResource(R.string.data_local))
+        uiState.records?.let { records ->
+            val lastBackup = records.lastBackup
+            Text(
+                if (lastBackup == null) {
+                    stringResource(R.string.backup_empty)
+                } else {
+                    stringResource(R.string.last_backup, BACKUP_DATE.format(lastBackup))
+                },
+            )
+        }
         Note(R.string.backup_warning)
         Note(R.string.export_local_only)
         val idle = uiState.working == null

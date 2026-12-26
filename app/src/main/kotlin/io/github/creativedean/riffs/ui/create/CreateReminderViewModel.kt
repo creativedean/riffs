@@ -9,6 +9,7 @@ import io.github.creativedean.riffs.capture.CreateReminderResult
 import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -51,6 +52,7 @@ internal class CreateReminderViewModel(
     schedule: FirstReminderSchedule,
     defaultReminderTime: LocalTime,
     private val notificationsEnabled: () -> Boolean,
+    private val recordPermissionRequest: suspend () -> Unit,
     received: SharedContent? = null,
 ) : ViewModel() {
     private val mutableUiState =
@@ -91,8 +93,21 @@ internal class CreateReminderViewModel(
     /** Cancelling keeps the form as typed and stores nothing; the next save asks again. */
     fun dismissUnknownHost() = mutableUiState.update { it.copy(unknownHost = null) }
 
-    /** The user answered the rationale, with the system prompt or without it; the screen may now leave. */
-    fun onNotificationsAnswered() = mutableUiState.update { it.copy(askNotifications = false) }
+    /**
+     * The user answered the rationale; the screen may now leave. [promptShown] when the system was
+     * asked, which is recorded so Settings no longer says the permission is not set.
+     */
+    fun onNotificationsAnswered(promptShown: Boolean = false) {
+        mutableUiState.update { it.copy(askNotifications = false) }
+        if (!promptShown) return
+        viewModelScope.launch {
+            try {
+                recordPermissionRequest()
+            } catch (_: StorageFailure) {
+                // Only the status in Settings stays as it was.
+            }
+        }
+    }
 
     fun onCreatedHandled() = mutableUiState.update { it.copy(createdItemId = null) }
 

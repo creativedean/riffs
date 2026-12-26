@@ -4,8 +4,10 @@ package io.github.creativedean.riffs.backup
 
 import androidx.room.withTransaction
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.preferences.Preferences
 import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
 import io.github.creativedean.riffs.reminders.ReminderEntity
 import io.github.creativedean.riffs.reminders.Reminders
@@ -27,15 +29,30 @@ internal class Backup(
     private val fileGateway: FileGateway,
     private val maxDocumentBytes: Int = MAX_DOCUMENT_BYTES,
 ) {
+    // Not a seam: the same database, so it needs no constructor parameter of its own.
+    private val preferences = Preferences(database)
+
     fun suggestedFileName(): String {
         val local = LocalDateTime.ofInstant(clock.instant(), clock.zone)
         return "riffs-${FILE_NAME.format(local)}.json"
     }
 
     suspend fun export(destination: FileLocation): ExportResult {
-        val document = readSnapshot(clock.instant())
+        val now = clock.instant()
+        val document = readSnapshot(now)
         val bytes = encode(document)
-        return refusal(document, bytes) ?: write(destination, bytes)
+        val result = refusal(document, bytes) ?: write(destination, bytes)
+        if (result == ExportResult.Success) recordBackup(now)
+        return result
+    }
+
+    /** The file is already written, so failing to note its date does not make the export fail. */
+    private suspend fun recordBackup(at: Instant) {
+        try {
+            preferences.update { it.copy(lastBackupAt = at) }
+        } catch (_: StorageFailure) {
+            // Settings keeps showing the previous date.
+        }
     }
 
     /** Asked before the user picks a destination, so no file is created for data that cannot be exported. */

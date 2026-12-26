@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +39,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** First launch, settings and about as the user reaches them, down to what Android is asked to open. */
 @RunWith(RobolectricTestRunner::class)
@@ -67,7 +69,10 @@ class SettingsFlowTest {
 
     private fun text(id: Int): String = context.getString(id)
 
-    private fun tap(id: Int) = compose.onNodeWithText(text(id)).performScrollTo().performClick()
+    private fun tap(
+        id: Int,
+        scroll: Boolean = true,
+    ) = compose.onNodeWithText(text(id)).apply { if (scroll) performScrollTo() }.performClick()
 
     private fun tab(id: Int) = compose.onNode(hasText(text(id)) and hasClickAction())
 
@@ -124,13 +129,86 @@ class SettingsFlowTest {
     @Test
     fun the_permission_entry_shows_the_status_and_opens_the_system_settings() {
         notifier.enabled = false
+        runBlocking { container.preferences.update { it.copy(notificationsRequested = true) } }
         openSettings()
-        compose.onNodeWithText(text(R.string.notification_status_off)).assertExists()
+        compose.awaitText(text(R.string.notification_status_off))
 
         tap(R.string.open_settings)
 
         assertThat(shadowOf(compose.activity).nextStartedActivity.action)
             .isEqualTo(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    }
+
+    @Test
+    fun a_permission_that_was_never_requested_is_not_set() {
+        notifier.enabled = false
+        openSettings()
+
+        compose.awaitText(text(R.string.notification_status_unset))
+        compose.onNodeWithText(text(R.string.notification_status_off)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [SDK_WITHOUT_THE_PERMISSION])
+    fun where_there_is_no_permission_to_request_notifications_are_just_off() {
+        notifier.enabled = false
+        openSettings()
+
+        compose.awaitText(text(R.string.notification_status_off))
+    }
+
+    @Test
+    fun declining_the_rationale_leaves_the_permission_not_set() {
+        notifier.enabled = false
+        saveFirstReminder()
+
+        tap(R.string.not_now, scroll = false)
+        compose.awaitText(text(R.string.label_saved))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        tab(R.string.nav_settings).performClick()
+
+        compose.awaitText(text(R.string.notification_status_unset))
+    }
+
+    @Test
+    fun a_request_the_user_refused_is_off_and_no_longer_not_set() {
+        notifier.enabled = false
+        saveFirstReminder()
+
+        tap(R.string.continue_action, scroll = false)
+        compose.waitUntil { shadowOf(compose.activity).lastRequestedPermission != null }
+        val request = shadowOf(compose.activity).lastRequestedPermission
+        compose.runOnUiThread {
+            compose.activity.activityResultRegistry.dispatchResult(request.requestCode, false)
+        }
+        compose.awaitText(text(R.string.label_saved))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        tab(R.string.nav_settings).performClick()
+
+        compose.awaitText(text(R.string.notification_status_off))
+    }
+
+    @Test
+    fun the_backup_entry_says_there_is_none_and_then_when_the_last_one_was_made() {
+        openSettings()
+        compose.awaitText(text(R.string.backup_empty))
+
+        runBlocking { container.preferences.update { it.copy(lastBackupAt = Instant.parse("2026-11-14T18:05:00Z")) } }
+
+        val pattern = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")
+        val whenText = pattern.format(LocalDateTime.parse("2026-11-14T18:05"))
+        compose.awaitText(context.getString(R.string.last_backup, whenText))
+        compose.onNodeWithText(text(R.string.backup_empty)).assertDoesNotExist()
+    }
+
+    private fun saveFirstReminder() {
+        compose.setContent { RiffsApp(container) }
+        compose.awaitText(text(R.string.save_first))
+        compose.onNodeWithText(text(R.string.save_first)).performClick()
+        compose.awaitText(text(R.string.field_link))
+        compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://open.spotify.com/track/1")
+        compose.onNodeWithText(text(R.string.save)).performClick()
+        compose.awaitText(text(R.string.notification_rationale_title))
     }
 
     @Test
@@ -151,3 +229,4 @@ class SettingsFlowTest {
 }
 
 private const val FLOW_TEST_SDK = 35
+private const val SDK_WITHOUT_THE_PERMISSION = 32

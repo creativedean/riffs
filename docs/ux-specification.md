@@ -591,7 +591,7 @@ Theme values use `theme_system`, `theme_light` and `theme_dark`; date format val
 
 The Spotify and Google Drive integrations must be presented as optional features, not as requirements for basic operation.
 
-**In the current build:** the notification status is on or off with `open_settings`, then export, import, `data_local`, the version and About. `notification_status_unset`, `last_backup`/`backup_empty`, the default reminder time, the theme and the date format wait for the `preferences` module; there is no integration to show.
+**In the current build:** the notification status with `open_settings`, then `data_local`, `last_backup`/`backup_empty`, export, import, the version and About. The status is `notification_status_unset` while notifications are off and the system prompt was never shown; before Android 13 there is no prompt, so off is `notification_status_off`. The default reminder time, the theme and the date format are not there yet; there is no integration to show.
 
 ### SCR-012 — Export data
 

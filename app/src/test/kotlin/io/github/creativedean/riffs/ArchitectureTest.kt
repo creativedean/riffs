@@ -70,7 +70,7 @@ class ArchitectureTest {
                 "schedule" to setOf("reminders", "notification"),
                 "notification" to setOf("reminders"),
                 "share" to setOf("capture", "ui", "notification"),
-                "database" to setOf("items", "reminders"),
+                "database" to setOf("items", "reminders", "preferences"),
             )
     }
 }

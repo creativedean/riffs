@@ -47,6 +47,7 @@ class CreateReminderViewModelTest {
     private val clock = Clock.fixed(Instant.parse("2026-11-15T09:00:00Z"), zone)
     private var idGeneratorFails = false
     private var notificationsOn = false
+    private var permissionRequests = 0
 
     @Before
     fun setUp() {
@@ -71,6 +72,7 @@ class CreateReminderViewModelTest {
                 schedule = schedule,
                 defaultReminderTime = LocalTime.parse("09:00"),
                 notificationsEnabled = { notificationsOn },
+                recordPermissionRequest = { permissionRequests++ },
             )
     }
 
@@ -427,6 +429,16 @@ class CreateReminderViewModelTest {
                 IdGenerator { "unused-rule" },
             )
         existing.createWithItem(url, java.time.LocalDateTime.parse("2026-11-20T09:00"), zone)
+    }
+
+    @Test
+    fun the_permission_request_is_recorded_only_when_the_system_was_asked() {
+        viewModel.onNotificationsAnswered()
+        assertThat(permissionRequests).isEqualTo(0)
+
+        viewModel.onNotificationsAnswered(promptShown = true)
+
+        assertThat(permissionRequests).isEqualTo(1)
     }
 
     private companion object {

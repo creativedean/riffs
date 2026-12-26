@@ -84,7 +84,7 @@ Os termos vivem em [`CONTEXT.pt.md`](../../CONTEXT.pt.md). As regras de nomes e 
 
 ### `Preferências`
 
-- **Propósito:** preferências locais que mudam a apresentação e a hora predefinida.
+- **Propósito:** preferências locais que mudam a apresentação e a hora predefinida, e o que este dispositivo regista sobre si próprio.
 - **Dono:** `preferences`.
 - **Tipo:** origem.
 - **Chave:** singleton (`id = 1`).
@@ -96,7 +96,10 @@ Os termos vivem em [`CONTEXT.pt.md`](../../CONTEXT.pt.md). As regras de nomes e 
 | `dateFormat` | enum `system`, `dmy` | Sim | Por omissão `system` |
 | `defaultReminderTime` | hora local | Sim | Por omissão `09:00` |
 | `updatedAt` | instante (UTC) | Sim | Última alteração |
+| `notificationsRequested` | booleano | Sim | O pedido de permissão do sistema já foi mostrado; por omissão é falso |
+| `lastBackupAt` | instante (UTC) | Não | Última exportação bem-sucedida; nulo quando não há nenhuma |
 
+- **Guardado hoje:** `notificationsRequested` e `lastBackupAt`. São factos sobre este dispositivo, pelo que o backup não os leva e uma importação mantém-nos. `theme`, `dateFormat`, `defaultReminderTime` e `updatedAt` ainda não são guardados; a exportação escreve os seus valores por omissão.
 - **Invariantes:** valores fora do intervalo voltam ao valor por omissão e são registados como código, nunca com dados pessoais.
 
 ## 3. Diagrama de relações
@@ -137,7 +140,7 @@ Esta secção descreve a derivação técnica; o comportamento de produto está 
 
 Os nomes das tabelas são `snake_case` no plural e as colunas são `camelCase`, seguindo a [`conventions.md`](./conventions.md) §1.18.
 
-- A versão do esquema Room começa em `1`. As migrações são numeradas, testadas contra uma base anonimizada, e uma migração publicada nunca é editada. A versão `1` contém `items`; a versão `2` acrescenta `reminders`, com chave `itemId`, chave estrangeira para o item e `ON DELETE CASCADE`; a versão `3` acrescenta `recurrence_rules` com chave `id`, e `reminders.ruleId` referencia-a (`null` num lembrete pontual).
+- A versão do esquema Room começa em `1`. As migrações são numeradas, testadas contra uma base anonimizada, e uma migração publicada nunca é editada. A versão `1` contém `items`; a versão `2` acrescenta `reminders`, com chave `itemId`, chave estrangeira para o item e `ON DELETE CASCADE`; a versão `3` acrescenta `recurrence_rules` com chave `id`, e `reminders.ruleId` referencia-a (`null` num lembrete pontual); a versão `4` acrescenta `preferences`, de uma só linha.
 - O Room exporta o esquema para `app/schemas/` (`exportSchema = true`), e esse diretório é versionado. Uma alteração de esquema é revista como código. Os ficheiros são `app/schemas/<base de dados>/<versão>.json`, e a versão `1` é versionada com a primeira entidade. As migrações usam `room-testing`; `fallbackToDestructiveMigration` nunca é usado, e o detekt falha a compilação se aparecer.
 - Até a importação existir (0.6.0), as migrações são apenas aditivas; uma migração destrutiva bloqueia a release. A partir de 0.6.0, uma migração destrutiva não corre dentro da abertura da base de dados: no arranque, a aplicação deteta-a, exporta um backup e pede confirmação; só depois volta a abrir com a migração. Se a exportação falhar, mantém o esquema antigo e mostra `export_error`.
 - O backup JSON tem o seu próprio `schemaVersion`, independente da versão Room. A importação valida o documento contra [`api/backup.schema.json`](../../api/backup.schema.json) e depois valida o estado semântico (`invalid_state`) antes de tocar nos dados. Campos desconhecidos dentro de `schemaVersion = 1` são ignorados na importação ([ADR 0011](./adr/0011-additive-backup-fields.md)); a exportação escreve apenas os campos que a versão atual conhece. Os URLs são validados como absolutos `http(s)` com host, com o esquema comparado sem diferenciar a caixa, e limitados a 64 KiB em bytes UTF-8; um URL sem host ou maior é rejeitado com `invalid_document`. A allow-list de captura não é aplicada, para que um backup preserve links que o utilizador já confirmou.

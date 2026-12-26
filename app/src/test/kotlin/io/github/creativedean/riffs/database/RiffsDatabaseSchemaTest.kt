@@ -19,7 +19,7 @@ class RiffsDatabaseSchemaTest {
         MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), RiffsDatabase::class.java)
 
     @Test
-    fun exported_schema_version_3_is_the_one_the_entities_declare() {
+    fun exported_schema_version_4_is_the_one_the_entities_declare() {
         helper.createDatabase(TEST_DATABASE, RiffsDatabase.VERSION).close()
 
         // No migration runs at the latest version: Room validates the file against 3.json.
@@ -89,8 +89,30 @@ class RiffsDatabaseSchemaTest {
     }
 
     @Test
+    fun version_3_data_survives_the_preferences_migration() {
+        helper.createDatabase(TEST_DATABASE, 3).apply {
+            execSQL(
+                "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
+                    "VALUES ('a', 'https://example.com/a', 'active', 0, 0)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DATABASE, 4, true, Schema3To4Migration).use { db ->
+            db.query("SELECT url FROM items").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getString(0)).isEqualTo("https://example.com/a")
+            }
+            db.query("SELECT COUNT(*) FROM preferences").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getInt(0)).isEqualTo(0)
+            }
+        }
+    }
+
+    @Test
     fun the_database_declares_the_version_of_the_latest_exported_schema() {
-        assertThat(RiffsDatabase.VERSION).isEqualTo(3)
+        assertThat(RiffsDatabase.VERSION).isEqualTo(4)
     }
 
     private companion object {

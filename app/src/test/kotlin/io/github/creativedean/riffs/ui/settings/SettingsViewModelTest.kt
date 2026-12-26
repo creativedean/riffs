@@ -14,6 +14,7 @@ import io.github.creativedean.riffs.backup.ReadOutcome
 import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.preferences.Preferences
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.schedule.ScheduleRebuilder
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,8 @@ class SettingsViewModelTest {
         SettingsViewModel(
             backup = Backup(database, items, reminders, clock, files, maxDocumentBytes),
             backupImport = BackupImport(database, items, reminders, clock, files) { schedule.rescheduleAll() },
+            preferences = Preferences(database),
+            clock = clock,
             dispatcher = UnconfinedTestDispatcher(),
         )
 
@@ -162,6 +165,21 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun an_import_keeps_what_this_device_recorded_about_itself() {
+        backupOf(URL)
+        runBlocking { Preferences(database).update { it.copy(notificationsRequested = true) } }
+        val before = runBlocking { Preferences(database).observe().first() }
+        val model = viewModel()
+
+        model.onImportSource(FILE)
+        model.await { it.importSource != null }
+        model.confirmImport()
+
+        assertThat(model.awaitMessage()).isEqualTo(SettingsMessage.IMPORT_SUCCESS)
+        assertThat(runBlocking { Preferences(database).observe().first() }).isEqualTo(before)
+    }
+
+    @Test
     fun cancelling_the_confirmation_keeps_the_data() {
         backupOf(URL)
         val model = viewModel()
@@ -209,6 +227,27 @@ class SettingsViewModelTest {
 
         assertThat(model.awaitMessage()).isEqualTo(SettingsMessage.IMPORT_RESCHEDULE_ERROR)
         assertThat(urls()).containsExactly(URL)
+    }
+
+    @Test
+    fun the_last_backup_is_none_until_an_export_succeeds_and_then_its_local_time() {
+        seed(URL)
+        val model = viewModel()
+        assertThat(model.await { it.records != null }.records?.lastBackup).isNull()
+
+        model.onExportDestination(FILE)
+
+        assertThat(model.await { it.records?.lastBackup != null }.records?.lastBackup)
+            .isEqualTo(LocalDateTime.parse("2026-11-15T12:00"))
+    }
+
+    @Test
+    fun a_requested_notification_permission_is_reported() {
+        runBlocking { Preferences(database).update { it.copy(notificationsRequested = true) } }
+
+        val state = viewModel().await { it.records != null }
+
+        assertThat(state.records?.notificationsRequested).isTrue()
     }
 
     private class MemoryFiles : FileGateway {
