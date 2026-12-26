@@ -2,6 +2,9 @@
 
 package io.github.creativedean.riffs.ui.create
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -17,8 +20,11 @@ import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
 import io.github.creativedean.riffs.schedule.RecordingSync
+import io.github.creativedean.riffs.ui.Destination
+import io.github.creativedean.riffs.ui.ScreenStores
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -48,6 +54,7 @@ class CreateReminderViewModelTest {
     private var idGeneratorFails = false
     private var notificationsOn = false
     private var permissionRequests = 0
+    private var recording: Job = Job().apply { complete() }
 
     @Before
     fun setUp() {
@@ -65,15 +72,21 @@ class CreateReminderViewModelTest {
                 clock,
                 IdGenerator { "unused-rule" },
             )
+        viewModel = newViewModel()
+    }
+
+    private fun newViewModel(): CreateReminderViewModel {
         val schedule = FirstReminderSchedule(clock)
-        viewModel =
-            CreateReminderViewModel(
-                createReminder = CreateReminder(Capture(), schedule, reminders, clock, RecordingSync()),
-                schedule = schedule,
-                defaultReminderTime = LocalTime.parse("09:00"),
-                notificationsEnabled = { notificationsOn },
-                recordPermissionRequest = { permissionRequests++ },
-            )
+        return CreateReminderViewModel(
+            createReminder = CreateReminder(Capture(), schedule, reminders, clock, RecordingSync()),
+            schedule = schedule,
+            defaultReminderTime = LocalTime.parse("09:00"),
+            notificationsEnabled = { notificationsOn },
+            recordPermissionRequest = {
+                recording.join()
+                permissionRequests++
+            },
+        )
     }
 
     @After
@@ -437,6 +450,21 @@ class CreateReminderViewModelTest {
         assertThat(permissionRequests).isEqualTo(0)
 
         viewModel.onNotificationsAnswered(promptShown = true)
+
+        assertThat(permissionRequests).isEqualTo(1)
+    }
+
+    @Test
+    fun the_permission_request_is_recorded_even_when_the_screen_is_left_before_the_write_ends() {
+        val write = Job()
+        recording = write
+        val screens = ScreenStores()
+        val factory = viewModelFactory { initializer { newViewModel() } }
+        val screen = ViewModelProvider(screens.ownerAt(1, Destination.Create), factory)
+
+        screen[CreateReminderViewModel::class.java].onNotificationsAnswered(promptShown = true)
+        screens.reconcile(listOf(Destination.Reminders, Destination.Detail(ITEM_ID)))
+        write.complete()
 
         assertThat(permissionRequests).isEqualTo(1)
     }

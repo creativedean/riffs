@@ -34,6 +34,7 @@ import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.backup.Backup
 import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.ui.NotificationsNotice
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 // D-033: the content is validated whatever type the provider declares.
@@ -189,13 +190,21 @@ private fun SettingsButton(
 
 @Preview
 @Composable
-private fun SettingsPreview() = SettingsScreen(SettingsUiState(), NotificationsNotice(), SettingsActions({}, {}, {}))
+private fun SettingsPreview() =
+    SettingsScreen(
+        SettingsUiState(records = SettingsRecords(notificationsRequested = false, lastBackup = null)),
+        NotificationsNotice(off = true),
+        SettingsActions({}, {}, {}),
+    )
 
 @Preview
 @Composable
 private fun SettingsExportingPreview() =
     SettingsScreen(
-        SettingsUiState(working = BackupWork.EXPORT),
+        SettingsUiState(
+            working = BackupWork.EXPORT,
+            records = SettingsRecords(true, LocalDateTime.parse("2026-11-15T09:00")),
+        ),
         NotificationsNotice(off = true),
         SettingsActions({}, {}, {}),
     )

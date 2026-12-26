@@ -14,11 +14,13 @@ import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -100,9 +102,10 @@ internal class CreateReminderViewModel(
     fun onNotificationsAnswered(promptShown: Boolean = false) {
         mutableUiState.update { it.copy(askNotifications = false) }
         if (!promptShown) return
+        // The answer also leaves the form, which cancels this scope before the write may have ended.
         viewModelScope.launch {
             try {
-                recordPermissionRequest()
+                withContext(NonCancellable) { recordPermissionRequest() }
             } catch (_: StorageFailure) {
                 // Only the status in Settings stays as it was.
             }
