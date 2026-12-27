@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.ui.recovery
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,11 +43,19 @@ internal fun DataRecoveryScreen(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            if (state is DataRecoveryUiState.Damaged) {
-                Damaged(actions)
-                if (state.confirmingDelete) DeleteDataConfirmation(actions)
-            } else {
-                Text(stringResource(R.string.opening_data))
+            when (state) {
+                is DataRecoveryUiState.Damaged -> {
+                    Damaged(actions)
+                    if (state.confirmingDelete) DeleteDataConfirmation(actions)
+                }
+
+                DataRecoveryUiState.Unavailable -> {
+                    CannotOpen(R.string.db_unavailable_body, actions.onRetry)
+                }
+
+                DataRecoveryUiState.Opening, DataRecoveryUiState.Ready -> {
+                    Text(stringResource(R.string.opening_data))
+                }
             }
         }
     }
@@ -54,17 +63,26 @@ internal fun DataRecoveryScreen(
 
 @Composable
 private fun Damaged(actions: DataRecoveryActions) {
+    CannotOpen(R.string.db_recover_body, actions.onRetry)
+    OutlinedButton(onClick = actions.onDelete, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.db_delete_confirm))
+    }
+}
+
+/** What both failures share. It removes nothing: only [Damaged] adds the way to delete. */
+@Composable
+private fun CannotOpen(
+    @StringRes body: Int,
+    onRetry: () -> Unit,
+) {
     Text(
         text = stringResource(R.string.db_recover_title),
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.semantics { heading() },
     )
-    Text(stringResource(R.string.db_recover_body))
-    Button(onClick = actions.onRetry, modifier = Modifier.fillMaxWidth()) {
+    Text(stringResource(body))
+    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.db_retry))
-    }
-    OutlinedButton(onClick = actions.onDelete, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.db_delete_confirm))
     }
 }
 
@@ -101,6 +119,12 @@ private fun OpeningPreview() {
 @Composable
 private fun DamagedPreview() {
     MaterialTheme { DataRecoveryScreen(DataRecoveryUiState.Damaged(), PreviewActions) }
+}
+
+@Preview
+@Composable
+private fun UnavailablePreview() {
+    MaterialTheme { DataRecoveryScreen(DataRecoveryUiState.Unavailable, PreviewActions) }
 }
 
 @Preview

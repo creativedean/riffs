@@ -907,11 +907,12 @@ The system should verify that the imported records have valid identifiers, URLs 
 
 When the item database cannot be opened, the application must not delete it silently.
 
-**Rule:** recovery is triggered by a failure to open or migrate the database, or by `SQLITE_CORRUPT`/`SQLITE_NOTADB` from a query; an ordinary query error is shown as an operation error, not as corruption. The MVP does not run `PRAGMA quick_check` on every start. Show a recovery screen with two actions: retry opening the same file, and delete the local data. Deletion removes the database and the preferences and returns the application to first launch; it is destructive and requires explicit confirmation. The corrupt file is kept until that confirmation. In the MVP, restoring an exported backup is the P1 recovery path. In-place repair and automatic restore are out of scope for the MVP.
+**Rule:** recovery is triggered by a failure to open or migrate the database, or by `SQLITE_CORRUPT`/`SQLITE_NOTADB` from a query; an ordinary query error is shown as an operation error, not as corruption. The MVP does not run `PRAGMA quick_check` on every start. A temporary failure to open is not corruption, including one raised during a migration: storage full, I/O error, a file that cannot be opened or is locked, read-only or denied, and out of memory. It shows that the data could not be opened, without calling the file damaged, and offers only retry. For the other failures, show a recovery screen with two actions: retry opening the same file, and delete the local data. Deletion removes the database and the preferences and returns the application to first launch; it is destructive and requires explicit confirmation. The corrupt file is kept until that confirmation. In the MVP, restoring an exported backup is the P1 recovery path. In-place repair and automatic restore are out of scope for the MVP.
 
 **Acceptance criteria:**
 - A corrupt database shows the recovery screen instead of an empty list.
 - Retry reopens the same file and does not delete anything.
+- A temporary open failure offers retry and no way to delete the data, and a delete confirmation left open removes nothing while the failure is temporary.
 - Deleting requires a second, explicit confirmation.
 - Cancelling the deletion keeps the file and the screen.
 - Deletion removes the database and the preferences and returns the application to first launch.
@@ -1363,7 +1364,7 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-036 | Until import ships in 0.2.0, Room migrations are additive only; a destructive migration blocks the release. | `data-model.md`, `process.md` |
 | D-037 | Import rejects a host-less URL or a URL above 64 KiB in UTF-8 bytes with `invalid_document`, in addition to validating an absolute `http(s)` URL. | FR-BKP-006 |
 | D-038 | A completed one-off item has no "Revisit" action in the MVP; the user creates a new item. "Revisit" is P1. | FR-OCC-002, SCR-005 |
-| D-039 | Recovery triggers on open or migration failure and on `SQLITE_CORRUPT`/`SQLITE_NOTADB`; no `quick_check` on every start. | FR-BKP-007 |
+| D-039 | Recovery triggers on open or migration failure and on `SQLITE_CORRUPT`/`SQLITE_NOTADB`; no `quick_check` on every start. A temporary open failure offers only retry and never deletion. | FR-BKP-007 |
 | D-040 | Encrypted backup is P2 and optional; the MVP and P1 export unencrypted JSON, and the password is never stored. | FR-BKP-009, `security.md` |
 | D-041 | Public distribution uses GitHub Releases with a signed APK and a source tag; `PRIVACY.md` is published before it, and stores require a new decision. | `process.md` |
 | D-042 | The calendar is P1 and counts only effective occurrences; weekly regular dates are projected as forecasts, never stored or scheduled, daily recurrences are summarised, and the view covers the current month and the next eleven months. | FR-MGT-010, SCR-016 |

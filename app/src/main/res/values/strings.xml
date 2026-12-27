@@ -61,6 +61,7 @@
     <!-- Data recovery (SCR-015). Keys and text follow docs/ui-copy.md. -->
     <string name="db_recover_title">Não foi possível abrir os teus dados.</string>
     <string name="db_recover_body">O ficheiro de dados locais está danificado. Podes tentar novamente ou apagar os dados locais. Um backup exportado pode ser importado depois.</string>
+    <string name="db_unavailable_body">O problema pode ser temporário e nada foi apagado. Liberta espaço no dispositivo, se for preciso, e tenta novamente.</string>
     <string name="db_retry">Tentar novamente</string>
     <string name="db_delete_title">Apagar dados locais?</string>
     <string name="db_delete_body">Todos os lembretes e preferências guardados neste dispositivo serão apagados. Esta ação não pode ser desfeita.</string>

@@ -91,6 +91,26 @@ class DataRecoveryGateTest {
     }
 
     @Test
+    fun a_file_that_cannot_be_opened_is_not_called_damaged_and_offers_only_retry() {
+        file.delete()
+        // A directory in the database's place: SQLite cannot open it, and nothing says it is corrupt.
+        val kept = File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }
+        kept.writeText("kept")
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.awaitText(text(R.string.db_unavailable_body))
+            compose.onNodeWithText(text(R.string.db_recover_body)).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.db_delete_confirm)).assertDoesNotExist()
+            assertThat(kept.exists()).isTrue()
+
+            file.deleteRecursively()
+            tap(R.string.db_retry)
+
+            compose.awaitText(text(R.string.empty_title))
+        }
+    }
+
+    @Test
     fun retry_on_the_screen_reads_the_data_again_once_the_file_can_be_read() {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.awaitText(text(R.string.db_recover_title))

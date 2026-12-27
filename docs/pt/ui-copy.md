@@ -254,6 +254,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `retry` | Tentar novamente | Erros |
 | `db_recover_title` | Não foi possível abrir os teus dados. | Recuperação |
 | `db_recover_body` | O ficheiro de dados locais está danificado. Podes tentar novamente ou apagar os dados locais. Um backup exportado pode ser importado depois. | Recuperação |
+| `db_unavailable_body` | O problema pode ser temporário e nada foi apagado. Liberta espaço no dispositivo, se for preciso, e tenta novamente. | Recuperação |
 | `opening_data` | A abrir os teus dados… | Recuperação e lista |
 | `db_retry` | Tentar novamente | Recuperação |
 | `db_delete_title` | Apagar dados locais? | Recuperação |

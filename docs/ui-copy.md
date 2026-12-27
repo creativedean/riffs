@@ -254,6 +254,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `retry` | Tentar novamente | Errors |
 | `db_recover_title` | Não foi possível abrir os teus dados. | Recovery |
 | `db_recover_body` | O ficheiro de dados locais está danificado. Podes tentar novamente ou apagar os dados locais. Um backup exportado pode ser importado depois. | Recovery |
+| `db_unavailable_body` | O problema pode ser temporário e nada foi apagado. Liberta espaço no dispositivo, se for preciso, e tenta novamente. | Recovery |
 | `opening_data` | A abrir os teus dados… | Recovery and list |
 | `db_retry` | Tentar novamente | Recovery |
 | `db_delete_title` | Apagar dados locais? | Recovery |

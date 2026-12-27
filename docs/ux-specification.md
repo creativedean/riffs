@@ -657,19 +657,21 @@ The welcome is what the reminders list shows while there is no data: after insta
 
 **Flow:**
 1. Startup fails to open or migrate the database, or a query reports `SQLITE_CORRUPT`/`SQLITE_NOTADB`.
-2. While opening, show `opening_data`; the recovery screen explains that the local data file is damaged.
+2. While opening, show `opening_data`. If the failure is temporary (FR-BKP-007), the screen shows `db_recover_title` and `db_unavailable_body` with only "Retry", and the flow ends there; returning to the application also tries again. Otherwise the recovery screen explains that the local data file is damaged.
 3. "Retry" reopens the same file.
 4. "Delete local data" asks for a second, explicit confirmation; it removes the database and the preferences.
 5. After deletion, the application returns to first launch and the user can import an exported backup (P1).
 
 **Behaviour:**
 - The corrupt file is kept until the user confirms deletion.
+- A temporary failure never says the file is damaged and never offers deletion. If the failure turns temporary while the confirmation is open, confirming removes nothing.
 - Cancelling the confirmation returns to the recovery screen.
 - The application never shows an empty list or claims success while the database is unreadable. An ordinary query error is shown as an operation error, not as corruption.
 - Restoring a backup is the P1 recovery path; in-place repair is out of scope.
 
 **Acceptance criteria:**
 - Retry does not delete anything.
+- A temporary open failure shows retry only.
 - Delete requires explicit confirmation and says the action cannot be undone.
 - Cancelling leaves the file and the screen.
 - No success message appears after a failed open or delete.
@@ -887,7 +889,7 @@ All errors must preserve the data already entered whenever technically possible.
 | SCR-011 Settings | — | — | Invalid settings | — | Preference saved |
 | SCR-012 Export | No data | Preparing | `export_too_large`, `export_error` | `export_partial_warning` | `export_success` |
 | SCR-014 First launch | No data | — | Permission denied | — | First reminder created |
-| SCR-015 Recovery | — | Opening | Database corrupt | — | Opened after retry or first launch after delete |
+| SCR-015 Recovery | — | Opening | Database corrupt; temporary open failure | — | Opened after retry or first launch after delete |
 | SCR-016 Calendar | No active reminders | Opening | Storage failure | Projections | Updated day list |
 
 ---

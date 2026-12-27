@@ -907,11 +907,12 @@ O sistema deverá verificar se os registos importados possuem identificadores, U
 
 Quando a base de dados dos itens não abre, a aplicação não a pode apagar em silêncio.
 
-**Regra:** a recuperação é acionada por uma falha ao abrir ou migrar a base de dados, ou por `SQLITE_CORRUPT`/`SQLITE_NOTADB` numa consulta; um erro de consulta normal é mostrado como erro de operação, não como corrupção. O MVP não corre `PRAGMA quick_check` em cada arranque. Mostrar um ecrã de recuperação com duas ações: tentar abrir o mesmo ficheiro novamente e apagar os dados locais. Apagar remove a base de dados e as preferências e devolve a aplicação ao primeiro arranque; é destrutivo e exige confirmação explícita. O ficheiro corrompido é mantido até essa confirmação. No MVP, restaurar um backup exportado é o caminho de recuperação P1. A reparação no local e o restauro automático estão fora do âmbito do MVP.
+**Regra:** a recuperação é acionada por uma falha ao abrir ou migrar a base de dados, ou por `SQLITE_CORRUPT`/`SQLITE_NOTADB` numa consulta; um erro de consulta normal é mostrado como erro de operação, não como corrupção. O MVP não corre `PRAGMA quick_check` em cada arranque. Uma falha temporária ao abrir não é corrupção, mesmo quando surge durante uma migração: armazenamento cheio, erro de E/S, ficheiro que não pode ser aberto ou está bloqueado, só de leitura ou com acesso negado, e falta de memória. Mostra que não foi possível abrir os dados, sem dizer que o ficheiro está danificado, e oferece apenas tentar novamente. Nas outras falhas, mostrar um ecrã de recuperação com duas ações: tentar abrir o mesmo ficheiro novamente e apagar os dados locais. Apagar remove a base de dados e as preferências e devolve a aplicação ao primeiro arranque; é destrutivo e exige confirmação explícita. O ficheiro corrompido é mantido até essa confirmação. No MVP, restaurar um backup exportado é o caminho de recuperação P1. A reparação no local e o restauro automático estão fora do âmbito do MVP.
 
 **Critérios de aceitação:**
 - Uma base de dados corrompida mostra o ecrã de recuperação em vez de uma lista vazia.
 - Tentar novamente reabre o mesmo ficheiro e não apaga nada.
+- Uma falha temporária ao abrir oferece tentar novamente e nenhuma forma de apagar os dados, e uma confirmação de eliminação deixada aberta não remove nada enquanto a falha for temporária.
 - Apagar exige uma segunda confirmação explícita.
 - Cancelar a eliminação mantém o ficheiro e o ecrã.
 - Apagar remove a base de dados e as preferências e devolve a aplicação ao primeiro arranque.
@@ -1363,7 +1364,7 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-036 | Até a importação chegar em 0.2.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
 | D-037 | A importação rejeita um URL sem host ou acima de 64 KiB em bytes UTF-8 com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
 | D-038 | Um item pontual concluído não tem ação «Rever» no MVP; o utilizador cria um novo item. «Rever» é P1. | FR-OCC-002, SCR-005 |
-| D-039 | A recuperação é acionada por falha de abertura ou migração e por `SQLITE_CORRUPT`/`SQLITE_NOTADB`; sem `quick_check` em cada arranque. | FR-BKP-007 |
+| D-039 | A recuperação é acionada por falha de abertura ou migração e por `SQLITE_CORRUPT`/`SQLITE_NOTADB`; sem `quick_check` em cada arranque. Uma falha temporária ao abrir oferece apenas tentar novamente, nunca apagar. | FR-BKP-007 |
 | D-040 | O backup encriptado é P2 e opcional; o MVP e o P1 exportam JSON não encriptado, e a password nunca é guardada. | FR-BKP-009, `security.md` |
 | D-041 | A distribuição pública usa GitHub Releases com APK assinado e tag do código-fonte; o `PRIVACY.md` é publicado antes, e as lojas exigem uma nova decisão. | `process.md` |
 | D-042 | O calendário é P1 e conta apenas ocorrências efetivas; as datas regulares semanais são previstas como previsão, nunca guardadas nem agendadas, as recorrências diárias são resumidas, e a vista cobre o mês atual e os onze seguintes. | FR-MGT-010, SCR-016 |

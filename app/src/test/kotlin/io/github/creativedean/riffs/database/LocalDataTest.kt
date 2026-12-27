@@ -3,8 +3,17 @@
 package io.github.creativedean.riffs.database
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.database.SQLException
+import android.database.sqlite.SQLiteAccessPermException
+import android.database.sqlite.SQLiteCantOpenDatabaseException
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
+import android.database.sqlite.SQLiteTableLockedException
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemEntity
@@ -27,7 +36,8 @@ import java.time.Instant
 class LocalDataTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val file: File = context.getDatabasePath(RiffsDatabase.FILE_NAME)
-    private val data = LocalData(context)
+    private val failures = OpenFailures()
+    private val data = LocalData(context, openDatabase = failures::database)
 
     @After
     fun tearDown() {
@@ -40,7 +50,7 @@ class LocalDataTest {
 
         val opened = runBlocking { data.open() }
 
-        assertThat(opened).isFalse()
+        assertThat(opened).isEqualTo(OpenResult.DAMAGED)
         assertThat(file.readBytes()).isEqualTo(GARBAGE)
     }
 
@@ -49,11 +59,11 @@ class LocalDataTest {
         createFileWithOneItem()
         setVersion(UNKNOWN_VERSION)
 
-        assertThat(runBlocking { data.open() }).isFalse()
-        assertThat(runBlocking { data.reopen() }).isFalse()
+        assertThat(runBlocking { data.open() }).isEqualTo(OpenResult.DAMAGED)
+        assertThat(runBlocking { data.reopen() }).isEqualTo(OpenResult.DAMAGED)
 
         setVersion(RiffsDatabase.VERSION)
-        assertThat(runBlocking { data.reopen() }).isTrue()
+        assertThat(runBlocking { data.reopen() }).isEqualTo(OpenResult.READABLE)
         assertThat(savedUrls()).containsExactly(URL)
     }
 
@@ -62,7 +72,7 @@ class LocalDataTest {
         createFileWithOneItem()
         val instance = data.database
 
-        assertThat(runBlocking { data.reopen() }).isTrue()
+        assertThat(runBlocking { data.reopen() }).isEqualTo(OpenResult.READABLE)
 
         assertThat(data.database).isSameInstanceAs(instance)
     }
@@ -115,7 +125,7 @@ class LocalDataTest {
 
         assertThat(deleted).isTrue()
         assertThat(data.database.damaged.value).isFalse()
-        assertThat(runBlocking { data.open() }).isTrue()
+        assertThat(runBlocking { data.open() }).isEqualTo(OpenResult.READABLE)
         assertThat(savedUrls()).isEmpty()
     }
 
@@ -142,13 +152,80 @@ class LocalDataTest {
     }
 
     @Test
-    fun a_file_that_cannot_be_removed_is_not_reported_as_deleted() {
-        // A directory with content in the database's place can be neither opened nor deleted.
-        File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")
+    fun a_temporary_failure_is_not_damage_and_the_data_cannot_be_deleted() {
+        createFileWithOneItem()
+        val temporary =
+            listOf(
+                SQLiteFullException(),
+                SQLiteDiskIOException(),
+                SQLiteCantOpenDatabaseException(),
+                SQLiteDatabaseLockedException(),
+                SQLiteTableLockedException(),
+                SQLiteOutOfMemoryException(),
+                SQLiteReadOnlyDatabaseException(),
+                SQLiteAccessPermException(),
+            )
 
-        assertThat(runBlocking { data.open() }).isFalse()
+        temporary.forEach { failure ->
+            failures.current = failure
+
+            assertThat(runBlocking { data.open() }).isEqualTo(OpenResult.UNAVAILABLE)
+            assertThat(runBlocking { data.reopen() }).isEqualTo(OpenResult.UNAVAILABLE)
+            assertThat(runBlocking { data.delete() }).isFalse()
+        }
+
+        failures.current = null
+        assertThat(runBlocking { data.reopen() }).isEqualTo(OpenResult.READABLE)
+        assertThat(savedUrls()).containsExactly(URL)
+    }
+
+    @Test
+    fun a_storage_failure_during_a_migration_is_temporary() {
+        createFileWithOneItem()
+        setVersion(RiffsDatabase.VERSION - 1)
+        failures.whileMigrating = SQLiteFullException()
+
+        assertThat(runBlocking { data.open() }).isEqualTo(OpenResult.UNAVAILABLE)
+        assertThat(runBlocking { data.delete() }).isFalse()
+        assertThat(file.exists()).isTrue()
+    }
+
+    @Test
+    fun a_temporary_failure_on_a_file_already_reported_corrupt_removes_nothing() {
+        writeGarbage()
+        runBlocking { data.open() }
+        failures.current = SQLiteDiskIOException()
+
+        assertThat(runBlocking { data.delete() }).isFalse()
+
+        assertThat(file.readBytes()).isEqualTo(GARBAGE)
+    }
+
+    @Test
+    fun a_path_that_cannot_be_opened_is_temporary_and_is_kept() {
+        putADirectoryInTheDatabasePath()
+
+        assertThat(runBlocking { data.open() }).isEqualTo(OpenResult.UNAVAILABLE)
         assertThat(runBlocking { data.delete() }).isFalse()
         assertThat(File(file, "kept").exists()).isTrue()
+    }
+
+    @Test
+    fun a_file_that_cannot_be_removed_is_not_reported_as_deleted() {
+        writeGarbage()
+        val stuck =
+            object : ContextWrapper(context) {
+                override fun deleteDatabase(name: String?): Boolean = false
+            }
+        val stuckData = LocalData(stuck)
+
+        assertThat(runBlocking { stuckData.delete() }).isFalse()
+        assertThat(stuckData.deletions).isEqualTo(0)
+        stuckData.database.close()
+    }
+
+    private fun putADirectoryInTheDatabasePath() {
+        File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")
     }
 
     private fun writeGarbage() {

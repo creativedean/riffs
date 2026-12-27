@@ -654,19 +654,21 @@ As boas-vindas são o que a lista de lembretes mostra enquanto não há dados: d
 
 **Fluxo:**
 1. O arranque falha ao abrir ou migrar a base de dados, ou uma consulta devolve `SQLITE_CORRUPT`/`SQLITE_NOTADB`.
-2. Durante a abertura, mostrar `opening_data`; o ecrã de recuperação explica que o ficheiro de dados local está danificado.
+2. Durante a abertura, mostrar `opening_data`. Se a falha for temporária (FR-BKP-007), o ecrã mostra `db_recover_title` e `db_unavailable_body` só com «Tentar novamente», e o fluxo termina aí; voltar à aplicação também tenta de novo. Caso contrário, o ecrã de recuperação explica que o ficheiro de dados local está danificado.
 3. «Tentar novamente» reabre o mesmo ficheiro.
 4. «Apagar dados locais» pede uma segunda confirmação explícita; remove a base de dados e as preferências.
 5. Depois de apagar, a aplicação volta ao primeiro arranque e o utilizador pode importar um backup exportado (P1).
 
 **Comportamento:**
 - O ficheiro corrompido é mantido até o utilizador confirmar a eliminação.
+- Uma falha temporária nunca diz que o ficheiro está danificado nem oferece apagar. Se a falha passar a temporária com a confirmação aberta, confirmar não remove nada.
 - Cancelar a confirmação volta ao ecrã de recuperação.
 - A aplicação nunca mostra uma lista vazia nem declara sucesso enquanto a base de dados não é legível. Um erro de consulta normal é mostrado como erro de operação, não como corrupção.
 - Restaurar um backup é o caminho de recuperação P1; a reparação no local está fora do âmbito.
 
 **Critérios de aceitação:**
 - Tentar novamente não apaga nada.
+- Uma falha temporária ao abrir mostra apenas tentar novamente.
 - Apagar exige confirmação explícita e diz que a ação não pode ser desfeita.
 - Cancelar mantém o ficheiro e o ecrã.
 - Nenhuma mensagem de sucesso aparece depois de falhar a abertura ou a eliminação.
@@ -884,7 +886,7 @@ Todos os erros devem preservar os dados já introduzidos sempre que tecnicamente
 | SCR-011 Definições | — | — | Definições inválidas | — | Preferência guardada |
 | SCR-012 Exportar | Sem dados | A preparar | `export_too_large`, `export_error` | `export_partial_warning` | `export_success` |
 | SCR-014 Primeiro arranque | Sem dados | — | Permissão negada | — | Primeiro lembrete criado |
-| SCR-015 Recuperação | — | A abrir | Base de dados corrompida | — | Aberta após nova tentativa ou primeiro arranque após apagar |
+| SCR-015 Recuperação | — | A abrir | Base de dados corrompida; falha temporária ao abrir | — | Aberta após nova tentativa ou primeiro arranque após apagar |
 | SCR-016 Calendário | Sem lembretes ativos | A abrir | Falha de armazenamento | Projeções | Lista do dia atualizada |
 
 ---
