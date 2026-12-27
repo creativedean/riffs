@@ -140,6 +140,14 @@ class SettingsFlowTest {
     }
 
     @Test
+    fun the_notifications_section_shows_the_public_text_next_to_the_lock_screen_note() {
+        openSettings()
+
+        compose.onNodeWithText(text(R.string.notification_lock_note)).assertExists()
+        compose.onNodeWithText(text(R.string.notification_public)).assertExists()
+    }
+
+    @Test
     fun a_permission_that_was_never_requested_is_not_set() {
         notifier.enabled = false
         openSettings()

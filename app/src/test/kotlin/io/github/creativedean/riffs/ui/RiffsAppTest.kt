@@ -228,6 +228,7 @@ class RiffsAppTest {
         compose.onNodeWithText(text(R.string.save)).performClick()
 
         await(text(R.string.label_next_occurrence))
+        await(text(R.string.save_success))
         compose.onNodeWithText("https://open.spotify.com/track/2").assertExists()
     }
 
@@ -248,6 +249,7 @@ class RiffsAppTest {
         compose.onNodeWithText(text(R.string.save_changes)).performClick()
 
         await(text(R.string.label_next_occurrence))
+        await(text(R.string.updated_success))
         compose.onNodeWithText("https://open.spotify.com/track/3").assertExists()
     }
 }
