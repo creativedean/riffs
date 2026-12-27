@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.CreateReminder
+import io.github.creativedean.riffs.capture.MAX_LINK_BYTES
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
@@ -149,6 +150,21 @@ class CreateReminderViewModelTest {
 
         assertThat(viewModel.uiState.value.linkError).isNull()
     }
+
+    @Test
+    fun a_link_above_64_kib_shows_invalid_url_and_does_not_save() =
+        runBlocking {
+            val oversized = "https://open.spotify.com/track/" + "a".repeat(MAX_LINK_BYTES)
+            viewModel.onDateChange(LocalDate.parse("2026-11-20"))
+            viewModel.onLinkChange(oversized)
+
+            viewModel.save()
+
+            val state = viewModel.uiState.value
+            assertThat(state.linkError).isEqualTo(UrlError.InvalidUrl)
+            assertThat(state.link).isEqualTo(oversized)
+            assertThat(reminders.observeAll().first()).isEmpty()
+        }
 
     @Test
     fun a_past_date_shows_past_date_and_a_missing_date_shows_date_required() {
