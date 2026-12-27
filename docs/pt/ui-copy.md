@@ -108,7 +108,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `about_3` | O Riffs não reproduz música nem é uma rede social: só te lembra de voltar. | Sobre |
 | `empty_title` | Ainda não tens lembretes | Lista vazia |
 | `empty_body` | Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde. | Lista vazia |
-| `create` | Criar lembrete | Ação principal (FAB, lista vazia) |
+| `create` | Criar lembrete | Ação principal (FAB, lista com lembretes) |
 | `save` | Guardar lembrete | Formulário de criação/edição |
 | `cancel` | Cancelar | Formulários e diálogos |
 | `discard_title` | Descartar alterações? | Alterações por guardar |
@@ -153,7 +153,7 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edição |
 | `edit_postponed_notice` | Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva. | Edição |
 | `edit_completed_notice` | Este lembrete está concluído e não pode ser editado. | Edição |
-| `save_first` | Guardar a primeira música | Primeiro arranque |
+| `save_first` | Guardar a primeira música | Primeiro arranque e lista vazia (SCR-014) |
 | `updated_success` | Lembrete atualizado. | Confirmação |
 | `export_data` | Exportar dados | Definições |
 | `export_no_data` | Ainda não tens lembretes para exportar. | Exportação |
@@ -310,6 +310,6 @@ Exemplos:
 - «Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados.»
 
 Os estados vazios explicam a próxima ação e nunca culpam o utilizador:
-- Lista: «Ainda não tens lembretes» + «Criar lembrete».
+- Lista: «Ainda não tens lembretes» + «Guardar a primeira música».
 - Filtro: «Não existem lembretes nesta categoria.» + «Ver todos».
 - Backup: «Ainda não exportaste nenhum backup.» + «Exportar dados».
