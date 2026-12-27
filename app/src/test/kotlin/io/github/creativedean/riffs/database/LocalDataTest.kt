@@ -9,6 +9,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.preferences.Preferences
+import io.github.creativedean.riffs.preferences.PreferencesEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
@@ -74,6 +77,20 @@ class LocalDataTest {
         assertThat(data.database.damaged.value).isTrue()
         assertThat(file.exists()).isTrue()
     }
+
+    @Test
+    fun deleting_the_local_data_also_deletes_the_preferences() =
+        runBlocking {
+            Preferences(data.database).update {
+                it.copy(notificationsRequested = true, lastBackupAt = Instant.parse("2026-11-15T12:00:00Z"))
+            }
+            data.database.close()
+            setVersion(UNKNOWN_VERSION)
+
+            assertThat(data.delete()).isTrue()
+
+            assertThat(Preferences(data.database).observe().first()).isEqualTo(PreferencesEntity())
+        }
 
     @Test
     fun an_ordinary_query_error_is_not_damage() {

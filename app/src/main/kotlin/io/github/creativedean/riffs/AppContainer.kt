@@ -15,6 +15,7 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.notification.Notifications
 import io.github.creativedean.riffs.notification.Notifier
+import io.github.creativedean.riffs.preferences.Preferences
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ReminderEvents
 import io.github.creativedean.riffs.reminders.Reminders
@@ -45,6 +46,7 @@ internal class AppContainer(
     /** The notification seam, for the questions the screens ask of it. */
     val notifier: Notifier = alarmPorts.notifier
 
+    val preferences = Preferences(database)
     val items = Items(database, clock, ids)
     val reminders = Reminders(database, items, clock, ids)
     val alarms = Alarms(ReminderEvents(database, clock), alarmPorts)
@@ -62,7 +64,7 @@ internal class AppContainer(
             override suspend fun retry(itemId: String) = alarms.sync(itemId) == SyncResult.Scheduled
         }
 
-    /** The preferences module does not exist yet; its default is the one the backup already exports. */
+    /** `preferences` does not store it yet; this default is the one the backup exports. */
     val defaultReminderTime: LocalTime = LocalTime.of(DEFAULT_HOUR, 0)
 
     /** Deletes the item, then drops its alarm and its notification so neither outlives it (FR-MGT-005). */

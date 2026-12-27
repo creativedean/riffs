@@ -59,7 +59,7 @@ internal fun CreateReminderRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val request =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            viewModel.onNotificationsAnswered()
+            viewModel.onNotificationsAnswered(promptShown = true)
         }
     // The detail opens only once the rationale, if any, has been answered.
     LaunchedEffect(state.createdItemId, state.askNotifications) {

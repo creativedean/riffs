@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.ui.settings
 
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,16 +14,26 @@ import io.github.creativedean.riffs.backup.ExportResult
 import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.backup.ImportError
 import io.github.creativedean.riffs.backup.ImportResult
+import io.github.creativedean.riffs.database.StorageFailure
+import io.github.creativedean.riffs.preferences.Preferences
+import io.github.creativedean.riffs.preferences.PreferencesEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Clock
+import java.time.LocalDateTime
 
 /** The backup work in progress; no other is started meanwhile. */
 internal enum class BackupWork { EXPORT, IMPORT }
@@ -43,6 +54,34 @@ internal enum class SettingsMessage(
     IMPORT_RESCHEDULE_ERROR(R.string.import_reschedule_error),
 }
 
+/** What `preferences` recorded about this device; [lastBackup] is in its current time zone. */
+internal data class SettingsRecords(
+    val notificationsRequested: Boolean,
+    val lastBackup: LocalDateTime?,
+)
+
+/**
+ * The copy of the notification status, or null while it is not yet known whether a permission that
+ * is [off] was ever asked for.
+ */
+@StringRes
+internal fun notificationStatus(
+    off: Boolean,
+    records: SettingsRecords?,
+): Int? =
+    when {
+        !off -> R.string.notification_status_on
+
+        // Before Android 13 there is no permission to request: off means the user turned them off.
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> R.string.notification_status_off
+
+        records == null -> null
+
+        records.notificationsRequested -> R.string.notification_status_off
+
+        else -> R.string.notification_status_unset
+    }
+
 internal data class SettingsUiState(
     val working: BackupWork? = null,
     /** Set when the screen must ask for a destination; cleared by `onExportDestinationAsked`. */
@@ -50,16 +89,33 @@ internal data class SettingsUiState(
     /** A file that passed validation and waits for the user to confirm the replacement. */
     val importSource: FileLocation? = null,
     val message: SettingsMessage? = null,
+    /** Null until it is read, or when it cannot be, so no wrong status is shown meanwhile. */
+    val records: SettingsRecords? = null,
 )
 
-/** The export and import entries of SCR-011, over the use cases of `backup`. */
+private const val SUBSCRIBE_TIMEOUT_MS = 5_000L
+
+/** SCR-011: the export and import entries, over `backup`, and what `preferences` recorded. */
 internal class SettingsViewModel(
     private val backup: Backup,
     private val backupImport: BackupImport,
+    preferences: Preferences,
+    clock: Clock,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(SettingsUiState())
-    val uiState: StateFlow<SettingsUiState> = mutableUiState.asStateFlow()
+    private val records =
+        preferences
+            .observe()
+            .map<PreferencesEntity, SettingsRecords?> { stored ->
+                val lastBackup = stored.lastBackupAt?.let { LocalDateTime.ofInstant(it, clock.zone) }
+                SettingsRecords(stored.notificationsRequested, lastBackup)
+            }.catch { if (it is StorageFailure) emit(null) else throw it }
+            .onStart { emit(null) }
+
+    val uiState: StateFlow<SettingsUiState> =
+        combine(mutableUiState, records) { state, records -> state.copy(records = records) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIBE_TIMEOUT_MS), SettingsUiState())
 
     fun requestExport() =
         perform(BackupWork.EXPORT, SettingsMessage.EXPORT_ERROR) {

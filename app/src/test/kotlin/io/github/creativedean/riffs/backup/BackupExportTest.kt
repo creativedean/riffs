@@ -12,9 +12,11 @@ import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.preferences.Preferences
 import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import io.github.creativedean.riffs.reminders.Reminders
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -286,6 +288,37 @@ class BackupExportTest {
             @Suppress("DEPRECATION")
             assertThat(resolver.deletedUris).doesNotContain(DESTINATION)
         }
+
+    @Test
+    fun a_successful_export_records_when_the_backup_was_made() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+
+            backup(FakeFileGateway()).export(LOCATION)
+
+            assertThat(lastBackupAt()).isEqualTo(EXPORT_CLOCK.instant())
+        }
+
+    @Test
+    fun a_refused_export_records_no_backup() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+
+            backup(FakeFileGateway(), maxDocumentBytes = 10).export(LOCATION)
+
+            assertThat(lastBackupAt()).isNull()
+        }
+
+    @Test
+    fun a_backup_that_was_written_is_a_success_even_when_its_date_cannot_be_recorded() =
+        runBlocking {
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            database.openHelper.writableDatabase.execSQL("DROP TABLE preferences")
+
+            assertThat(backup(FakeFileGateway()).export(LOCATION)).isEqualTo(ExportResult.Success)
+        }
+
+    private suspend fun lastBackupAt(): Instant? = Preferences(database).observe().first().lastBackupAt
 
     @Test
     fun suggested_file_name_uses_the_injected_clock_and_zone() {

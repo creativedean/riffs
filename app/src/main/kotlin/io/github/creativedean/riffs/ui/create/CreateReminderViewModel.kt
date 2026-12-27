@@ -9,15 +9,18 @@ import io.github.creativedean.riffs.capture.CreateReminderResult
 import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.database.StorageFailure
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -51,6 +54,7 @@ internal class CreateReminderViewModel(
     schedule: FirstReminderSchedule,
     defaultReminderTime: LocalTime,
     private val notificationsEnabled: () -> Boolean,
+    private val recordPermissionRequest: suspend () -> Unit,
     received: SharedContent? = null,
 ) : ViewModel() {
     private val mutableUiState =
@@ -91,8 +95,22 @@ internal class CreateReminderViewModel(
     /** Cancelling keeps the form as typed and stores nothing; the next save asks again. */
     fun dismissUnknownHost() = mutableUiState.update { it.copy(unknownHost = null) }
 
-    /** The user answered the rationale, with the system prompt or without it; the screen may now leave. */
-    fun onNotificationsAnswered() = mutableUiState.update { it.copy(askNotifications = false) }
+    /**
+     * The user answered the rationale; the screen may now leave. [promptShown] when the system was
+     * asked, which is recorded so Settings no longer says the permission is not set.
+     */
+    fun onNotificationsAnswered(promptShown: Boolean = false) {
+        mutableUiState.update { it.copy(askNotifications = false) }
+        if (!promptShown) return
+        // The answer also leaves the form, which cancels this scope before the write may have ended.
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) { recordPermissionRequest() }
+            } catch (_: StorageFailure) {
+                // Only the status in Settings stays as it was.
+            }
+        }
+    }
 
     fun onCreatedHandled() = mutableUiState.update { it.copy(createdItemId = null) }
 

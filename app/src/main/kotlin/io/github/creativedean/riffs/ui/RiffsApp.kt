@@ -161,7 +161,18 @@ private fun SettingsDestination(
     onAbout: () -> Unit,
 ) {
     SettingsRoute(
-        viewModel = viewModel(factory = factory { SettingsViewModel(container.backup, container.backupImport) }),
+        viewModel =
+            viewModel(
+                factory =
+                    factory {
+                        SettingsViewModel(
+                            container.backup,
+                            container.backupImport,
+                            container.preferences,
+                            container.clock,
+                        )
+                    },
+            ),
         notifications = notificationsNotice(container),
         onAbout = onAbout,
     )
@@ -210,6 +221,7 @@ internal fun createViewModel(
     FirstReminderSchedule(container.clock),
     container.defaultReminderTime,
     container.notifier::canPost,
+    { container.preferences.update { it.copy(notificationsRequested = true) } },
     received,
 )
 

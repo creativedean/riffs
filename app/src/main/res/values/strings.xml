@@ -15,6 +15,9 @@
     <string name="settings_notifications">Notificações</string>
     <string name="notification_status_on">Ativadas</string>
     <string name="notification_status_off">Desativadas</string>
+    <string name="notification_status_unset">Por ativar</string>
+    <string name="backup_empty">Ainda não exportaste nenhum backup.</string>
+    <string name="last_backup">Último backup: %1$s</string>
     <string name="notification_approx">A notificação pode chegar por volta da hora indicada.</string>
     <string name="notification_lock_note">No ecrã bloqueado, a notificação mostra apenas o texto público.</string>
     <string name="settings_data_backup">Dados e backup</string>

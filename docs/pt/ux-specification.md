@@ -588,7 +588,7 @@ Os valores de tema usam `theme_system`, `theme_light` e `theme_dark`; os valores
 
 As integrações Spotify e Google Drive devem ser apresentadas como funcionalidades opcionais, não como requisitos para o funcionamento básico.
 
-**Na versão atual:** o estado das notificações é ativadas ou desativadas, com `open_settings`; depois, exportar, importar, `data_local`, a versão e o Sobre. `notification_status_unset`, `last_backup`/`backup_empty`, a hora predefinida, o tema e o formato de data aguardam o módulo `preferences`; não há integrações para mostrar.
+**Na versão atual:** o estado das notificações, com `open_settings`; depois, `data_local`, `last_backup`/`backup_empty`, exportar, importar, a versão e o Sobre. O estado é `notification_status_unset` enquanto as notificações estão desativadas e o pedido do sistema nunca foi mostrado; antes do Android 13 não há pedido, pelo que desativadas é `notification_status_off`. A hora predefinida, o tema e o formato de data ainda não existem; não há integrações para mostrar.
 
 ### SCR-012 — Exportar dados
 
