@@ -105,6 +105,7 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 - Uma notificação atrasada ou perdida não envia notificação de recuperação; a ocorrência fica atrasada na abertura seguinte.
 - O racional da notificação aparece antes do pedido do sistema quando o primeiro lembrete é criado; o canal é `reminders` com importância predefinida e privado no ecrã bloqueado.
 - Uma base de dados corrompida mostra o ecrã de recuperação; tentar novamente reabre o mesmo ficheiro; apagar exige confirmação explícita; cancelar mantém o ficheiro; a eliminação confirmada remove a base de dados e as preferências e devolve ao primeiro arranque; a aplicação nunca declara sucesso depois de falhar a abertura ou a eliminação.
+- Uma falha temporária ao abrir (armazenamento cheio, erro de E/S, ficheiro que não pode ser aberto) mostra apenas tentar novamente, nunca diz que o ficheiro está danificado, e uma confirmação deixada aberta não remove nada. A costura de teste de `RiffsDatabase.open` lança as falhas que um teste não consegue provocar de verdade.
 - `SQLITE_CORRUPT` ou `SQLITE_NOTADB` numa consulta abre o ecrã de recuperação; um erro de consulta normal mostra um erro de operação.
 - Uma falha ao apresentar a notificação mantém o alarme seguinte agendado.
 - Um alarme é cancelado depois de o processo morrer e reiniciar.

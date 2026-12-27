@@ -4,6 +4,14 @@ package io.github.creativedean.riffs.database
 
 import android.content.Context
 import android.database.SQLException
+import android.database.sqlite.SQLiteAccessPermException
+import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
+import android.database.sqlite.SQLiteTableLockedException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,8 +31,9 @@ import kotlinx.coroutines.withContext
 internal class LocalData(
     private val context: Context,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val openDatabase: (Context) -> RiffsDatabase = { RiffsDatabase.open(it) },
 ) {
-    private val current = MutableStateFlow(RiffsDatabase.open(context))
+    private val current = MutableStateFlow(openDatabase(context))
 
     /** Both activities act on the same file: one opening or replacement of the instance at a time. */
     private val replacing = Mutex()
@@ -43,51 +52,67 @@ internal class LocalData(
     @OptIn(ExperimentalCoroutinesApi::class)
     val damaged: Flow<Boolean> = current.flatMapLatest { it.damaged }
 
-    /** Opens, and migrates, the file; false when it cannot be read. Nothing is removed. */
-    suspend fun open(): Boolean = replacing.withLock { openCurrent() }
+    /** Opens, and migrates, the file. Nothing is removed. */
+    suspend fun open(): OpenResult = replacing.withLock { openCurrent() }
 
     /**
      * Closes the file and opens the same one again, only while it cannot be read: closing a readable
      * instance would break the screens of the other activity.
      */
-    suspend fun reopen(): Boolean =
+    suspend fun reopen(): OpenResult =
         replacing.withLock {
-            if (openCurrent()) return@withLock true
+            if (openCurrent() == OpenResult.READABLE) return@withLock OpenResult.READABLE
             withContext(dispatcher) {
                 database.close()
-                current.value = RiffsDatabase.open(context)
+                current.value = openDatabase(context)
             }
             openCurrent()
         }
 
     /**
-     * Removes the database file and its journals, only while it still cannot be read: a confirmation
-     * may be older than a recovery made by the other activity. False when nothing was removed.
+     * Removes the database file and its journals, only while it is still damaged: a confirmation may be
+     * older than a recovery made by the other activity, or than a temporary failure. False when nothing was removed.
      */
     suspend fun delete(): Boolean =
         replacing.withLock {
-            if (openCurrent()) return@withLock false
+            if (openCurrent() != OpenResult.DAMAGED) return@withLock false
             withContext(dispatcher) {
                 database.close()
                 context.deleteDatabase(RiffsDatabase.FILE_NAME)
                 val gone = !context.getDatabasePath(RiffsDatabase.FILE_NAME).exists()
                 if (gone) deletions++
-                current.value = RiffsDatabase.open(context)
+                current.value = openDatabase(context)
                 gone
             }
         }
 
-    private suspend fun openCurrent(): Boolean =
+    private suspend fun openCurrent(): OpenResult =
         withContext(dispatcher) {
             val database = database
             try {
                 database.openHelper.writableDatabase
-                !database.damaged.value
-            } catch (_: SQLException) {
-                false
+                if (database.damaged.value) OpenResult.DAMAGED else OpenResult.READABLE
+            } catch (failure: SQLException) {
+                if (failure.isTemporary()) OpenResult.UNAVAILABLE else OpenResult.DAMAGED
             } catch (_: IllegalStateException) {
                 // Room's refusal of a schema it cannot verify or has no migration for.
-                false
+                OpenResult.DAMAGED
             }
+        }
+
+    /** Refusals by the device or the storage. Anything else still counts as damage (D-039). */
+    private fun SQLException.isTemporary(): Boolean =
+        when (this) {
+            is SQLiteFullException,
+            is SQLiteDiskIOException,
+            is SQLiteCantOpenDatabaseException,
+            is SQLiteDatabaseLockedException,
+            is SQLiteTableLockedException,
+            is SQLiteOutOfMemoryException,
+            is SQLiteReadOnlyDatabaseException,
+            is SQLiteAccessPermException,
+            -> true
+
+            else -> false
         }
 }

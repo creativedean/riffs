@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.ui.recovery
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.database.LocalData
+import io.github.creativedean.riffs.database.OpenResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,16 +36,22 @@ internal class DataRecoveryViewModel(
         }
     }
 
-    /** The other activity may have recovered the data meanwhile. */
+    /** The other activity may have recovered the data meanwhile, or a temporary failure may be over. */
     fun recheck() {
-        if (state.value !is DataRecoveryUiState.Damaged) return
+        if (!state.value.blocked) return
         viewModelScope.launch {
-            if (data.open() && state.value is DataRecoveryUiState.Damaged) state.value = DataRecoveryUiState.Ready
+            val found = data.open()
+            val shown = state.value
+            if (!shown.blocked) return@launch
+            // Found again as damaged: the open confirmation stays.
+            if (found == OpenResult.DAMAGED && shown is DataRecoveryUiState.Damaged) return@launch
+            state.value = found.toState()
+            if (found == OpenResult.READABLE && shown == DataRecoveryUiState.Unavailable) onRecovered()
         }
     }
 
     fun retry() {
-        if (state.value !is DataRecoveryUiState.Damaged) return
+        if (!state.value.blocked) return
         attempt(then = onRecovered) { data.reopen() }
     }
 
@@ -68,16 +75,23 @@ internal class DataRecoveryViewModel(
     /** [then] runs only once the state is ready, so damage it finds still replaces the state. */
     private fun attempt(
         then: suspend () -> Unit = {},
-        open: suspend () -> Boolean,
+        open: suspend () -> OpenResult,
     ) {
         state.value = DataRecoveryUiState.Opening
         viewModelScope.launch {
-            if (open()) {
-                state.value = DataRecoveryUiState.Ready
-                then()
-            } else {
-                state.value = DataRecoveryUiState.Damaged()
-            }
+            val found = open()
+            state.value = found.toState()
+            if (found == OpenResult.READABLE) then()
         }
     }
+
+    private val DataRecoveryUiState.blocked: Boolean
+        get() = this is DataRecoveryUiState.Damaged || this == DataRecoveryUiState.Unavailable
+
+    private fun OpenResult.toState(): DataRecoveryUiState =
+        when (this) {
+            OpenResult.READABLE -> DataRecoveryUiState.Ready
+            OpenResult.UNAVAILABLE -> DataRecoveryUiState.Unavailable
+            OpenResult.DAMAGED -> DataRecoveryUiState.Damaged()
+        }
 }

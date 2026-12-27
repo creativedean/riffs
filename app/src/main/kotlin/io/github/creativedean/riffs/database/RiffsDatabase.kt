@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import io.github.creativedean.riffs.items.ItemDao
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemTypeConverters
@@ -62,12 +63,17 @@ internal abstract class RiffsDatabase : RoomDatabase() {
          * Opens the application database. Room opens the file on the first query, so a file that
          * cannot be read or migrated fails there, never silently as an empty list (docs/ARCHITECTURE.md,
          * Startup and recovery). Every version bump is covered by [MIGRATIONS].
+         *
+         * [helpers] is the seam for tests, which cannot fill a disk.
          */
-        fun open(context: Context): RiffsDatabase {
+        fun open(
+            context: Context,
+            helpers: (report: () -> Unit) -> SupportSQLiteOpenHelper.Factory = ::keepingCorruptFile,
+        ): RiffsDatabase {
             var opened: RiffsDatabase? = null
             return Room
                 .databaseBuilder(context.applicationContext, RiffsDatabase::class.java, FILE_NAME)
-                .openHelperFactory(keepingCorruptFile { opened?.damaged?.value = true })
+                .openHelperFactory(helpers { opened?.damaged?.value = true })
                 .also { builder -> MIGRATIONS.forEach { builder.addMigrations(it) } }
                 .build()
                 .also { opened = it }

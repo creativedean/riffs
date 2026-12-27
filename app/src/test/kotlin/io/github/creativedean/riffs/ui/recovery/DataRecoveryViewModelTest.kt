@@ -3,9 +3,13 @@
 package io.github.creativedean.riffs.ui.recovery
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.database.LocalData
+import io.github.creativedean.riffs.database.OpenFailures
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
@@ -37,7 +41,8 @@ class DataRecoveryViewModelTest {
     private val file: File = context.getDatabasePath(RiffsDatabase.FILE_NAME)
     private val dispatcher = UnconfinedTestDispatcher()
     private val io = HoldableDispatcher()
-    private val data = LocalData(context, io)
+    private val failures = OpenFailures()
+    private val data = LocalData(context, io, failures::database)
     private var deletions = 0
     private var recoveries = 0
     private var afterRecovery: suspend () -> Unit = {}
@@ -120,14 +125,95 @@ class DataRecoveryViewModelTest {
 
     @Test
     fun a_failed_delete_stays_on_the_recovery_screen() {
-        File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")
-        val viewModel = viewModel()
+        requireNotNull(file.parentFile).mkdirs()
+        file.writeBytes(GARBAGE)
+        val stuck =
+            object : ContextWrapper(context) {
+                override fun deleteDatabase(name: String?): Boolean = false
+            }
+        val stuckData = LocalData(stuck, io)
+        val viewModel = DataRecoveryViewModel(stuckData, onDeleted = { deletions++ }, onRecovered = {})
         viewModel.requestDelete()
 
         viewModel.confirmDelete()
 
         assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Damaged())
         assertThat(deletions).isEqualTo(0)
+        stuckData.database.close()
+    }
+
+    @Test
+    fun a_temporary_failure_offers_no_deletion() {
+        failures.current = SQLiteFullException()
+        val viewModel = viewModel()
+
+        viewModel.requestDelete()
+        viewModel.confirmDelete()
+        viewModel.keepData()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Unavailable)
+        assertThat(deletions).isEqualTo(0)
+    }
+
+    @Test
+    fun retry_after_a_temporary_failure_reads_the_data_again() {
+        failures.current = SQLiteFullException()
+        val viewModel = viewModel()
+
+        viewModel.retry()
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Unavailable)
+        failures.current = null
+        viewModel.retry()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
+        assertThat(recoveries).isEqualTo(1)
+    }
+
+    @Test
+    fun data_found_readable_on_resume_after_a_temporary_failure_is_recovered() {
+        failures.current = SQLiteFullException()
+        val viewModel = viewModel()
+        failures.current = null
+
+        viewModel.recheck()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
+        assertThat(recoveries).isEqualTo(1)
+    }
+
+    @Test
+    fun a_confirmation_left_open_removes_nothing_once_the_failure_is_temporary() {
+        val viewModel = damagedViewModel()
+        viewModel.requestDelete()
+        failures.current = SQLiteDiskIOException()
+
+        viewModel.confirmDelete()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Unavailable)
+        assertThat(file.readBytes()).isEqualTo(GARBAGE)
+        assertThat(deletions).isEqualTo(0)
+    }
+
+    @Test
+    fun rechecking_closes_a_confirmation_once_the_failure_is_temporary() {
+        val viewModel = damagedViewModel()
+        viewModel.requestDelete()
+        failures.current = SQLiteDiskIOException()
+
+        viewModel.recheck()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Unavailable)
+    }
+
+    @Test
+    fun rechecking_shows_the_damage_a_temporary_failure_hid() {
+        failures.current = SQLiteDiskIOException()
+        val viewModel = damagedViewModel()
+        failures.current = null
+
+        viewModel.recheck()
+
+        assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Damaged())
     }
 
     @Test

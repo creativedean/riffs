@@ -104,6 +104,7 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 - A delayed or missed notification sends no catch-up notification; the occurrence is overdue on the next open.
 - The notification rationale appears before the system prompt when the first reminder is created; the channel is `reminders` at default importance and private on the lock screen.
 - A corrupt database shows the recovery screen; retry reopens the same file; deletion requires explicit confirmation; cancelling keeps the file; confirmed deletion removes the database and the preferences and returns to first launch; the application never claims success after a failed open or delete.
+- A temporary open failure (storage full, I/O error, file that cannot be opened) shows retry only, never says the file is damaged, and a confirmation left open removes nothing. The test seam of `RiffsDatabase.open` raises the failures a test cannot cause for real.
 - `SQLITE_CORRUPT` or `SQLITE_NOTADB` from a query opens the recovery screen; an ordinary query error shows an operation error instead.
 
 **Backup**
