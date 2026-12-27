@@ -16,7 +16,7 @@ How to run, build, test and debug Riffs on a clean machine.
 - `gitleaks` on the path for `make secrets`.
 - No environment variables and no secrets.
 
-The Gradle wrapper, the Android project and the pinned library versions are created in 0.1.0. The wrapper is versioned and pins Gradle; AGP, Kotlin and library versions live in `gradle/libs.versions.toml`. The commands below are the contract that milestone must fulfil.
+The Gradle wrapper is versioned and pins Gradle with its checksum; AGP, Kotlin, KSP and library versions live in `gradle/libs.versions.toml`. The project is one `:app` module with the packages in [`ARCHITECTURE.md`](./ARCHITECTURE.md); the manifest disables Android auto-backup and `data_extraction_rules.xml` excludes every domain. The quality gates are real failing checks, with no baseline: Kotlin compiles with `allWarningsAsErrors`; Android Lint runs with `warningsAsErrors`, `abortOnError` and `checkReleaseBuilds`; detekt reads `config/detekt/detekt.yml` and runs with type resolution (`detektMain`, `detektTest`), so `!!`, `println` and `System.out` fail; Spotless runs ktlint from `.editorconfig` and requires the SPDX header in every Kotlin source file. ktlint and detekt accept PascalCase names for `@Composable` functions, and detekt does not report `@Preview` functions as unused. `make fmt` applies the formatting; `make lint` verifies it and runs the static analysis; `make check` runs docs, backup schema, secret scan, format, lint and unit tests. `make test` also runs the Konsist architecture test and verifies at least 80% line coverage in the domain packages with Kover; Compose UI, generated code and adapters are excluded. `explicitApi()` stays deferred while the project is the single `:app` module.
 
 ## First run
 
@@ -35,8 +35,8 @@ If the SDK is not found, create `local.properties` with `sdk.dir=/path/to/Androi
 
 | Command | Does |
 |---|---|
-| `make check` | Docs, backup schema, format check, lint and unit tests; run before every commit |
-| `make test` | Unit and integration tests |
+| `make check` | Docs, backup schema, format check, lint and tests; run before every commit |
+| `make test` | Unit and integration tests, architecture test and coverage threshold |
 | `make lint` | Format check, detekt and Android lint |
 | `make secrets` | Scan the working tree with gitleaks |
 | `make fmt` | Apply formatting |
@@ -46,11 +46,13 @@ If the SDK is not found, create `local.properties` with `sdk.dir=/path/to/Androi
 
 ## Release and supply chain
 
+Release hardening — R8, mapping, signing, SBOM and dependency verification — moves to 0.4.0 with the first release. The 0.1.0 milestone delivers the build, the quality gates and Room only.
+
 - `./gradlew assembleRelease` builds the minified release with resource shrinking. Keep rules for Room and `kotlinx.serialization` live in `proguard-rules.pro`.
 - The signing key never enters the repository. The maintainer keeps `keystore.properties` locally (ignored) and guards the mapping file outside the tree; a release archives the `mapping.txt` privately so stack traces stay readable.
 - `versionName` is SemVer and `versionCode` is `major × 10000 + minor × 100 + patch`; the release checklist verifies both.
 - Dependency verification uses the committed `gradle/verification-metadata.xml`. After a reviewed dependency change, refresh it with `./gradlew --write-verification-metadata sha256 help`.
-- `./gradlew cyclonedxBom` produces the release SBOM once the CycloneDX plugin is added in 0.1.0. The SBOM is attached to the release, not committed.
+- `./gradlew cyclonedxBom` produces the release SBOM once the CycloneDX plugin is added with the release work in 0.4.0. The SBOM is attached to the release, not committed.
 
 ## Debugging
 

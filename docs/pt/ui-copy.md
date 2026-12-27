@@ -66,6 +66,8 @@ O glossário define o termo; esta tabela traduz para a interface.
 
 ## 5. Strings
 
+As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case` com prefixo de área (`app_`, `nav_`, `action_`, `field_`, `group_`, `settings_`, `recurrence_chip_`).
+
 | Chave | Texto | Onde é usada |
 |---|---|---|
 | `app_name` | Riffs | Ecrã inicial, título |
@@ -145,10 +147,12 @@ O glossário define o termo; esta tabela traduz para a interface.
 | `share_too_large_title` | Partilha demasiado grande | Partilha |
 | `share_too_large` | O texto partilhado é demasiado grande para ser tratado. Copia apenas o link e tenta novamente. | Partilha |
 | `past_date` | Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou. | Validação |
+| `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Validação |
 | `save_success` | Lembrete guardado. | Confirmação |
 | `save_changes` | Guardar alterações | Editar |
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edição |
 | `edit_postponed_notice` | Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva. | Edição |
+| `edit_completed_notice` | Este lembrete está concluído e não pode ser editado. | Edição |
 | `save_first` | Guardar a primeira música | Primeiro arranque |
 | `updated_success` | Lembrete atualizado. | Confirmação |
 | `export_data` | Exportar dados | Definições |
@@ -175,7 +179,7 @@ O glossário define o termo; esta tabela traduz para a interface.
 | `notification_status_unset` | Por ativar | Definições > Notificações |
 | `notification_rationale_title` | Receber avisos | Racional da permissão |
 | `notification_rationale` | O Riffs precisa de te enviar notificações para te lembrar da data que escolheres. | Racional da permissão |
-| `continue` | Continuar | Racional da permissão |
+| `continue_action` | Continuar | Racional da permissão |
 | `not_now` | Agora não | Racional da permissão |
 | `notification_approx` | A notificação pode chegar por volta da hora indicada. | Definições de notificação |
 | `notification_public` | «Tens um lembrete.» | Notificação (ecrã bloqueado) |
@@ -187,13 +191,14 @@ O glossário define o termo; esta tabela traduz para a interface.
 | `export_cancelled` | Exportação cancelada. Nada foi guardado. | Exportação |
 | `export_partial_warning` | A exportação falhou e pode ter ficado um ficheiro incompleto no destino. Verifica e elimina-o. | Exportação |
 | `import_summary` | Vais substituir os dados atuais e as preferências pelos do backup. | Confirmação de importação |
+| `import_confirm` | Substituir dados | SCR-013 |
 | `export_success` | O ficheiro foi guardado no destino que escolheste. | Exportação |
 | `import_success` | Dados importados. | Resultado da importação |
 | `import_too_large` | O ficheiro é demasiado grande para ser importado. Os teus dados atuais não foram alterados. | Importação |
 | `import_error` | Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados. | Erro de importação |
 | `schedule_error` | Não foi possível agendar a notificação. O lembrete foi guardado e será tentado novamente. | Falha de agendamento |
 | `reschedule_success` | Aviso reagendado. | Agendamento |
-| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Vamos tentar novamente. | Importação |
+| `import_reschedule_error` | Os dados foram importados, mas não foi possível reagendar as notificações. Tenta novamente. | Importação |
 | `open_content_error` | Não foi possível abrir o conteúdo. O lembrete mantém-se. | Detalhe |
 | `open_content_offline` | Sem ligação à Internet. Não foi possível abrir o conteúdo agora. O lembrete mantém-se. | Detalhe |
 | `open_settings` | Abrir definições | Permissão |
@@ -244,6 +249,7 @@ O glossário define o termo; esta tabela traduz para a interface.
 | `list_error` | Não foi possível carregar os lembretes. Tenta novamente. | Lista |
 | `save_error` | Não foi possível guardar o lembrete. Tenta novamente. | Criação |
 | `edit_error` | Não foi possível guardar as alterações. Tenta novamente. | Editar |
+| `postpone_error` | Não foi possível adiar o lembrete. Tenta novamente. | Adiar |
 | `delete_error` | Não foi possível eliminar o lembrete. Tenta novamente. | Detalhe |
 | `retry` | Tentar novamente | Erros |
 | `db_recover_title` | Não foi possível abrir os teus dados. | Recuperação |
@@ -266,7 +272,6 @@ Estas chaves pertencem a ecrãs P1 e não são usadas no MVP. Existem para que o
 | `clear_filters` | Limpar filtros | SCR-009 |
 | `apply` | Aplicar | SCR-009 |
 | `filter_active` | Ativos | SCR-009 |
-| `import_confirm` | Substituir dados | SCR-013 |
 | `import_body` | Escolhe um ficheiro de backup do Riffs. | SCR-013 |
 | `import_pick` | Escolher ficheiro | SCR-013 |
 | `import_incompat` | Este ficheiro foi criado por uma versão mais recente do Riffs. Os teus dados atuais não foram alterados. | SCR-013 |

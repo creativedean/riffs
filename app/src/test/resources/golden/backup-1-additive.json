@@ -1,0 +1,39 @@
+{
+    "schemaVersion": 1,
+    "exportedAt": "2026-11-15T10:00:00Z",
+    "items": [
+        {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "url": "https://example.com/album",
+            "title": null,
+            "contentType": null,
+            "notes": null,
+            "status": "active",
+            "createdAt": "2026-11-15T09:00:00Z",
+            "updatedAt": "2026-11-15T09:00:00Z",
+            "futureItemField": "ignored"
+        }
+    ],
+    "reminders": [
+        {
+            "itemId": "00000000-0000-4000-8000-000000000001",
+            "ruleId": null,
+            "effectiveLocal": "2026-11-22T09:00:00",
+            "zoneId": "Europe/Lisbon",
+            "isPostponed": false,
+            "lastCompletedAt": null,
+            "createdAt": "2026-11-15T09:00:00Z",
+            "updatedAt": "2026-11-15T09:00:00Z",
+            "futureReminderField": true
+        }
+    ],
+    "recurrenceRules": [],
+    "preferences": {
+        "theme": "system",
+        "dateFormat": "system",
+        "defaultReminderTime": "09:00:00",
+        "updatedAt": "2026-11-15T10:00:00Z",
+        "futurePreferenceField": 7
+    },
+    "futureField": "ignored"
+}

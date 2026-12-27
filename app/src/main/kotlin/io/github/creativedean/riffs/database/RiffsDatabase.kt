@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package io.github.creativedean.riffs.database
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import io.github.creativedean.riffs.items.ItemDao
+import io.github.creativedean.riffs.items.ItemEntity
+import io.github.creativedean.riffs.items.ItemTypeConverters
+import io.github.creativedean.riffs.preferences.PreferencesDao
+import io.github.creativedean.riffs.preferences.PreferencesEntity
+import io.github.creativedean.riffs.reminders.RecurrenceRuleDao
+import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
+import io.github.creativedean.riffs.reminders.RecurrenceRuleTypeConverters
+import io.github.creativedean.riffs.reminders.ReminderDao
+import io.github.creativedean.riffs.reminders.ReminderEntity
+import io.github.creativedean.riffs.reminders.ReminderTypeConverters
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * The single Room database. The schema is exported to `app/schemas/` and reviewed like code.
+ *
+ * Every version bump ships a numbered `Schema<from>To<to>Migration` and a migration test.
+ * `fallbackToDestructiveMigration` is forbidden (docs/data-model.md §5); detekt fails the build on it.
+ */
+@Database(
+    entities = [
+        ItemEntity::class,
+        ReminderEntity::class,
+        RecurrenceRuleEntity::class,
+        PreferencesEntity::class,
+    ],
+    version = RiffsDatabase.VERSION,
+    exportSchema = true,
+)
+@TypeConverters(ItemTypeConverters::class, ReminderTypeConverters::class, RecurrenceRuleTypeConverters::class)
+internal abstract class RiffsDatabase : RoomDatabase() {
+    /** Set when SQLite reports the file as corrupt or not a database; [LocalData] reads it. */
+    val damaged = MutableStateFlow(false)
+
+    abstract fun itemDao(): ItemDao
+
+    abstract fun reminderDao(): ReminderDao
+
+    abstract fun recurrenceRuleDao(): RecurrenceRuleDao
+
+    abstract fun preferencesDao(): PreferencesDao
+
+    companion object {
+        const val VERSION = 4
+
+        /** The one database file of the application, in its private storage. */
+        const val FILE_NAME = "riffs.db"
+
+        val MIGRATIONS: Array<Migration> = arrayOf(Schema1To2Migration, Schema2To3Migration, Schema3To4Migration)
+
+        /**
+         * Opens the application database. Room opens the file on the first query, so a file that
+         * cannot be read or migrated fails there, never silently as an empty list (docs/ARCHITECTURE.md,
+         * Startup and recovery). Every version bump is covered by [MIGRATIONS].
+         */
+        fun open(context: Context): RiffsDatabase {
+            var opened: RiffsDatabase? = null
+            return Room
+                .databaseBuilder(context.applicationContext, RiffsDatabase::class.java, FILE_NAME)
+                .openHelperFactory(keepingCorruptFile { opened?.damaged?.value = true })
+                .also { builder -> MIGRATIONS.forEach { builder.addMigrations(it) } }
+                .build()
+                .also { opened = it }
+        }
+    }
+}

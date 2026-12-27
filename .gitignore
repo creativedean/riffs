@@ -39,9 +39,6 @@ captures/
 Thumbs.db
 *.log
 
-# Debate state files
-.adversarial/
-
 # Python (scripts de documentação/schema)
 __pycache__/
 *.py[cod]

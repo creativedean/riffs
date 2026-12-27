@@ -334,7 +334,7 @@ O sistema valida o host contra uma allow-list fixa de serviços musicais:
 - SoundCloud: `soundcloud.com`, `*.soundcloud.com`
 - Deezer: `deezer.com`, `*.deezer.com`, `deezer.page.link`
 - Tidal: `tidal.com`, `*.tidal.com`
-- Amazon Music: um host que comece por `music.amazon.`; outros hosts da Amazon, incluindo `amazon.com/music/...`, estão fora da lista e exigem confirmação
+- Amazon Music: os hosts fixos de país `music.amazon.com`, `music.amazon.co.uk`, `music.amazon.de`, `music.amazon.fr`, `music.amazon.es`, `music.amazon.it`, `music.amazon.co.jp`, `music.amazon.in`, `music.amazon.com.br`, `music.amazon.com.mx`, `music.amazon.com.au`, `music.amazon.ca`, `music.amazon.nl`, `music.amazon.se`, `music.amazon.pl`, `music.amazon.com.tr`, `music.amazon.ae`, `music.amazon.sg`; outros hosts da Amazon, incluindo `amazon.com/music/...`, estão fora da lista e exigem confirmação
 - Mixcloud: `mixcloud.com`, `*.mixcloud.com`
 
 Um host corresponde quando é igual a um apex ou termina em `.` mais um apex. Um URL fora da lista exige confirmação explícita antes de guardar. A confirmação é pedida sempre; não é memorizada entre links ou sessões.
@@ -817,7 +817,7 @@ Cada item deverá possuir um identificador persistente, independente do título 
 
 O utilizador deverá poder exportar os dados para um ficheiro JSON. Se o documento exceder 5 MiB, a exportação falha com uma mensagem e não escreve um ficheiro parcial.
 
-A exportação serializa e valida o documento inteiro antes de abrir o destino. Escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário. Se a cópia falhar, devolve `export_error`, nunca `export_success`, e não deixa um ficheiro parcial no destino. Quando não existe ficheiro temporário disponível, escreve diretamente e valida o resultado antes de declarar sucesso. Se a escrita direta falhar, elimina o ficheiro parcial no destino; se a eliminação também falhar, devolve `export_error` e avisa que pode ter ficado um ficheiro parcial.
+A exportação lê itens e lembretes numa única transação e serializa e valida o documento inteiro com o mesmo validador da importação antes de abrir o destino, pelo que nunca produz um ficheiro que recusaria restaurar. Se a escrita do ficheiro temporário falhar, devolve `export_error` e deixa intacto um ficheiro já existente no destino. Copia o ficheiro temporário para o URI escolhido e elimina o temporário. Se a cópia falhar depois de o destino ser aberto, devolve `export_error`, nunca `export_success`, e elimina o ficheiro parcial no destino; se a eliminação também falhar, devolve `export_error` e avisa que pode ter ficado um ficheiro parcial. Quando não existe ficheiro temporário disponível, escreve diretamente e valida o resultado antes de declarar sucesso. Se a escrita direta falhar antes de o destino ser aberto, devolve `export_error` e deixa intacto um ficheiro já existente no destino; se falhar depois de abrir, elimina o ficheiro parcial no destino e avisa quando a eliminação também falha. Falhas da plataforma, como uma permissão de armazenamento revogada, devolvem `export_error` e nunca terminam a aplicação.
 
 O ficheiro deverá incluir:
 - Versão do esquema.
@@ -833,7 +833,8 @@ O ficheiro deverá incluir:
 - O ficheiro cumpre `api/backup.schema.json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
 - Uma cópia falhada devolve `export_error` e nunca declara sucesso.
-- Uma escrita direta falhada elimina o ficheiro parcial; se não conseguir, o erro avisa que pode ter ficado um ficheiro parcial.
+- Uma escrita falhada do temporário devolve `export_error` e deixa intacto um backup já existente no destino; uma falha da plataforma é reportada como erro de exportação ou importação e nunca termina a aplicação.
+- Uma escrita direta falhada antes de o destino ser aberto deixa intacto um backup já existente no destino; uma falha depois de abrir elimina o ficheiro parcial e, se não conseguir, o erro avisa que pode ter ficado um ficheiro parcial.
 - Os dados exportados incluem itens, lembretes, regras e preferências.
 
 ### FR-BKP-002 — Destino do ficheiro
@@ -884,7 +885,7 @@ Um ficheiro inválido ou incompatível não deverá provocar a perda dos dados e
 **Critérios de aceitação:**
 - Uma falha a meio deixa os dados anteriores intactos.
 - Os dados restaurados são confirmados antes de os alarmes serem reconstruídos.
-- Uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente.
+- Uma falha na reconstrução mantém os dados restaurados e devolve `schedule_error` sem reverter nem repetir automaticamente.
 
 A importação é executada numa transação e confirma antes de `schedule.rescheduleAll()` correr.
 
@@ -892,13 +893,13 @@ A importação é executada numa transação e confirma antes de `schedule.resch
 
 **Prioridade:** P1
 
-O sistema deverá verificar se os registos importados possuem identificadores, URLs e campos obrigatórios válidos. A validação de URL aceita qualquer URL absoluto `http` ou `https` e rejeita um URL acima de 64 KiB com `invalid_document`; a allow-list de captura não é aplicada na importação, para que um backup mantenha links que o utilizador já confirmou.
+O sistema deverá verificar se os registos importados possuem identificadores, URLs e campos obrigatórios válidos. A validação de URL aceita qualquer URL absoluto `http` ou `https` com host e rejeita um URL acima de 64 KiB em bytes UTF-8 com `invalid_document`; a allow-list de captura não é aplicada na importação, para que um backup mantenha links que o utilizador já confirmou.
 
 **Critérios de aceitação:**
 - Campos obrigatórios em falta ou referências pendentes rejeitam o ficheiro.
 - Nenhum dado parcial é escrito.
-- Um URL fora da allow-list atual é aceite quando é um URL absoluto `http(s)` válido.
-- Um URL acima de 64 KiB rejeita o ficheiro com `invalid_document`.
+- Um URL fora da allow-list atual é aceite quando é um URL absoluto `http(s)` com host.
+- Um URL sem host ou acima de 64 KiB em bytes UTF-8 rejeita o ficheiro com `invalid_document`.
 
 ### FR-BKP-007 — Corrupção da base de dados local
 
@@ -1276,7 +1277,7 @@ O PRD fixa o que não pode deixar de ser testado: cálculo de recorrências e do
 
 A fonte das fases, marcos, issues e critérios de entrega é [`process.md`](./process.md) e o issue tracker. O PRD não fixa a ordem de implementação nem a stack.
 
-O backlog corta fatias verticais por risco: primeiro a fundação que compila, testa e instala; depois a captura e persistência; depois o tempo e as notificações; depois partilha e backup; por fim a consolidação do MVP. Pesquisa, arquivo, mensal e personalizado não bloqueiam o MVP.
+O backlog corta fatias verticais por risco: primeiro a fundação que compila, testa e instala; depois a captura, persistência e backup; depois o tempo e as notificações; depois a partilha; por fim a consolidação do MVP. Pesquisa, arquivo, mensal e personalizado não bloqueiam o MVP.
 
 ---
 
@@ -1340,16 +1341,16 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-014 | No MVP, todo o item criado tem data; não há criação de item sem lembrete. | FR-CAP-001, `CONTEXT.pt.md` |
 | D-015 | A licença é **AGPL-3.0-or-later**. O MVP é de uso pessoal; a distribuição pública segue a mesma licença. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | A extração da partilha prefere `EXTRA_TEXT`, recorre ao `EXTRA_HTML_TEXT` descodificado, retira o primeiro URL `http(s)`, remove a pontuação final e para aos 64 KiB. | FR-CAP-003 |
-| D-017 | A exportação valida o documento inteiro, escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário; uma cópia falhada devolve `export_error` e nunca declara sucesso, com escrita direta quando não há temporário. | FR-BKP-001 |
-| D-018 | A importação confirma primeiro os dados restaurados e só depois reconstrói os alarmes; uma falha na reconstrução mantém os dados e tenta novamente. | FR-BKP-005 |
+| D-017 | A exportação valida o documento inteiro, escreve um ficheiro temporário, copia-o para o URI escolhido e elimina o temporário; uma escrita falhada do temporário deixa o destino intacto, uma cópia falhada devolve `export_error` e nunca declara sucesso, e falhas da plataforma são mapeadas para erros, com escrita direta quando não há temporário. | FR-BKP-001 |
+| D-018 | A importação confirma primeiro os dados restaurados e só depois reconstrói os alarmes; uma falha na reconstrução mantém os dados e devolve `schedule_error` sem reverter nem repetir automaticamente. | FR-BKP-005 |
 | D-019 | Uma base de dados de itens corrompida mostra um ecrã de recuperação com nova tentativa e eliminação destrutiva confirmada; o ficheiro é mantido até à confirmação, e restaurar um backup é o caminho de recuperação P1. | FR-BKP-007 |
 | D-020 | O racional da notificação é mostrado quando o primeiro lembrete é criado, antes de `POST_NOTIFICATIONS`; o canal é `reminders` com importância predefinida, privado no ecrã bloqueado, e não é pedida permissão de alarmes exatos. | FR-NOT-006 |
 | D-021 | A allow-list de serviços musicais é consultiva: um host desconhecido exige confirmação explícita, e um caminho de navegação apenas avisa; nada é rejeitado nem guardado em silêncio. | FR-CAP-007 |
 | D-022 | Texto partilhado sem URL preenche o campo Link com o texto recebido e mostra `invalid_url`; o utilizador pode corrigi-lo. | FR-CAP-003 |
 | D-023 | A confirmação de host desconhecido é pedida sempre; não é memorizada entre links ou sessões. | FR-CAP-007 |
 | D-024 | A allow-list inclui os hosts antigos da Apple Music `itunes.apple.com` e os seus subdomínios. | FR-CAP-007 |
-| D-025 | Só `music.amazon.*` é tratado como Amazon Music; outros hosts da Amazon, incluindo `amazon.com/music/...`, exigem confirmação. | FR-CAP-007 |
-| D-026 | Se a escrita direta da exportação falhar, o ficheiro parcial no destino é eliminado; se a eliminação também falhar, `export_error` avisa que pode ter ficado um ficheiro parcial. | FR-BKP-001 |
+| D-025 | Só os hosts fixos de país da Amazon Music listados no FR-CAP-007 são tratados como Amazon Music; o prefixo `music.amazon.` sozinho não corresponde, e outros hosts da Amazon, incluindo `amazon.com/music/...`, exigem confirmação. | FR-CAP-007 |
+| D-026 | Se a escrita direta da exportação falhar, o ficheiro parcial no destino só é eliminado depois de o destino ser aberto; se a abertura falhar, um backup existente fica intacto, e se a eliminação também falhar, `export_error` avisa que pode ter ficado um ficheiro parcial. | FR-BKP-001 |
 | D-027 | A eliminação de recuperação remove a base de dados e as preferências e devolve a aplicação ao primeiro arranque. | FR-BKP-007 |
 | D-028 | O aviso de duplicado não bloqueante também se aplica quando uma edição altera o link para um URL equivalente. | FR-CAP-006 |
 | D-029 | O campo Link manual tem o limite de 64 KiB; acima disso mostra `invalid_url` e não guarda. | FR-CAP-001 |
@@ -1359,8 +1360,8 @@ As decisões fechadas não voltam a ser questões em aberto. Uma alteração exi
 | D-033 | A exportação declara `application/json`; a importação aceita `application/json` e `text/plain`, validando o conteúdo independentemente do MIME. | FR-BKP-002, FR-BKP-003 |
 | D-034 | A importação aceita qualquer URL absoluto `http(s)`; a allow-list de captura não é aplicada ao conteúdo do backup. | FR-BKP-006 |
 | D-035 | O MVP não envia notificação de recuperação quando a entrega é atrasada ou falhada; a ocorrência fica atrasada na abertura seguinte. Um resumo de recuperação é P1. | FR-NOT-001 |
-| D-036 | Até a importação chegar em 0.6.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
-| D-037 | A importação rejeita um URL acima de 64 KiB com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
+| D-036 | Até a importação chegar em 0.2.0, as migrações Room são apenas aditivas; uma migração destrutiva bloqueia a release. | `data-model.md`, `process.md` |
+| D-037 | A importação rejeita um URL sem host ou acima de 64 KiB em bytes UTF-8 com `invalid_document`, além de validar um URL absoluto `http(s)`. | FR-BKP-006 |
 | D-038 | Um item pontual concluído não tem ação «Rever» no MVP; o utilizador cria um novo item. «Rever» é P1. | FR-OCC-002, SCR-005 |
 | D-039 | A recuperação é acionada por falha de abertura ou migração e por `SQLITE_CORRUPT`/`SQLITE_NOTADB`; sem `quick_check` em cada arranque. | FR-BKP-007 |
 | D-040 | O backup encriptado é P2 e opcional; o MVP e o P1 exportam JSON não encriptado, e a password nunca é guardada. | FR-BKP-009, `security.md` |

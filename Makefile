@@ -1,5 +1,5 @@
-# Stack entry points. The Gradle wrapper lands with 0.1.0;
-# until then only docs-check and schema-check work. Keep the names: agents and CI call them.
+# Stack entry points. Keep the names: agents and CI call them.
+# Quality gates: Kotlin warnings as errors, Spotless/ktlint, detekt and Android Lint.
 
 .PHONY: help docs-check schema-check secrets check test lint fmt build run connected-test
 
@@ -18,11 +18,11 @@ secrets:         ## scan the working tree for committed secrets (needs gitleaks)
 fmt:             ## apply formatting
 	@./gradlew spotlessApply
 
-lint:            ## format check, static analysis and Android lint
-	@./gradlew spotlessCheck detekt lint
+lint:            ## format check, static analysis (with type resolution) and Android lint
+	@./gradlew spotlessCheck detekt detektMain detektTest lint
 
-test:            ## unit and integration tests
-	@./gradlew testDebugUnitTest
+test:            ## unit and integration tests with the coverage threshold
+	@./gradlew testDebugUnitTest koverHtmlReportDebug koverVerifyDebug
 
 connected-test:  ## instrumented tests on a connected device
 	@./gradlew connectedDebugAndroidTest
@@ -33,5 +33,5 @@ build:           ## build the debug APK
 run:             ## install and run the debug app
 	@./gradlew installDebug
 
-# The one command run before every commit and in CI.
+# The one command run before every commit.
 check: docs-check schema-check secrets lint test

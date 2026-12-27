@@ -16,7 +16,7 @@ Como correr, construir, testar e depurar o Riffs numa máquina limpa.
 - `gitleaks` no path para `make secrets`.
 - Sem variáveis de ambiente e sem segredos.
 
-O Gradle wrapper, o projeto Android e as versões fixas das bibliotecas são criados em 0.1.0. O wrapper é versionado e fixa o Gradle; as versões de AGP, Kotlin e bibliotecas vivem em `gradle/libs.versions.toml`. Os comandos abaixo são o contrato que esse marco tem de cumprir.
+O Gradle wrapper é versionado e fixa o Gradle com o seu checksum; as versões de AGP, Kotlin, KSP e bibliotecas vivem em `gradle/libs.versions.toml`. O projeto é um único módulo `:app` com os pacotes de [`ARCHITECTURE.md`](./ARCHITECTURE.md); o manifesto desativa o backup automático do Android e `data_extraction_rules.xml` exclui todos os domínios. Os quality gates são verificações reais que falham, sem baseline: o Kotlin compila com `allWarningsAsErrors`; o Android Lint corre com `warningsAsErrors`, `abortOnError` e `checkReleaseBuilds`; o detekt lê `config/detekt/detekt.yml` e corre com resolução de tipos (`detektMain`, `detektTest`), por isso `!!`, `println` e `System.out` falham; o Spotless corre o ktlint a partir de `.editorconfig` e exige o cabeçalho SPDX em todo arquivo-fonte Kotlin. O ktlint e o detekt aceitam nomes em PascalCase nas funções `@Composable`, e o detekt não assinala como não usadas as funções `@Preview`. `make fmt` aplica a formatação; `make lint` verifica-a e corre a análise estática; `make check` corre docs, schema do backup, verificação de segredos, formatação, lint e testes unitários. `make test` corre também o teste de arquitetura Konsist e verifica pelo menos 80% de cobertura de linhas nos pacotes de domínio com Kover; a UI Compose, o código gerado e os adaptadores ficam excluídos. O `explicitApi()` continua adiado enquanto o projeto for o único módulo `:app`.
 
 ## Primeira execução
 
@@ -35,8 +35,8 @@ Se o SDK não for encontrado, criar `local.properties` com `sdk.dir=/caminho/par
 
 | Comando | Faz |
 |---|---|
-| `make check` | Docs, schema do backup, verificação de formato, lint e testes unitários; correr antes de cada commit |
-| `make test` | Testes unitários e de integração |
+| `make check` | Docs, schema do backup, verificação de formato, lint e testes; correr antes de cada commit |
+| `make test` | Testes unitários e de integração, teste de arquitetura e limiar de cobertura |
 | `make lint` | Verificação de formato, detekt e Android lint |
 | `make secrets` | Verificar a árvore de trabalho com gitleaks |
 | `make fmt` | Aplicar formatação |
@@ -46,11 +46,13 @@ Se o SDK não for encontrado, criar `local.properties` com `sdk.dir=/caminho/par
 
 ## Release e cadeia de fornecimento
 
+O endurecimento da release — R8, mapping, assinatura, SBOM e verificação de dependências — passa para o 0.4.0 com a primeira release. O marco 0.1.0 entrega apenas o build, os quality gates e o Room.
+
 - `./gradlew assembleRelease` constrói a release com minificação e redução de recursos. As keep rules do Room e do `kotlinx.serialization` vivem em `proguard-rules.pro`.
 - A chave de assinatura nunca entra no repositório. O mantenedor guarda `keystore.properties` localmente (ignorado) e o ficheiro de mapping fora da árvore; uma release arquiva o `mapping.txt` em privado para manter as stack traces legíveis.
 - `versionName` é SemVer e `versionCode` é `major × 10000 + minor × 100 + patch`; o checklist de release verifica ambos.
 - A verificação de dependências usa o `gradle/verification-metadata.xml` versionado. Depois de uma alteração de dependência revista, atualiza-se com `./gradlew --write-verification-metadata sha256 help`.
-- `./gradlew cyclonedxBom` produz o SBOM da release quando o plugin CycloneDX for adicionado no 0.1.0. O SBOM é anexado à release, não é commitado.
+- `./gradlew cyclonedxBom` produz o SBOM da release quando o plugin CycloneDX for adicionado com o trabalho de release no 0.4.0. O SBOM é anexado à release, não é commitado.
 
 ## Depuração
 

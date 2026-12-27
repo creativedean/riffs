@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Riffs</string>
+    <string name="empty_title">Ainda não tens lembretes</string>
+    <string name="empty_body">Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde.</string>
+    <string name="create">Criar lembrete</string>
+    <!-- First launch (SCR-014). Keys and text follow docs/ui-copy.md. -->
+    <string name="welcome_title">Bem-vindo ao Riffs</string>
+    <string name="save_first">Guardar a primeira música</string>
+
+    <!-- Navigation, settings (SCR-011) and about (SCR-017). Keys and text follow docs/ui-copy.md. -->
+    <string name="nav_reminders">Lembretes</string>
+    <string name="nav_settings">Definições</string>
+    <string name="action_back">Voltar</string>
+    <string name="settings_notifications">Notificações</string>
+    <string name="notification_status_on">Ativadas</string>
+    <string name="notification_status_off">Desativadas</string>
+    <string name="notification_status_unset">Por ativar</string>
+    <string name="backup_empty">Ainda não exportaste nenhum backup.</string>
+    <string name="last_backup">Último backup: %1$s</string>
+    <string name="notification_approx">A notificação pode chegar por volta da hora indicada.</string>
+    <string name="notification_lock_note">No ecrã bloqueado, a notificação mostra apenas o texto público.</string>
+    <string name="settings_data_backup">Dados e backup</string>
+    <string name="data_local">Os teus dados ficam guardados neste dispositivo.</string>
+    <string name="export_data">Exportar dados</string>
+    <string name="backup_warning">O ficheiro exportado contém os teus dados e não está encriptado. Guarda-o num local seguro.</string>
+    <string name="export_local_only">O ficheiro fica apenas no destino que escolheres.</string>
+    <string name="export_preparing">A preparar o ficheiro…</string>
+    <string name="export_no_data">Ainda não tens lembretes para exportar.</string>
+    <string name="export_success">O ficheiro foi guardado no destino que escolheste.</string>
+    <string name="export_cancelled">Exportação cancelada. Nada foi guardado.</string>
+    <string name="export_too_large">Os dados são demasiado grandes para um único ficheiro de backup. Não foi criado nenhum ficheiro.</string>
+    <string name="export_error">Não foi possível exportar os teus dados. Tenta novamente.</string>
+    <string name="export_partial_warning">A exportação falhou e pode ter ficado um ficheiro incompleto no destino. Verifica e elimina-o.</string>
+    <string name="import_data">Importar dados</string>
+    <string name="import_summary">Vais substituir os dados atuais e as preferências pelos do backup.</string>
+    <string name="import_confirm">Substituir dados</string>
+    <string name="import_success">Dados importados.</string>
+    <string name="import_error">Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados.</string>
+    <string name="import_too_large">O ficheiro é demasiado grande para ser importado. Os teus dados atuais não foram alterados.</string>
+    <string name="import_reschedule_error">Os dados foram importados, mas não foi possível reagendar as notificações. Tenta novamente.</string>
+    <string name="settings_app">Aplicação</string>
+    <string name="label_version">Versão</string>
+    <string name="label_about">Informação sobre o produto e sobre os dados locais</string>
+    <string name="about_title">Sobre o Riffs</string>
+    <string name="about_1">O Riffs guarda links de músicas, álbuns e playlists e faz-os voltar na data que escolheres.</string>
+    <string name="about_2">Funciona sem Internet e sem conta. Os teus dados ficam neste dispositivo e podes exportá-los quando quiseres.</string>
+    <string name="about_3">O Riffs não reproduz música nem é uma rede social: só te lembra de voltar.</string>
+
+    <string name="overdue">Em atraso</string>
+    <string name="today">Hoje</string>
+    <string name="tomorrow">Amanhã</string>
+    <string name="next_7_days">Próximos 7 dias</string>
+    <string name="later">Mais tarde</string>
+    <string name="group_completed">Concluídos</string>
+    <string name="state_postponed">Adiado</string>
+    <string name="list_error">Não foi possível carregar os lembretes. Tenta novamente.</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="opening_data">A abrir os teus dados…</string>
+
+    <!-- Data recovery (SCR-015). Keys and text follow docs/ui-copy.md. -->
+    <string name="db_recover_title">Não foi possível abrir os teus dados.</string>
+    <string name="db_recover_body">O ficheiro de dados locais está danificado. Podes tentar novamente ou apagar os dados locais. Um backup exportado pode ser importado depois.</string>
+    <string name="db_retry">Tentar novamente</string>
+    <string name="db_delete_title">Apagar dados locais?</string>
+    <string name="db_delete_body">Todos os lembretes e preferências guardados neste dispositivo serão apagados. Esta ação não pode ser desfeita.</string>
+    <string name="db_delete_confirm">Apagar dados</string>
+    <string name="db_delete_keep">Manter dados</string>
+
+    <!-- Create form. Keys and text follow docs/ui-copy.md. -->
+    <string name="save">Guardar lembrete</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">OK</string>
+    <string name="field_link">Link</string>
+    <string name="field_date">Data</string>
+    <string name="field_time">Hora</string>
+    <string name="invalid_url">Este link não parece ser válido. Verifica o endereço e tenta novamente.</string>
+    <string name="link_required">Indica o link.</string>
+    <string name="date_required">Escolhe uma data.</string>
+    <string name="time_invalid">Indica uma hora válida, entre 00:00 e 23:59.</string>
+    <string name="past_date">Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou.</string>
+    <string name="save_error">Não foi possível guardar o lembrete. Tenta novamente.</string>
+    <string name="navigation_warning">Este link parece ser uma página inicial ou de pesquisa. Podes guardá-lo na mesma.</string>
+    <string name="domain_unknown_title">Este serviço não está na lista de serviços suportados.</string>
+    <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
+    <string name="domain_unknown_confirm">Guardar mesmo assim</string>
+    <string name="duplicate_title">Este conteúdo já está guardado.</string>
+    <string name="duplicate_body">Podes abrir o lembrete existente ou guardar mesmo assim.</string>
+    <string name="duplicate_open_existing">Abrir lembrete existente</string>
+    <string name="duplicate_save_anyway">Guardar mesmo assim</string>
+
+    <!-- Android share (SCR-003). Keys and text follow docs/ui-copy.md. -->
+    <string name="shared_from">Recebido de %1$s</string>
+    <string name="shared_from_unknown">Recebido de outra aplicação</string>
+    <string name="share_too_large_title">Partilha demasiado grande</string>
+    <string name="share_too_large">O texto partilhado é demasiado grande para ser tratado. Copia apenas o link e tenta novamente.</string>
+
+    <!-- Edit form (SCR-007). Keys and text follow docs/ui-copy.md. -->
+    <string name="edit_title">Editar lembrete</string>
+    <string name="save_changes">Guardar alterações</string>
+    <string name="edit_rule_notice">Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar.</string>
+    <string name="edit_postponed_notice">Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva.</string>
+    <string name="edit_completed_notice">Este lembrete está concluído e não pode ser editado.</string>
+    <string name="edit_error">Não foi possível guardar as alterações. Tenta novamente.</string>
+
+    <!-- Reminder detail. Keys and text follow docs/ui-copy.md. -->
+    <string name="edit">Editar</string>
+    <string name="open_content">Abrir conteúdo</string>
+    <string name="open_content_error">Não foi possível abrir o conteúdo. O lembrete mantém-se.</string>
+    <string name="label_saved">Guardado</string>
+    <string name="label_next_occurrence">Próxima ocorrência</string>
+    <string name="label_recurrence">Repetição</string>
+    <string name="label_state">Estado</string>
+    <string name="complete">Concluir</string>
+    <string name="complete_success">Ocorrência concluída.</string>
+    <string name="complete_error">Não foi possível concluir a ocorrência. O lembrete mantém-se. Tenta novamente.</string>
+    <string name="last_completed">Última conclusão</string>
+    <string name="state_pending">Pendente</string>
+    <string name="state_overdue">Em atraso</string>
+    <string name="item_completed">Concluído</string>
+
+    <!-- Postpone occurrence (SCR-006). Keys and text follow docs/ui-copy.md. -->
+    <string name="postpone">Adiar</string>
+    <string name="postpone_title">Adiar ocorrência</string>
+    <string name="postpone_later_today">Mais tarde hoje</string>
+    <string name="postpone_tomorrow">Amanhã</string>
+    <string name="postpone_week">Daqui a 7 dias</string>
+    <string name="postpone_pick">Escolher data</string>
+    <string name="postpone_keeps">Adiar muda só esta ocorrência. A repetição mantém-se.</string>
+    <string name="postpone_success">Lembrete adiado.</string>
+    <string name="postpone_error">Não foi possível adiar o lembrete. Tenta novamente.</string>
+
+    <!-- Delete reminder. Keys and text follow docs/ui-copy.md. -->
+    <string name="delete">Eliminar</string>
+    <string name="delete_title">Eliminar lembrete?</string>
+    <string name="delete_body">Este lembrete e a ocorrência efetiva serão removidos. Esta ação não pode ser desfeita.</string>
+    <string name="delete_keep">Manter lembrete</string>
+    <string name="delete_error">Não foi possível eliminar o lembrete. Tenta novamente.</string>
+
+    <!-- Recurrence (SCR-004). Keys and text follow docs/ui-copy.md. -->
+    <string name="field_repeat">Repetir</string>
+    <string name="recurrence_chip_daily">Diário</string>
+    <string name="recurrence_chip_weekly">Semanal</string>
+    <string name="recurrence_none">Não repetir</string>
+    <string name="recurrence_daily">Todos os dias</string>
+    <string name="recurrence_weekly">Todas as semanas</string>
+    <string name="recurrence_none_summary">Não se repete.</string>
+    <string name="recurrence_daily_summary">Repetir todos os dias.</string>
+    <string name="recurrence_weekly_summary">Repetir todas as semanas.</string>
+
+    <!-- Notification. Keys and text follow docs/ui-copy.md. -->
+    <string name="channel_reminders_name">Lembretes</string>
+    <string name="channel_reminders_description">Avisos dos teus lembretes.</string>
+    <string name="notification_message">Está na hora de voltares a este conteúdo.</string>
+    <string name="notification_public">Tens um lembrete.</string>
+    <string name="notification_rationale_title">Receber avisos</string>
+    <string name="notification_rationale">O Riffs precisa de te enviar notificações para te lembrar da data que escolheres.</string>
+    <!-- docs/ui-copy.md names this key `continue`, a reserved word in Kotlin and Java. -->
+    <string name="continue_action">Continuar</string>
+    <string name="not_now">Agora não</string>
+    <string name="notifications_off">As notificações estão desativadas. Podes ativá-las nas definições do dispositivo para receberes os teus lembretes.</string>
+    <string name="open_settings">Abrir definições</string>
+    <string name="schedule_error">Não foi possível agendar a notificação. O lembrete foi guardado e será tentado novamente.</string>
+    <string name="reschedule_success">Aviso reagendado.</string>
+</resources>

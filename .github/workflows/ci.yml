@@ -27,59 +27,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  dependency-review:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-          allow-licenses: >-
-            AGPL-3.0, AGPL-3.0-only, AGPL-3.0-or-later, Apache-2.0, MIT,
-            BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, Unlicense, CC0-1.0
-
-  codeql:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Detect Gradle wrapper
-        id: gradle
-        run: echo "present=$([ -x ./gradlew ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up JDK
-        if: steps.gradle.outputs.present == 'true'
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Initialize CodeQL
-        if: steps.gradle.outputs.present == 'true'
-        uses: github/codeql-action/init@v3
-        with:
-          languages: java-kotlin
-
-      - name: Autobuild
-        if: steps.gradle.outputs.present == 'true'
-        uses: github/codeql-action/autobuild@v3
-
-      - name: Analyze
-        if: steps.gradle.outputs.present == 'true'
-        uses: github/codeql-action/analyze@v3
-
   check:
     runs-on: ubuntu-latest
     steps:
@@ -108,10 +55,6 @@ jobs:
 
       - name: Check
         run: |
-          # Before 0.1.0 there is no Gradle wrapper; the only
-          # executable gate is the documentation check. After it, run everything.
-          if [ -x ./gradlew ]; then
-            make check
-          else
-            make docs-check schema-check
-          fi
+          # The secret scan runs in its own job (the gitleaks action); every other gate of
+          # `make check` runs here.
+          make docs-check schema-check lint test

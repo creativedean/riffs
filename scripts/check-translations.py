@@ -40,6 +40,8 @@ PAIRS = [
     ("docs/adr/0008-agpl-licence.md", "docs/pt/adr/0008-agpl-licence.md"),
     ("docs/adr/0009-visual-direction.md", "docs/pt/adr/0009-visual-direction.md"),
     ("docs/adr/0010-module-layout.md", "docs/pt/adr/0010-module-layout.md"),
+    ("docs/adr/0011-additive-backup-fields.md", "docs/pt/adr/0011-additive-backup-fields.md"),
+    ("docs/adr/0012-schedule-error-without-retry.md", "docs/pt/adr/0012-schedule-error-without-retry.md"),
 ]
 
 fail = False

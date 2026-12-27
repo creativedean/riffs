@@ -334,7 +334,7 @@ The system validates the host against a fixed allow-list of music services:
 - SoundCloud: `soundcloud.com`, `*.soundcloud.com`
 - Deezer: `deezer.com`, `*.deezer.com`, `deezer.page.link`
 - Tidal: `tidal.com`, `*.tidal.com`
-- Amazon Music: a host starting with `music.amazon.`; other Amazon hosts, including `amazon.com/music/...`, are outside the list and require confirmation
+- Amazon Music: the fixed country hosts `music.amazon.com`, `music.amazon.co.uk`, `music.amazon.de`, `music.amazon.fr`, `music.amazon.es`, `music.amazon.it`, `music.amazon.co.jp`, `music.amazon.in`, `music.amazon.com.br`, `music.amazon.com.mx`, `music.amazon.com.au`, `music.amazon.ca`, `music.amazon.nl`, `music.amazon.se`, `music.amazon.pl`, `music.amazon.com.tr`, `music.amazon.ae`, `music.amazon.sg`; other Amazon hosts, including `amazon.com/music/...`, are outside the list and require confirmation
 - Mixcloud: `mixcloud.com`, `*.mixcloud.com`
 
 A host matches when it equals an apex or ends with `.` plus an apex. A URL outside the list requires an explicit confirmation before saving. The confirmation is requested every time; it is not remembered between links or sessions.
@@ -817,7 +817,7 @@ Each item should have a persistent identifier, independent of the title and the 
 
 The user should be able to export the data to a JSON file. If the document exceeds 5 MiB, the export fails with a message and does not write a partial file.
 
-The export serialises and validates the whole document before opening the destination. It writes a temporary file, copies it to the chosen URI and deletes the temporary file. If the copy fails, it reports `export_error`, never `export_success`, and leaves no partial destination file. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails, it deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain.
+The export reads items and reminders in a single transaction and serialises and validates the whole document with the same validator as import before opening the destination, so it never produces a file it would refuse to restore. If writing the temporary file fails, it reports `export_error` and leaves an existing destination file untouched. It copies the temporary file to the chosen URI and deletes the temporary file. If the copy fails after the destination is opened, it reports `export_error`, never `export_success`, and deletes the partial destination file; if deletion also fails, it reports `export_error` and warns that a partial file may remain. When a temporary file is unavailable, it writes directly and validates the result before claiming success. If the direct write fails before the destination is opened, it reports `export_error` and leaves an existing destination file untouched; if it fails after opening, it deletes the partial destination file and warns when deletion also fails. Platform failures such as a revoked storage permission report `export_error` and never crash.
 
 The file should include:
 - Schema version.
@@ -833,7 +833,8 @@ The file should include:
 - The file matches `api/backup.schema.json`.
 - Export above 5 MiB fails with `export_too_large` and leaves no partial file.
 - A failed copy reports `export_error` and never reports success.
-- A failed direct write deletes the partial file; if it cannot, the error warns that a partial file may remain.
+- A failed temporary write reports `export_error` and leaves an existing destination backup untouched; a platform failure is reported as an export or import error and never crashes.
+- A failed direct write before the destination is opened leaves an existing destination backup untouched; a failure after opening deletes the partial file, and if it cannot, the error warns that a partial file may remain.
 - The exported data includes items, reminders, rules and preferences.
 
 ### FR-BKP-002 — File destination
@@ -884,7 +885,7 @@ An invalid or incompatible file should not cause the loss of existing data.
 **Acceptance criteria:**
 - A failure halfway leaves the previous data intact.
 - The restored data is committed before the alarms are rebuilt.
-- A rebuild failure keeps the restored data, reports `schedule_error` and retries.
+- A rebuild failure keeps the restored data and reports `schedule_error` without rolling back or automatic retry.
 
 The import is executed in a transaction and commits before `schedule.rescheduleAll()` runs.
 
@@ -892,13 +893,13 @@ The import is executed in a transaction and commits before `schedule.rescheduleA
 
 **Priority:** P1
 
-The system should verify that the imported records have valid identifiers, URLs and mandatory fields. URL validation accepts any absolute `http` or `https` URL and rejects a URL above 64 KiB with `invalid_document`; the capture allow-list is not applied on import, so a backup keeps links the user previously confirmed.
+The system should verify that the imported records have valid identifiers, URLs and mandatory fields. URL validation accepts any absolute `http` or `https` URL with a host and rejects a URL above 64 KiB in UTF-8 bytes with `invalid_document`; the capture allow-list is not applied on import, so a backup keeps links the user previously confirmed.
 
 **Acceptance criteria:**
 - Missing mandatory fields or dangling references reject the file.
 - No partial data is written.
-- A URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL.
-- A URL above 64 KiB rejects the file with `invalid_document`.
+- A URL outside the current allow-list is accepted when it is a valid absolute `http(s)` URL with a host.
+- A URL without a host or above 64 KiB in UTF-8 bytes rejects the file with `invalid_document`.
 
 ### FR-BKP-007 — Local database corruption
 
@@ -1276,7 +1277,7 @@ The PRD fixes what cannot go untested: recurrence and anchor day calculation; lo
 
 The source of the phases, milestones, issues and delivery criteria is [`process.md`](./process.md) and the issue tracker. The PRD does not fix the order of implementation or the stack.
 
-The backlog cuts vertical slices by risk: first the foundation that compiles, tests and installs; then capture and persistence; then time and notifications; then sharing and backup; finally the consolidation of the MVP. Search, archive, monthly and custom recurrence do not block the MVP.
+The backlog cuts vertical slices by risk: first the foundation that compiles, tests and installs; then capture, persistence and backup; then time and notifications; then sharing; finally the consolidation of the MVP. Search, archive, monthly and custom recurrence do not block the MVP.
 
 ---
 
@@ -1340,16 +1341,16 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-014 | In the MVP, every item created has a date; there is no creation of an item without a reminder. | FR-CAP-001, `CONTEXT.md` |
 | D-015 | The licence is **AGPL-3.0-or-later**. The MVP is for personal use; public distribution follows the same licence. | `README.md`, `LICENSE`, `docs/process.md` |
 | D-016 | Share extraction prefers `EXTRA_TEXT`, falls back to decoded `EXTRA_HTML_TEXT`, takes the first `http(s)` URL, trims trailing punctuation and stops at 64 KiB. | FR-CAP-003 |
-| D-017 | Export validates the whole document, writes a temporary file, copies it to the chosen URI and deletes the temporary file; a failed copy reports `export_error` and never claims success, with a direct-write fallback when no temporary file is available. | FR-BKP-001 |
-| D-018 | Import commits the restored data first and rebuilds alarms afterwards; a rebuild failure keeps the data and retries. | FR-BKP-005 |
+| D-017 | Export validates the whole document, writes a temporary file, copies it to the chosen URI and deletes the temporary file; a failed temporary write leaves the destination untouched, a failed copy reports `export_error` and never claims success, and platform failures map to errors, with a direct-write fallback when no temporary file is available. | FR-BKP-001 |
+| D-018 | Import commits the restored data first and rebuilds alarms afterwards; a rebuild failure keeps the data and reports `schedule_error` without rolling back or automatic retry. | FR-BKP-005 |
 | D-019 | A corrupt item database shows a recovery screen with retry and a confirmed destructive delete; the corrupt file is kept until confirmation, and backup restore is the P1 recovery path. | FR-BKP-007 |
 | D-020 | The notification rationale is shown when the first reminder is created, before `POST_NOTIFICATIONS`; the channel is `reminders` at default importance, private on the lock screen, and no exact-alarm permission is requested. | FR-NOT-006 |
 | D-021 | The music-service allow-list is advisory: an unknown host requires explicit confirmation, and a navigation path only warns; neither is silently rejected or silently saved. | FR-CAP-007 |
 | D-022 | Share text without a URL fills the Link field with the received text and shows `invalid_url`; the user can correct it. | FR-CAP-003 |
 | D-023 | The unknown-host confirmation is requested every time; it is not remembered between links or sessions. | FR-CAP-007 |
 | D-024 | The allow-list includes the legacy Apple Music hosts `itunes.apple.com` and its subdomains. | FR-CAP-007 |
-| D-025 | Only `music.amazon.*` is treated as Amazon Music; other Amazon hosts, including `amazon.com/music/...`, require confirmation. | FR-CAP-007 |
-| D-026 | A failed direct export write deletes the partial destination file; if deletion also fails, `export_error` warns that a partial file may remain. | FR-BKP-001 |
+| D-025 | Only the fixed Amazon Music country hosts listed in FR-CAP-007 are treated as Amazon Music; the `music.amazon.` prefix alone does not match, and other Amazon hosts, including `amazon.com/music/...`, require confirmation. | FR-CAP-007 |
+| D-026 | A failed direct export write deletes the partial destination file only after the destination is opened; if opening fails, an existing backup stays untouched, and if deletion also fails, `export_error` warns that a partial file may remain. | FR-BKP-001 |
 | D-027 | Recovery deletion removes the database and the preferences and returns the application to first launch. | FR-BKP-007 |
 | D-028 | The non-blocking duplicate warning also applies when an edit changes the link to an equivalent URL. | FR-CAP-006 |
 | D-029 | The manual Link field is capped at 64 KiB; above that it shows `invalid_url` and does not save. | FR-CAP-001 |
@@ -1359,8 +1360,8 @@ Closed decisions do not become open questions again. A change requires a new ADR
 | D-033 | Export declares `application/json`; import accepts `application/json` and `text/plain`, validating the content regardless of MIME type. | FR-BKP-002, FR-BKP-003 |
 | D-034 | Import accepts any absolute `http(s)` URL; the capture allow-list is not applied to backup content. | FR-BKP-006 |
 | D-035 | The MVP sends no catch-up notification when delivery is delayed or missed; the occurrence is overdue on the next open. A summary catch-up is P1. | FR-NOT-001 |
-| D-036 | Until import ships in 0.6.0, Room migrations are additive only; a destructive migration blocks the release. | `data-model.md`, `process.md` |
-| D-037 | Import rejects a URL above 64 KiB with `invalid_document`, in addition to validating an absolute `http(s)` URL. | FR-BKP-006 |
+| D-036 | Until import ships in 0.2.0, Room migrations are additive only; a destructive migration blocks the release. | `data-model.md`, `process.md` |
+| D-037 | Import rejects a host-less URL or a URL above 64 KiB in UTF-8 bytes with `invalid_document`, in addition to validating an absolute `http(s)` URL. | FR-BKP-006 |
 | D-038 | A completed one-off item has no "Revisit" action in the MVP; the user creates a new item. "Revisit" is P1. | FR-OCC-002, SCR-005 |
 | D-039 | Recovery triggers on open or migration failure and on `SQLITE_CORRUPT`/`SQLITE_NOTADB`; no `quick_check` on every start. | FR-BKP-007 |
 | D-040 | Encrypted backup is P2 and optional; the MVP and P1 export unencrypted JSON, and the password is never stored. | FR-BKP-009, `security.md` |

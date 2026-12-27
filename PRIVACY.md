@@ -24,9 +24,9 @@ All of it is stored in the application's private storage on the device, in a loc
 
 ## Backup
 
-The user can export a JSON backup to a destination chosen through Android's file picker. The file contains the same personal data as the application and is **not encrypted**. The user is responsible for storing it safely. Import reads a file the user chooses; nothing is read without that action.
+The user can export a JSON backup to a destination chosen through Android's file picker. The file contains the same personal data as the application and is **not encrypted**. The user is responsible for storing it safely. Import reads a file the user chooses and, after confirmation, replaces the current data with the backup content; nothing is read without that action.
 
-Android's automatic backup is disabled. The explicit JSON export is the only recovery path, and uninstalling the application removes the local data.
+Android's automatic backup is disabled. The explicit JSON export and import (available from 0.2.0) are the only recovery path, and uninstalling the application removes the local data.
 
 ## Permissions
 

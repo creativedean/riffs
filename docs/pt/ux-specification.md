@@ -181,7 +181,7 @@ Título: «Ainda não tens lembretes»
 
 Texto: «Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde.»
 
-Ação principal: «Criar lembrete»
+Sem dados, este é também o primeiro arranque (SCR-014): o ecrã acrescenta `welcome_title` e a ação principal é `save_first`.
 
 **Estado sem resultados de filtro:**
 
@@ -291,7 +291,7 @@ A comparação é conservadora: ignora espaços à volta e a caixa no esquema e 
 - O link partilhado deve ser preservado. Quando a aplicação de origem estiver disponível, mostrar `shared_from`; caso contrário, mostrar `shared_from_unknown`.
 - O texto partilhado segue a precedência do FR-CAP-003: `EXTRA_TEXT`, depois o `EXTRA_HTML_TEXT` descodificado; retira-se o primeiro URL `http(s)` e remove-se a pontuação final.
 - O host é verificado contra os serviços suportados. Um host fora da lista mostra uma confirmação que nomeia o host; só uma confirmação explícita guarda, e cancelar mantém o formulário com os dados já introduzidos.
-- Um texto partilhado acima de 64 KiB é rejeitado com `share_too_large`; o formulário não é preenchido.
+- Um texto partilhado acima de 64 KiB é rejeitado com `share_too_large`; o formulário não é preenchido. Abre apenas um diálogo (`share_too_large_title`, `share_too_large`), e `ok` regressa à aplicação de origem.
 - Um caminho de navegação mostra um aviso não bloqueante e permite guardar.
 - O utilizador deve conseguir cancelar sem criar um registo.
 - Se o texto partilhado contiver um URL, ele é extraído; se não contiver, o texto recebido preenche o campo Link e `invalid_url` é mostrado, para o utilizador o corrigir sem perder o texto.
@@ -401,13 +401,13 @@ Num item concluído, só ficam «Abrir conteúdo» e «Eliminar». Para revisita
 
 **Fluxo:**
 1. Tocar em «Adiar».
-2. Tocar numa opção rápida: aplica-se logo e mostra Anular. Para uma data personalizada, tocar em «Escolher data», escolher a data e a hora e confirmar; o Confirmar só aparece depois de escolhida uma data.
+2. Tocar numa opção rápida: aplica-se logo. Anular depois de uma opção rápida fica para depois, quando a aplicação tiver uma snackbar. Para uma data personalizada, tocar em «Escolher data», escolher a data e a hora e confirmar; o Confirmar só aparece depois de escolhida uma data.
 3. A ocorrência passa para a nova data efetiva.
 
 **Opções rápidas propostas:**
-- Mais tarde hoje, se a hora estiver disponível.
-- Amanhã.
-- Daqui a 7 dias.
+- Mais tarde hoje: daqui a três horas, arredondado para a hora cheia seguinte; só é oferecido enquanto cair no mesmo dia.
+- Amanhã, à hora predefinida do lembrete.
+- Daqui a 7 dias, à hora predefinida do lembrete.
 - Escolher data.
 
 As opções rápidas são adaptadas à data e hora atuais; uma data escolhida no passado é rejeitada com a mensagem `past_date`.
@@ -588,6 +588,8 @@ Os valores de tema usam `theme_system`, `theme_light` e `theme_dark`; os valores
 
 As integrações Spotify e Google Drive devem ser apresentadas como funcionalidades opcionais, não como requisitos para o funcionamento básico.
 
+**Na versão atual:** o estado das notificações, com `open_settings`; depois, `data_local`, `last_backup`/`backup_empty`, exportar, importar, a versão e o Sobre. O estado é `notification_status_unset` enquanto as notificações estão desativadas e o pedido do sistema nunca foi mostrado; antes do Android 13 não há pedido, pelo que desativadas é `notification_status_off`. A hora predefinida, o tema e o formato de data ainda não existem; não há integrações para mostrar.
+
 ### SCR-012 — Exportar dados
 
 **Objetivo:** permitir ao utilizador criar um backup que possa guardar num serviço à sua escolha.
@@ -643,6 +645,8 @@ Se o ficheiro for inválido ou incompatível, a aplicação preserva a base de d
 Não exigir uma conta, uma ligação Spotify ou uma configuração de backup para começar.
 
 O utilizador deve conseguir criar o primeiro lembrete sem completar um tutorial obrigatório.
+
+As boas-vindas são o que a lista de lembretes mostra enquanto não há dados: depois de instalar, depois de apagar os dados locais (SCR-015) e depois de eliminar o último lembrete. Não se guarda nada para distinguir estes casos. Mostra `welcome_title`, `empty_title`, `empty_body` (o mesmo texto de `welcome_body`) e `save_first`, com a navegação inferior, para que as Definições e a importação fiquem ao alcance.
 
 ### SCR-015 — Recuperação de dados
 

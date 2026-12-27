@@ -11,7 +11,7 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 - **Armazenamento real, sem falsos do que é nosso.** Usar Room contra uma base SQLite real, descartável, em ficheiro ou em memória, com as migrações aplicadas.
 - **Falsos só nas costuras** nomeadas em `ARCHITECTURE.md`: `Scheduler`, `Clock`, `TimeZoneSource`, `FileGateway`, `IdGenerator`, `Logger`.
 - **Determinístico.** Sem esperas, sem rede real, relógio e fuso controlados, IDs fixos.
-- **A cobertura apoia o comportamento, não o substitui.** O alvo de cobertura de linhas é 80% nos módulos de domínio (secção 7); a UI Compose, o código gerado e os adaptadores ficam excluídos. O comportamento que importa continua a ser coberto de propósito (secção 6).
+- **A cobertura apoia o comportamento, não o substitui.** O alvo de cobertura de linhas é 80% nos módulos de domínio (secção 7), medido com Kover; a UI Compose, o código gerado e os adaptadores ficam excluídos. O comportamento que importa continua a ser coberto de propósito (secção 6).
 - **Vermelho, verde, refactor.** O teste que falha vem primeiro.
 - **Aceitação com prova.** Cada linha de aceitação é um teste automatizado ou um registo com ecrã, passo e resultado. Critérios qualitativos de UX são verificações registadas, não linhas de aceitação.
 
@@ -23,15 +23,22 @@ As regras de nomes e organização vivem em [`conventions.md`](./conventions.md)
 | Propriedade | Um invariante de recorrência para muitas datas e fusos | `app/src/test/` |
 | Contrato | Todas as implementações de uma costura comportam-se igual | Suite partilhada em `app/src/test/`, instrumentada quando necessário |
 | Integração | Os módulos funcionam com Room real | `app/src/test/` com SQLite em memória |
-| Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/androidTest/` contra uma base anonimizada |
+| Migração | Uma migração Room preserva os dados; uma destrutiva exige exportação e confirmação | `app/src/test/` com Robolectric e `MigrationTestHelper`, contra uma base anonimizada |
 | Ponta a ponta | Capturar, agendar, notificar, adiar e concluir como o utilizador vê | `app/src/androidTest/` num dispositivo |
 | Benchmark | Arranque e scroll da lista dentro dos orçamentos NFR | Macrobenchmark, antes de uma release |
+| Arquitetura | Um pacote de domínio não importa `android.*` e nenhum pacote depende de outro que não possui | `app/src/test/` (Konsist) |
 
 Os testes instrumentados precisam de um dispositivo ou emulador. O CI corre unitários, lint, docs e validação do schema do backup; os testes de dispositivo correm antes de uma release e a pedido.
 
-Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` nos testes instrumentados; o contrato é o mesmo nos dois.
+A pilha de testes unitários mantém-se em JUnit 4 com Truth, Turbine e Robolectric até ao 0.5.0; o JUnit 5/6 é reavaliado na consolidação do MVP ([ADR 0005](./adr/0005-native-kotlin-stack.md)).
 
-Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. `fallbackToDestructiveMigration` não substitui um teste de migração.
+Para o `Scheduler`, a suite de contrato corre contra o falso nos testes JVM e contra o `AndroidAlarmScheduler` sob Robolectric (`app/src/test/`), onde o `AlarmManager` sombreado expõe os alarmes agendados; o contrato é o mesmo nos dois. Os testes instrumentados da entrega real do alarme e da notificação, incluindo o atraso em Doze, correm antes de uma versão.
+
+Os testes de migração usam `room-testing` e `MigrationTestHelper` contra os esquemas exportados para `app/schemas/`; uma divergência de esquema falha o teste. O build junta `app/schemas/` apenas aos assets de debug, para o helper encontrar os esquemas na JVM, e o build de release nunca os contém. Cada subida de versão acrescenta um teste de migração; a suite prova que as entidades correspondem ao `<versão>.json` mais recente e que os dados da versão 1 sobrevivem à migração do lembrete. `fallbackToDestructiveMigration` não substitui um teste de migração, e o detekt proíbe-o em `make lint`.
+
+O teste de arquitetura corre com os testes JVM em `make test`; vê as fronteiras de pacote da [`conventions.md`](./conventions.md) §1.17 e falha o build quando o domínio importa `android.*` ou quando um pacote depende de outro que não possui. Os ficheiros de adaptador de plataforma com nome `Android*` (atualmente `AndroidFileGateway`) são os únicos ficheiros de um pacote de domínio autorizados a importar `android.*`. Se o Konsist for rejeitado, a regra de import equivalente do detekt corre em `make lint`.
+
+Os nomes dos testes seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md) §1.18: `snake_case`, a descrever o comportamento, sem backticks nem espaços para que os testes instrumentados também os executem.
 
 ## 3. Fixtures
 
@@ -45,11 +52,11 @@ Não verificado: o modelo exato do dispositivo de referência dos orçamentos de
 
 ## 4. Ficheiros golden
 
-O JSON golden passará a viver em `app/src/test/resources/golden/` quando o primeiro golden for acrescentado. Um ficheiro golden só é regenerado por um comando explícito, e o diff é revisto como código. O schema em `api/backup.schema.json` valida todos os documentos golden.
+O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só é regenerado por um comando explícito, e o diff é revisto como código. O schema em `api/backup.schema.json` valida todos os documentos golden no `make schema-check`.
 
 ## 5. Execução
 
-`make test` corre os testes unitários e de integração. Assim que o Gradle wrapper existir, `make test` também aplica o alvo de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes unitários, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
+`make test` corre os testes unitários e de integração, gera o relatório HTML do Kover para `debug` e impõe o limiar de cobertura de linhas do domínio da secção 7. `make check` corre docs, validação do schema do backup, a verificação de segredos, verificação de formato, lint e testes, e é o que o CI corre. Os testes instrumentados correm com `./gradlew connectedDebugAndroidTest` num dispositivo ligado.
 
 ## 6. O que tem de ser coberto de propósito
 
@@ -75,9 +82,11 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 - Comparação de duplicados: espaços e caixa no esquema/domínio são equivalentes; caminho, query e fragmento não são; editar um link para um URL equivalente produz o mesmo aviso.
 - Texto partilhado sem URL preenche o campo Link e mostra `invalid_url`; texto acima de 64 KiB é rejeitado com `share_too_large`.
 - Campo Link manual acima de 64 KiB mostra `invalid_url` e não guarda.
-- A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` exige confirmação.
+- A confirmação de host desconhecido é pedida em cada link, inclusive depois de uma confirmação anterior; `itunes.apple.com` é aceite; `amazon.com/music/...` e imitações como `music.amazon.evil.example` exigem confirmação.
 - Criar, editar, eliminar e eliminar em cascata.
 - `reminders.createWithItem` cria item e lembrete numa só transação: uma falha a meio não deixa item sem lembrete.
+- `EditReminder` não guarda nada e devolve `NotEditable` para um item concluído; o detalhe esconde Editar nesse caso e o ecrã de edição mostra `edit_completed_notice`.
+- `reminders.edit` substitui o link e o agendamento numa só transação, mantém o identificador e a data de guardado, nunca acrescenta um segundo lembrete, e uma falha mantém o link e o agendamento anteriores.
 - `reminders.complete` faz commit ou rollback das duas tabelas em conjunto.
 - `items.insert` e `items.restoreAll` são internos e não são superfície de teste fora do dono.
 - Uma adiada posterior à regular é substituída quando a regular dispara; nunca chega a existir um alarme para a adiada, só o da regular.
@@ -88,7 +97,7 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 **Notificações e recuperação**
 
 - Agendamento aproximado através da costura `Scheduler`.
-- Arranque, mudança de hora e mudança de fuso reconstroem o agendamento.
+- Arranque, reinício, atualização da aplicação, mudança de hora, de fuso ou de permissão e importação reconstroem o agendamento sem duplicar alarmes, incluindo a hora saltada na primavera e a repetida no outono.
 - Uma ação de notificação antiga, com uma data efetiva que já não é a atual, não faz nada de errado.
 - Um alarme que dispara durante uma edição, adiamento, eliminação ou importação relê o estado e não executa uma ação obsoleta.
 - Permissão de notificações negada: a aplicação continua a guardar e a listar.
@@ -103,28 +112,40 @@ O JSON golden passará a viver em `app/src/test/resources/golden/` quando o prim
 **Backup**
 
 - A exportação cumpre o schema e o documento golden.
+- A exportação usa a mesma validação da importação: um instantâneo que a importação rejeitaria é reportado como `export_error` e nada é escrito.
 - O nome sugerido é `riffs-AAAA-MM-DD-HHmm.json` com a hora local do dispositivo, e a exportação declara `application/json`.
 - Uma exportação acima de 5 MiB falha com `export_too_large` e não deixa ficheiro parcial.
-- Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma, eliminando o ficheiro parcial e avisando quando a eliminação também falha.
+- Uma falha de cópia devolve `export_error`, não deixa ficheiro parcial no destino e nunca declara sucesso; a escrita direta de recurso comporta-se da mesma forma depois de o destino ser aberto, eliminando o ficheiro parcial e avisando quando a eliminação também falha; uma escrita falhada do temporário ou um destino que não pode ser aberto deixa intacto um backup existente.
+- Uma falha ao escrever o ficheiro temporário devolve `export_error` e deixa intacto um backup existente no destino; uma permissão revogada (`SecurityException`) em qualquer operação do gateway é mapeada para um erro de exportação ou importação em vez de falhar a aplicação.
 - O round-trip restaura itens, lembretes, regras e preferências.
-- JSON inválido, versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
+- Propriedades desconhecidas ao nível do documento, item, lembrete e preferências são ignoradas na importação, e os campos conhecidos continuam a ser validados; o golden do esquema inclui um documento com campos aditivos.
+- JSON inválido, UTF-8 malformado (`invalid_json`), versão não suportada, IDs duplicados, referências pendentes, estado incoerente (`invalid_state`) e ficheiro demasiado grande deixam os dados intactos.
+- O importador lê em blocos limitados e rejeita um ficheiro acima de 5 MiB logo após o primeiro byte extra, sem o carregar por inteiro.
 - O seletor de importação aceita `application/json` e `text/plain`; um documento válido é aceite independentemente do tipo MIME declarado.
-- Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` válido.
-- Um URL do backup acima de 64 KiB rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um URL do backup fora da allow-list atual é aceite quando é um URL absoluto `http(s)` com host.
+- Um URL do backup acima de 64 KiB em bytes UTF-8 ou sem host rejeita o ficheiro com `invalid_document` e deixa os dados intactos.
+- Um esquema em maiúsculas é aceite de ponta a ponta: a captura, a criação/edição, a exportação e a importação preservam o URL tal como foi escrito, e a comparação do esquema é insensível à caixa tanto no validador como no schema, segundo a RFC 3986.
+- Um UUID em maiúsculas, um `zoneId` de offset fixo ou um lembrete com `updatedAt < createdAt` rejeita o ficheiro com `invalid_document` ou `invalid_state`.
 - A importação é atómica: uma falha a meio volta atrás.
-- A importação confirma os dados restaurados antes de reconstruir o agendamento; uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error` e tenta novamente sem duplicar alarmes.
+- A importação confirma os dados restaurados antes de reconstruir o agendamento; uma falha na reconstrução mantém os dados restaurados, devolve `schedule_error`, não volta atrás e chama a reconstrução uma vez (sem nova tentativa automática).
 - Exportar e importar não correm em simultâneo com uma escrita que altere o conjunto exportado.
 
 **Interface**
 
 - Guardar abre o detalhe do novo lembrete.
 - Estado vazio, sem resultados, erro de validação e aviso de permissão.
+- Sem dados, a lista dá as boas-vindas e oferece o primeiro lembrete. As Definições abrem pela navegação inferior: exportar e importar passam para o seletor de ficheiros do sistema com os tipos de FR-BKP-002 e FR-BKP-003, nada é substituído sem confirmação, a entrada de permissão mostra o estado e abre as definições do sistema, e o Sobre mostra a versão instalada e volta.
 - Adiar mostra uma só data efetiva e mantém a regra.
 - Concluir mostra a próxima data regular ou o item concluído.
+- O detalhe mostra o link, a data em que foi guardado, a próxima data, o estado e a linha de abrir conteúdo; um item concluído não tem próxima data.
+- O formulário de edição abre preenchido com o link, a data e a hora guardados, usa `edit_title` e `edit_error`, aplica as mesmas verificações de link e data da criação (um link inválido ou demasiado grande mostra `invalid_url`, uma data passada `past_date`), pede a confirmação de serviço desconhecido, mantém válido um agendamento passado que não mudou, e volta ao detalhe atualizado depois de guardar; o detalhe oferece a ação `edit`.
+- Abrir conteúdo entrega o link guardado ao Android; uma abertura falhada mostra `open_content_error` (sem verificação de ligação, porque a app não tem permissão de rede), e o lembrete fica inalterado.
+- Eliminar pede confirmação com o nome do lembrete; «Manter lembrete» é o botão preenchido com o primeiro foco, «Eliminar» é contornado, e manter não elimina nada. Uma eliminação confirmada remove o lembrete e o detalhe sai para a lista; uma falha de armazenamento mostra `delete_error`, mantém o lembrete e permite nova tentativa; uma segunda confirmação durante a eliminação é ignorada. O primeiro foco em «Manter lembrete» verifica-se num dispositivo, porque o Robolectric não dá foco à janela do diálogo.
+- Guardar a partir do formulário de criar ou editar nunca deixa o botão preso: qualquer falha que não seja cancelamento, esperada ou não, liberta o botão, mantém o formulário como foi escrito e mostra o erro de armazenamento. O estado derivado acompanha o relógio: a lista, o detalhe e os grupos são derivados de novo a cada minuto, de modo que um lembrete que vence com o ecrã aberto passa a em atraso (e um adiado que é alcançado deixa de estar adiado) sem alteração nos dados guardados; os testes controlam o tick e um relógio que eles dominam.
 - Acessibilidade: etiquetas TalkBack, texto a 200%, contraste, alvos de 48 dp.
 
 ## 7. Definição de pronto e cobertura
 
 Uma alteração está pronta quando cada linha «Done when» é verificada por um teste ou um registo, `make check` passa, o documento dono e o seu espelho português estão atualizados e nenhum dado real está incluído; o checklist completo está em [`conventions.md`](./conventions.md) §8.
 
-A cobertura de linhas é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. Enquanto o Gradle wrapper não existir (marco 0.1.0), a regra fica declarada e a verificação automática entra com `make test`; a partir daí, `make test` falha abaixo do limiar.
+A cobertura de linhas é medida com **Kover** e é de pelo menos **80% nos módulos de domínio**; a UI Compose, o código gerado e os adaptadores ficam excluídos. `make test` corre `koverVerifyDebug` com o limiar de 80% de linhas, por isso um resultado abaixo dele falha `make check`.

@@ -181,7 +181,7 @@ Title: "You don't have any reminders yet"
 
 Text: "Save a song or an album so you can listen to it again later."
 
-Primary action: "Create reminder"
+With no data this is also the first launch (SCR-014): the screen adds `welcome_title`, and its primary action is `save_first`.
 
 **State with no filter results:**
 
@@ -291,7 +291,7 @@ The comparison is conservative: it ignores surrounding spaces and the case of th
 - The shared link must be preserved. When the source application is available, show `shared_from`; otherwise show `shared_from_unknown`.
 - The shared text follows the precedence in FR-CAP-003: `EXTRA_TEXT`, then decoded `EXTRA_HTML_TEXT`; the first `http(s)` URL is extracted and trailing punctuation is trimmed.
 - The host is checked against the supported services. A host outside the list shows a confirmation that names the host; only an explicit confirmation saves, and cancelling keeps the form with the data already entered.
-- Shared text above 64 KiB is rejected with `share_too_large`; the form is not filled.
+- Shared text above 64 KiB is rejected with `share_too_large`; the form is not filled. A dialog (`share_too_large_title`, `share_too_large`) is all that opens, and `ok` returns to the source application.
 - A navigation path shows a non-blocking warning and still allows saving.
 - The user must be able to cancel without creating a record.
 - If the shared text contains a URL, it is extracted; if it does not, the received text fills the Link field and `invalid_url` is shown, so the user can correct it without losing the text.
@@ -402,13 +402,13 @@ For a completed item, only "Open content" and "Delete" remain. To revisit the co
 
 **Flow:**
 1. Tap "Postpone".
-2. Tap a quick option: it applies at once and shows Undo. For a custom date, tap "Choose date", pick the date and time, and confirm; Confirm only appears after a date is chosen.
+2. Tap a quick option: it applies at once. Undo after a quick option is deferred until the application has a snackbar. For a custom date, tap "Choose date", pick the date and time, and confirm; Confirm only appears after a date is chosen.
 3. The occurrence moves to the new effective date.
 
 **Proposed quick options:**
-- Later today, if the time is available.
-- Tomorrow.
-- In 7 days.
+- Later today: three hours ahead, rounded up to the next full hour; offered only while it stays on the same day.
+- Tomorrow, at the default reminder time.
+- In 7 days, at the default reminder time.
 - Choose date.
 
 The quick options are adapted to the current date and time; a date chosen in the past is rejected with the `past_date` message.
@@ -591,6 +591,8 @@ Theme values use `theme_system`, `theme_light` and `theme_dark`; date format val
 
 The Spotify and Google Drive integrations must be presented as optional features, not as requirements for basic operation.
 
+**In the current build:** the notification status with `open_settings`, then `data_local`, `last_backup`/`backup_empty`, export, import, the version and About. The status is `notification_status_unset` while notifications are off and the system prompt was never shown; before Android 13 there is no prompt, so off is `notification_status_off`. The default reminder time, the theme and the date format are not there yet; there is no integration to show.
+
 ### SCR-012 — Export data
 
 **Goal:** let the user create a backup that can be stored in a service of their choice.
@@ -646,6 +648,8 @@ If the file is invalid or incompatible, the application preserves the current da
 Do not require an account, a Spotify connection or a backup configuration to start.
 
 The user must be able to create the first reminder without completing a mandatory tutorial.
+
+The welcome is what the reminders list shows while there is no data: after installing, after the local data is deleted (SCR-015) and after the last reminder is deleted. Nothing is stored to tell these apart. It shows `welcome_title`, `empty_title`, `empty_body` (the same text as `welcome_body`) and `save_first`, with the bottom navigation, so Settings and import are within reach.
 
 ### SCR-015 — Data recovery
 
