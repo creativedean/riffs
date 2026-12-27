@@ -48,7 +48,7 @@ internal fun ReminderDetailRoute(
     viewModel: ReminderDetailViewModel,
     navigation: DetailNavigation,
     modifier: Modifier = Modifier,
-    postponedNotice: Boolean = false,
+    notice: Int? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state) {
@@ -75,7 +75,7 @@ internal fun ReminderDetailRoute(
                 delete = DeleteActions(viewModel::requestDelete, viewModel::dismissDelete, viewModel::confirmDelete),
             )
         }
-    ReminderDetailContent(state, actions, modifier, postponedNotice)
+    ReminderDetailContent(state, actions, modifier, notice)
 }
 
 @Composable
@@ -83,7 +83,7 @@ internal fun ReminderDetailContent(
     uiState: ReminderDetailUiState,
     actions: ReminderDetailActions,
     modifier: Modifier = Modifier,
-    postponedNotice: Boolean = false,
+    notice: Int? = null,
 ) {
     when (uiState) {
         ReminderDetailUiState.Loading, ReminderDetailUiState.Gone -> {
@@ -95,7 +95,7 @@ internal fun ReminderDetailContent(
         }
 
         is ReminderDetailUiState.Content -> {
-            Facts(uiState.detail, actions, postponedNotice, modifier)
+            Facts(uiState.detail, actions, notice, modifier)
             if (uiState.detail.deletion == DeletionState.CONFIRMING) {
                 DeleteConfirmation(uiState.detail.title, actions.delete.onDismiss, actions.delete.onConfirm)
             }
@@ -124,7 +124,7 @@ private fun Notice(
 private fun Facts(
     detail: ReminderDetailUi,
     actions: ReminderDetailActions,
-    postponedNotice: Boolean,
+    notice: Int?,
     modifier: Modifier = Modifier,
 ) {
     // A completed item has no schedule to change (docs/ARCHITECTURE.md, `reminders`).
@@ -151,7 +151,7 @@ private fun Facts(
                 Fact(R.string.label_recurrence, stringResource(detail.recurrence.summary()))
             }
             Fact(R.string.label_state, stateText(detail.state))
-            if (postponedNotice) LiveMessage(R.string.postpone_success)
+            notice?.let { LiveMessage(it) }
             CompletionMessage(detail.completion)
             ScheduleNotice(detail.schedule, actions.onRetrySchedule)
             detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
@@ -265,8 +265,9 @@ private fun OpenContentRow(
 }
 
 /**
- * A message announced when it appears, such as `postpone_success` once after coming back from the
- * postpone screen or `open_content_error` until the next attempt, with the reminder above untouched.
+ * A message announced when it appears, such as `save_success`, `updated_success` or `postpone_success`
+ * once after returning to the detail, or `open_content_error` until the next attempt, with the
+ * reminder above untouched.
  */
 @Composable
 internal fun LiveMessage(

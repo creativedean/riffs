@@ -16,6 +16,7 @@ import io.github.creativedean.riffs.preferences.Preferences
 import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceRule
 import io.github.creativedean.riffs.reminders.Reminders
+import io.github.creativedean.riffs.reminders.complete
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -141,6 +142,29 @@ class BackupExportTest {
             assertThat(item.getValue("createdAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
             assertThat(reminder.getValue("effectiveLocal").jsonPrimitive.content).isEqualTo("2026-11-22T09:00:00")
             assertThat(reminder.getValue("zoneId").jsonPrimitive.content).isEqualTo("Europe/Lisbon")
+        }
+
+    @Test
+    fun export_includes_the_completed_state_and_the_last_completion() =
+        runBlocking {
+            val id = reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            reminders.complete(id)
+            val gateway = FakeFileGateway()
+
+            backup(gateway).export(LOCATION)
+
+            val document = parse(requireNotNull(gateway.written)).jsonObject
+            assertThat(
+                document["items"]!!
+                    .jsonArray
+                    .single()
+                    .jsonObject
+                    .getValue("status")
+                    .jsonPrimitive.content,
+            ).isEqualTo("completed")
+            val reminder = document["reminders"]!!.jsonArray.single().jsonObject
+            assertThat(reminder.getValue("effectiveLocal").jsonPrimitive.content).isEqualTo("null")
+            assertThat(reminder.getValue("lastCompletedAt").jsonPrimitive.content).isEqualTo("2026-11-15T09:00:00Z")
         }
 
     @Test

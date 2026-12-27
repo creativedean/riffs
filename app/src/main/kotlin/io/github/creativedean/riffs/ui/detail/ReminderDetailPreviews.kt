@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.ui.detail
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import java.time.LocalDateTime
 
@@ -34,7 +35,7 @@ private fun ReminderDetailPostponedPreview() {
     MaterialTheme {
         PreviewContent(
             ReminderDetailUiState.Content(PREVIEW_DETAIL.copy(state = OccurrenceState.POSTPONED)),
-            postponedNotice = true,
+            notice = R.string.postpone_success,
         )
     }
 }
@@ -88,11 +89,11 @@ private fun ReminderDetailDeleteFailedPreview() {
 @Composable
 private fun PreviewContent(
     state: ReminderDetailUiState,
-    postponedNotice: Boolean = false,
+    notice: Int? = null,
 ) {
     ReminderDetailContent(
         state,
         ReminderDetailActions({}, {}, {}, {}, OccurrenceActions({}, {}), DeleteActions({}, {}, {})),
-        postponedNotice = postponedNotice,
+        notice = notice,
     )
 }

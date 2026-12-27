@@ -37,7 +37,7 @@ class ReminderDetailScreenTest {
 
     private fun show(
         state: ReminderDetailUiState,
-        postponedNotice: Boolean = false,
+        notice: Int? = null,
     ) {
         compose.setContent {
             ReminderDetailContent(
@@ -59,7 +59,7 @@ class ReminderDetailScreenTest {
                             onConfirm = { calls += "delete" },
                         ),
                 ),
-                postponedNotice = postponedNotice,
+                notice = notice,
             )
         }
     }
@@ -202,9 +202,26 @@ class ReminderDetailScreenTest {
 
     @Test
     fun after_a_postponement_the_detail_confirms_it() {
-        show(ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.POSTPONED)), postponedNotice = true)
+        show(
+            ReminderDetailUiState.Content(detail.copy(state = OccurrenceState.POSTPONED)),
+            notice = R.string.postpone_success,
+        )
 
         compose.onNodeWithText(text(R.string.postpone_success)).assertExists()
+    }
+
+    @Test
+    fun after_saving_the_detail_confirms_it() {
+        show(ReminderDetailUiState.Content(detail), notice = R.string.save_success)
+
+        compose.onNodeWithText(text(R.string.save_success)).assertExists()
+    }
+
+    @Test
+    fun after_editing_the_detail_confirms_it() {
+        show(ReminderDetailUiState.Content(detail), notice = R.string.updated_success)
+
+        compose.onNodeWithText(text(R.string.updated_success)).assertExists()
     }
 
     @Test

@@ -117,6 +117,7 @@ private fun NotificationsSection(
             Text(stringResource(it), style = MaterialTheme.typography.bodyLarge)
         }
         Note(R.string.notification_approx)
+        Note(R.string.notification_public)
         Note(R.string.notification_lock_note)
         SettingsButton(R.string.open_settings, notifications.onOpenSettings)
     }

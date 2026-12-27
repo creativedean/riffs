@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.creativedean.riffs.AppContainer
+import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.notification.openNotificationSettings
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
@@ -57,9 +58,13 @@ internal fun RiffsApp(
 ) {
     val stores: ScreenStores = viewModel()
     var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(BackStack.opening(openItemId)) }
-    // The item the user just postponed; its detail says so once, and any other move clears it.
+    // What the detail confirms once after saving, editing or postponing; any other move clears it.
+    var savedItem by rememberSaveable { mutableStateOf<String?>(null) }
+    var updatedItem by rememberSaveable { mutableStateOf<String?>(null) }
     var postponedItem by rememberSaveable { mutableStateOf<String?>(null) }
     val navigate = { next: BackStack ->
+        savedItem = null
+        updatedItem = null
         postponedItem = null
         stack = next
         stores.reconcile(next.entries)
@@ -71,19 +76,38 @@ internal fun RiffsApp(
         CompositionLocalProvider(
             LocalViewModelStoreOwner provides stores.ownerAt(stack.entries.lastIndex, destination),
         ) {
-            val postponed = PostponedNotice(postponedItem) { postponedItem = it }
+            val notices =
+                DetailNotices(
+                    savedItem,
+                    updatedItem,
+                    postponedItem,
+                    onSaved = { savedItem = it },
+                    onUpdated = { updatedItem = it },
+                    onPostponed = { postponedItem = it },
+                )
             TopLevelFrame(destination, onSelect = navigate) {
-                Screen(destination, container, stack, navigate, postponed)
+                Screen(destination, container, stack, navigate, notices)
             }
         }
     }
 }
 
-/** The item the user just postponed, and how the screen reports one more. */
-private class PostponedNotice(
-    val itemId: String?,
+/** The item whose detail shows a one-time confirmation, and how a screen reports a new one. */
+private class DetailNotices(
+    savedItem: String?,
+    updatedItem: String?,
+    postponedItem: String?,
+    val onSaved: (String) -> Unit,
+    val onUpdated: (String) -> Unit,
     val onPostponed: (String) -> Unit,
-)
+) {
+    val messages: Map<String, Int> =
+        buildMap {
+            savedItem?.let { put(it, R.string.save_success) }
+            updatedItem?.let { put(it, R.string.updated_success) }
+            postponedItem?.let { put(it, R.string.postpone_success) }
+        }
+}
 
 @Composable
 private fun Screen(
@@ -91,7 +115,7 @@ private fun Screen(
     container: AppContainer,
     stack: BackStack,
     navigate: (BackStack) -> Unit,
-    postponed: PostponedNotice,
+    notices: DetailNotices,
 ) {
     when (destination) {
         Destination.Reminders -> {
@@ -112,7 +136,10 @@ private fun Screen(
         Destination.Create -> {
             CreateReminderRoute(
                 viewModel = viewModel(factory = factory { createViewModel(container) }),
-                onCreated = { navigate(stack.replaceCurrent(Destination.Detail(it))) },
+                onCreated = {
+                    navigate(stack.replaceCurrent(Destination.Detail(it)))
+                    notices.onSaved(it)
+                },
                 onOpenExisting = { navigate(stack.push(Destination.Detail(it))) },
                 onCancel = { navigate(stack.pop()) },
             )
@@ -127,13 +154,13 @@ private fun Screen(
         }
 
         is Destination.Detail -> {
-            DetailScreen(destination.itemId, container, stack, navigate, postponed.itemId == destination.itemId)
+            DetailScreen(destination.itemId, container, stack, navigate, notices.messages[destination.itemId])
         }
 
         is Destination.Edit -> {
             EditReminderRoute(
                 viewModel = viewModel(factory = factory { editViewModel(container, argumentsOf(destination.itemId)) }),
-                onSaved = { navigate(stack.pop()) },
+                onSaved = { navigate(stack.pop()).also { notices.onUpdated(destination.itemId) } },
                 onGone = { navigate(stack.without(destination.itemId)) },
                 onOpenExisting = { navigate(stack.push(Destination.Detail(it))) },
                 onCancel = { navigate(stack.pop()) },
@@ -146,7 +173,7 @@ private fun Screen(
                     viewModel(factory = factory { postponeViewModel(container, argumentsOf(destination.itemId)) }),
                 onPostponed = {
                     navigate(stack.pop())
-                    postponed.onPostponed(destination.itemId)
+                    notices.onPostponed(destination.itemId)
                 },
                 onGone = { navigate(stack.without(destination.itemId)) },
                 onCancel = { navigate(stack.pop()) },
@@ -184,7 +211,7 @@ private fun DetailScreen(
     container: AppContainer,
     stack: BackStack,
     navigate: (BackStack) -> Unit,
-    postponedNotice: Boolean,
+    notice: Int?,
 ) {
     ReminderDetailRoute(
         viewModel = viewModel(factory = factory { detailViewModel(container, argumentsOf(itemId)) }),
@@ -194,7 +221,7 @@ private fun DetailScreen(
                 onPostpone = { navigate(stack.push(Destination.Postpone(itemId))) },
                 onGone = { navigate(stack.without(itemId)) },
             ),
-        postponedNotice = postponedNotice,
+        notice = notice,
     )
 }
 

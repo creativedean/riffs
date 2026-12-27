@@ -133,9 +133,9 @@ O JSON golden vive em `app/src/test/resources/golden/`. Um ficheiro golden só �
 
 **Interface**
 
-- Guardar abre o detalhe do novo lembrete.
+- Guardar abre o detalhe do novo lembrete e mostra `save_success`; editar volta ao detalhe atualizado com `updated_success`.
 - Estado vazio, sem resultados, erro de validação e aviso de permissão.
-- Sem dados, a lista dá as boas-vindas e oferece o primeiro lembrete. As Definições abrem pela navegação inferior: exportar e importar passam para o seletor de ficheiros do sistema com os tipos de FR-BKP-002 e FR-BKP-003, nada é substituído sem confirmação, a entrada de permissão mostra o estado e abre as definições do sistema, e o Sobre mostra a versão instalada e volta.
+- Sem dados, a lista dá as boas-vindas e oferece o primeiro lembrete. As Definições abrem pela navegação inferior: exportar e importar passam para o seletor de ficheiros do sistema com os tipos de FR-BKP-002 e FR-BKP-003, nada é substituído sem confirmação, a entrada de permissão mostra o estado e abre as definições do sistema, a secção de notificações mostra `notification_public` com `notification_lock_note`, e o Sobre mostra a versão instalada e volta.
 - Adiar mostra uma só data efetiva e mantém a regra.
 - Concluir mostra a próxima data regular ou o item concluído.
 - O detalhe mostra o link, a data em que foi guardado, a próxima data, o estado e a linha de abrir conteúdo; um item concluído não tem próxima data.

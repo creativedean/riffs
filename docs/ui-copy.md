@@ -108,7 +108,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `about_3` | O Riffs não reproduz música nem é uma rede social: só te lembra de voltar. | About |
 | `empty_title` | Ainda não tens lembretes | Empty list |
 | `empty_body` | Guarda uma música ou um álbum para voltares a ouvi-lo mais tarde. | Empty list |
-| `create` | Criar lembrete | Primary action (FAB, empty list) |
+| `create` | Criar lembrete | Primary action (FAB, non-empty list) |
 | `save` | Guardar lembrete | Creation/edit form |
 | `cancel` | Cancelar | Forms and dialogues |
 | `discard_title` | Descartar alterações? | Unsaved changes |
@@ -153,7 +153,7 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `edit_rule_notice` | Mudar a repetição altera as próximas ocorrências. Para mudar só a data desta ocorrência, usa Adiar. | Edit |
 | `edit_postponed_notice` | Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva. | Edit |
 | `edit_completed_notice` | Este lembrete está concluído e não pode ser editado. | Edit |
-| `save_first` | Guardar a primeira música | First launch |
+| `save_first` | Guardar a primeira música | First launch and empty list (SCR-014) |
 | `updated_success` | Lembrete atualizado. | Confirmation |
 | `export_data` | Exportar dados | Settings |
 | `export_no_data` | Ainda não tens lembretes para exportar. | Export |
@@ -310,6 +310,6 @@ Examples:
 - «Não foi possível importar o ficheiro. Os teus dados atuais não foram alterados.»
 
 Empty states explain the next action and never blame the user:
-- List: «Ainda não tens lembretes» + «Criar lembrete».
+- List: «Ainda não tens lembretes» + «Guardar a primeira música».
 - Filter: «Não existem lembretes nesta categoria.» + «Ver todos».
 - Backup: «Ainda não exportaste nenhum backup.» + «Exportar dados».

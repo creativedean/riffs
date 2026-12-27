@@ -50,3 +50,40 @@ Identifiers are stable, unique and never reused. An identifier that changes mean
 | Security and privacy | [`security.md`](./security.md) |
 | Tests | [`testing.md`](./testing.md) |
 | Process, releases | [`process.md`](./process.md) |
+
+## 4. P0 requirements
+
+Every P0 requirement has an implementation, tests and a row here. Implementation names the module interface; tests name the JVM and Robolectric tests that verify it. Paths are relative to `app/src/main/kotlin/io/github/creativedean/riffs/` and `app/src/test/kotlin/io/github/creativedean/riffs/`.
+
+| Requirement | Design | Implementation | Tests |
+|---|---|---|---|
+| FR-CAP-001 Manual creation | SCR-002, SCR-014, CMP-014 | `capture/Capture.kt`, `capture/CreateReminder.kt`, `ui/create/CreateReminderScreen.kt`, `ui/create/CreateReminderViewModel.kt` | `CreateReminderTest`, `CreateReminderViewModelTest`, `CreateReminderScreenTest`, `RiffsAppTest` |
+| FR-CAP-002 Receiving shared links | SCR-003 | `share/ShareActivity.kt`, `AndroidManifest.xml` | `ShareActivityTest` |
+| FR-CAP-003 URL extraction | SCR-003 | `capture/Capture.kt` | `SharedContentTest`, `CaptureTest`, `ShareActivityTest` |
+| FR-CAP-006 Duplicate detection | SCR-002, SCR-007, CMP-009 | `capture/Capture.kt`, `capture/Duplicates.kt`, `ui/create/CreateReminderViewModel.kt`, `ui/edit/EditReminderViewModel.kt` | `CaptureTest`, `CreateReminderTest`, `EditReminderTest`, `CreateReminderViewModelTest`, `EditReminderViewModelTest` |
+| FR-CAP-007 Supported music services | SCR-002, SCR-003 | `capture/Capture.kt` | `CaptureTest`, `CreateReminderTest`, `ShareActivityTest` |
+| FR-SCH-001 Define date and time | SCR-002, SCR-007 | `reminders/FirstReminderSchedule.kt`, `ui/create/CreateReminderViewModel.kt`, `ui/create/CreateReminderScreen.kt` | `FirstReminderScheduleTest`, `CreateReminderTest`, `CreateReminderViewModelTest`, `EditReminderViewModelTest` |
+| FR-SCH-002 Reminder without recurrence | SCR-002, SCR-004, SCR-005 | `reminders/Reminders.kt`, `reminders/OccurrenceCompletion.kt` | `CreateReminderTest`, `RecurrenceFormsTest`, `RemindersCompleteTest` |
+| FR-SCH-003 Daily recurrence | SCR-004 | `recurrence/Recurrence.kt`, `recurrence/RecurrenceChoice.kt`, `reminders/Reminders.kt` | `RecurrenceTest`, `RecurrenceChoiceTest`, `RecurrenceFormsTest`, `RemindersCompleteTest` |
+| FR-SCH-004 Weekly recurrence | SCR-004 | `recurrence/Recurrence.kt`, `recurrence/RecurrenceChoice.kt`, `reminders/Reminders.kt` | `RecurrenceTest`, `RecurrenceChoiceTest`, `RecurrenceFormsTest`, `RemindersCompleteTest` |
+| FR-SCH-007 Change schedule | SCR-007 | `capture/EditReminder.kt`, `reminders/Reminders.kt`, `ui/edit/EditReminderViewModel.kt` | `EditReminderTest`, `RemindersEditTest`, `RecurrenceFormsTest`, `EditReminderViewModelTest`, `EditReminderScreenTest`, `RiffsAppTest` |
+| FR-OCC-001 Postpone occurrence | SCR-005, SCR-006, CMP-014 | `capture/PostponeReminder.kt`, `reminders/PostponeOptions.kt`, `reminders/Reminders.kt`, `ui/postpone/PostponeViewModel.kt` | `PostponeReminderTest`, `RemindersPostponeTest`, `PostponeOptionsTest`, `PostponeViewModelTest`, `PostponeScreenTest`, `AlarmAdvanceTest`, `RiffsAppTest` |
+| FR-OCC-002 Complete occurrence | SCR-005, CMP-014 | `reminders/OccurrenceCompletion.kt`, `reminders/Reminders.kt`, `AppContainer.kt`, `ui/detail/ReminderDetailViewModel.kt` | `RemindersCompleteTest`, `ReminderDetailViewModelTest`, `ReminderDetailScreenTest`, `AppContainerTest`, `AlarmAdvanceTest` |
+| FR-MGT-001 Item list | SCR-001, CMP-001 | `reminders/AgendaSections.kt`, `reminders/Reminders.kt`, `ui/RemindersViewModel.kt`, `ui/RemindersScreen.kt` | `RemindersAgendaTest`, `AgendaSectionsTest`, `RemindersViewModelTest`, `RemindersNoticeTest` |
+| FR-MGT-002 Ordering | SCR-001 | `reminders/AgendaSections.kt` | `AgendaSectionsTest`, `RemindersCompleteTest` |
+| FR-MGT-003 Details | SCR-005 | `reminders/ReminderDetail.kt`, `ui/detail/ReminderDetailViewModel.kt`, `ui/detail/ReminderDetailScreen.kt` | `RemindersDetailTest`, `ReminderDetailViewModelTest`, `ReminderDetailScreenTest`, `RemindersAgendaTest` |
+| FR-MGT-004 Editing | SCR-007 | `capture/EditReminder.kt`, `ui/edit/EditReminderViewModel.kt`, `ui/edit/EditReminderScreen.kt` | `EditReminderTest`, `RemindersEditTest`, `EditReminderViewModelTest`, `EditReminderScreenTest`, `RiffsAppTest` |
+| FR-MGT-005 Deletion | SCR-008, CMP-006 | `reminders/Reminders.kt`, `ui/detail/ReminderDeleter.kt`, `AppContainer.kt`, `ui/detail/ReminderDetailViewModel.kt` | `RemindersPersistenceTest`, `ReminderDetailViewModelTest`, `ReminderDetailScreenTest`, `ReminderEventsTest`, `AppContainerTest`, `RiffsAppTest` |
+| FR-NOT-001 Scheduled notification | SCR-010 | `notification/Notifications.kt`, `notification/NotificationContent.kt`, `schedule/Alarms.kt`, `schedule/AndroidAlarmScheduler.kt` | `NotificationsTest`, `NotificationContentTest`, `AndroidAlarmSchedulerTest`, `AlarmsTest`, `ReminderEventsTest`, `AppContainerTest` |
+| FR-NOT-002 Notification content | SCR-010 | `notification/NotificationContent.kt`, `notification/Notifications.kt`, `notification/OpenReminder.kt` | `NotificationContentTest`, `NotificationsTest`, `OpenReminderTest` |
+| FR-NOT-005 Schedule recovery | SCR-010 | `schedule/Alarms.kt`, `schedule/ScheduleRebuilder.kt`, `schedule/RecoveryReceiver.kt`, `MainActivity.kt` | `AlarmRecoveryTest`, `RecoveryReceiverTest`, `MainActivityTest`, `AppContainerTest` |
+| FR-NOT-006 Permission management | SCR-010, SCR-011 | `notification/NotificationSettings.kt`, `notification/Notifications.kt`, `ui/create/NotificationRationale.kt`, `ui/NotificationsNotice.kt`, `ui/settings/SettingsScreen.kt` | `NotificationSettingsTest`, `NotificationsTest`, `NotificationRationaleTest`, `RemindersNoticeTest`, `SettingsFlowTest`, `CreateReminderViewModelTest` |
+| FR-NOT-007 Changes to the system time | SCR-010 | `recurrence/Recurrence.kt`, `reminders/ReminderEvents.kt`, `schedule/Alarms.kt`, `schedule/RecoveryReceiver.kt` | `RecurrenceTest`, `AlarmRecoveryTest`, `AlarmAdvanceTest`, `ReminderEventsTest`, `RecoveryReceiverTest` |
+| FR-NOT-008 Duplicate notifications | SCR-010 | `notification/Notifications.kt`, `schedule/Alarms.kt`, `schedule/AndroidAlarmScheduler.kt`, `schedule/AlarmRequest.kt` | `NotificationsTest`, `AlarmsTest`, `SchedulerContract`, `AndroidAlarmSchedulerTest`, `AlarmAdvanceTest`, `AlarmRequestTest` |
+| FR-DAT-001 Persistence | SCR-001, SCR-005 | `database/RiffsDatabase.kt`, `database/LocalData.kt`, `items/Items.kt`, `reminders/Reminders.kt` | `RiffsDatabaseOpenTest`, `RemindersPersistenceTest`, `RiffsDatabaseSchemaTest`, `CreateReminderViewModelTest`, `EditReminderViewModelTest` |
+| FR-DAT-002 Independence from the interface | — | `items/Items.kt`, `reminders/Reminders.kt`, `database/LocalData.kt` | `RiffsDatabaseOpenTest`, `RemindersPersistenceTest`, `ArchitectureTest` |
+| FR-DAT-003 Consistency | — | `reminders/Reminders.kt`, `schedule/Alarms.kt`, `AppContainer.kt` | `RemindersPersistenceTest`, `AlarmsTest`, `AppContainerTest`, `CreateReminderTest`, `EditReminderTest` |
+| FR-DAT-005 Stable identifiers | SCR-005 | `items/ItemEntity.kt`, `reminders/ReminderEntity.kt`, `capture/EditReminder.kt`, `backup/Backup.kt`, `backup/BackupImport.kt` | `EditReminderTest`, `RemindersEditTest`, `BackupExportTest`, `BackupImportTest` |
+| FR-BKP-001 JSON export | SCR-011, SCR-012 | `backup/Backup.kt`, `backup/BackupCodec.kt`, `backup/BackupValidator.kt`, `backup/AndroidFileGateway.kt`, `ui/settings/SettingsViewModel.kt` | `BackupExportTest`, `AndroidFileGatewayTest`, `BoundedReadTest`, `SettingsViewModelTest`, `SettingsFlowTest` |
+| FR-BKP-002 File destination | SCR-012 | `backup/Backup.kt`, `ui/settings/SettingsScreen.kt`, `backup/AndroidFileGateway.kt` | `BackupExportTest`, `SettingsFlowTest`, `SettingsViewModelTest` |
+| FR-BKP-007 Local database corruption | SCR-015, CMP-006 | `database/LocalData.kt`, `database/RiffsDatabase.kt`, `database/OpenResult.kt`, `database/KeepingCorruptFile.kt`, `ui/recovery/DataRecoveryViewModel.kt` | `LocalDataTest`, `RiffsDatabaseOpenTest`, `DataRecoveryViewModelTest`, `DataRecoveryGateTest`, `ReminderEventsTest` |

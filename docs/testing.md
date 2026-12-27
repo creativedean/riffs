@@ -130,9 +130,9 @@ The golden JSON lives in `app/src/test/resources/golden/`. A golden file is rege
 
 **Interface**
 
-- Saving opens the detail of the new reminder.
+- Saving opens the detail of the new reminder and shows `save_success`; editing returns to the updated detail with `updated_success`.
 - Empty state, no results, validation error and permission notice.
-- With no data the list welcomes the user and offers the first reminder. Settings opens from the bottom navigation: export and import hand off to the system file picker with the types of FR-BKP-002 and FR-BKP-003, nothing is replaced without confirmation, the permission entry shows the status and opens the system settings, and About shows the installed version and returns.
+- With no data the list welcomes the user and offers the first reminder. Settings opens from the bottom navigation: export and import hand off to the system file picker with the types of FR-BKP-002 and FR-BKP-003, nothing is replaced without confirmation, the permission entry shows the status and opens the system settings, the notifications section shows `notification_public` with `notification_lock_note`, and About shows the installed version and returns.
 - Postpone shows a single effective date and keeps the rule.
 - Complete shows the next regular date or the completed item.
 - The detail shows the link, the save date, the next date, the state and the open-content row; a completed item has no next date.

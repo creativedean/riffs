@@ -81,6 +81,7 @@
     <string name="time_invalid">Indica uma hora válida, entre 00:00 e 23:59.</string>
     <string name="past_date">Escolhe uma data futura. A data de hoje só é aceite se a hora ainda não passou.</string>
     <string name="save_error">Não foi possível guardar o lembrete. Tenta novamente.</string>
+    <string name="save_success">Lembrete guardado.</string>
     <string name="navigation_warning">Este link parece ser uma página inicial ou de pesquisa. Podes guardá-lo na mesma.</string>
     <string name="domain_unknown_title">Este serviço não está na lista de serviços suportados.</string>
     <string name="domain_unknown_body">O link não é de um serviço de música conhecido. Queres guardá-lo mesmo assim?</string>
@@ -103,6 +104,7 @@
     <string name="edit_postponed_notice">Esta ocorrência foi adiada. Ao guardar, a data indicada passa a ser a data efetiva.</string>
     <string name="edit_completed_notice">Este lembrete está concluído e não pode ser editado.</string>
     <string name="edit_error">Não foi possível guardar as alterações. Tenta novamente.</string>
+    <string name="updated_success">Lembrete atualizado.</string>
 
     <!-- Reminder detail. Keys and text follow docs/ui-copy.md. -->
     <string name="edit">Editar</string>
