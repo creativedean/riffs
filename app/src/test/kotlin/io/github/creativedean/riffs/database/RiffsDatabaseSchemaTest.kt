@@ -22,7 +22,7 @@ class RiffsDatabaseSchemaTest {
     fun exported_schema_version_4_is_the_one_the_entities_declare() {
         helper.createDatabase(TEST_DATABASE, RiffsDatabase.VERSION).close()
 
-        // No migration runs at the latest version: Room validates the file against 3.json.
+        // No migration runs at the latest version: Room validates the file against the latest schema.
         helper.runMigrationsAndValidate(TEST_DATABASE, RiffsDatabase.VERSION, true).close()
     }
 
@@ -36,20 +36,59 @@ class RiffsDatabaseSchemaTest {
             close()
         }
 
-        helper.runMigrationsAndValidate(TEST_DATABASE, 3, true, *RiffsDatabase.MIGRATIONS).use { db ->
-            db.execSQL(
+        helper
+            .runMigrationsAndValidate(TEST_DATABASE, RiffsDatabase.VERSION, true, *RiffsDatabase.MIGRATIONS)
+            .use { db ->
+                db.execSQL(
+                    "INSERT INTO reminders (itemId, ruleId, effectiveLocal, zoneId, isPostponed, " +
+                        "lastCompletedAt, createdAt, updatedAt) VALUES " +
+                        "('00000000-0000-4000-8000-000000000001', NULL, '2026-11-20T09:00', " +
+                        "'Europe/Lisbon', 0, NULL, 1, 1)",
+                )
+                db
+                    .query(
+                        "SELECT url, (SELECT COUNT(*) FROM reminders), " +
+                            "(SELECT COUNT(*) FROM recurrence_rules), (SELECT COUNT(*) FROM preferences) " +
+                            "FROM items",
+                    ).use { cursor ->
+                        assertThat(cursor.count).isEqualTo(1)
+                        cursor.moveToFirst()
+                        assertThat(cursor.getString(0)).isEqualTo("https://example.com/a")
+                        assertThat(cursor.getInt(1)).isEqualTo(1)
+                        assertThat(cursor.getInt(2)).isEqualTo(0)
+                        assertThat(cursor.getInt(3)).isEqualTo(0)
+                    }
+            }
+    }
+
+    @Test
+    fun version_2_data_survives_the_migrations_to_the_latest_schema() {
+        helper.createDatabase(TEST_DATABASE, 2).apply {
+            execSQL(
+                "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
+                    "VALUES ('00000000-0000-4000-8000-000000000001', 'https://example.com/a', 'active', 1, 1)",
+            )
+            execSQL(
                 "INSERT INTO reminders (itemId, ruleId, effectiveLocal, zoneId, isPostponed, " +
                     "lastCompletedAt, createdAt, updatedAt) VALUES " +
                     "('00000000-0000-4000-8000-000000000001', NULL, '2026-11-20T09:00', " +
                     "'Europe/Lisbon', 0, NULL, 1, 1)",
             )
-            db.query("SELECT url, (SELECT COUNT(*) FROM reminders) FROM items").use { cursor ->
-                assertThat(cursor.count).isEqualTo(1)
-                cursor.moveToFirst()
-                assertThat(cursor.getString(0)).isEqualTo("https://example.com/a")
-                assertThat(cursor.getInt(1)).isEqualTo(1)
-            }
+            close()
         }
+
+        helper
+            .runMigrationsAndValidate(TEST_DATABASE, RiffsDatabase.VERSION, true, *RiffsDatabase.MIGRATIONS)
+            .use { db ->
+                val query = "SELECT effectiveLocal, zoneId, (SELECT COUNT(*) FROM preferences) FROM reminders"
+                db.query(query).use { cursor ->
+                    assertThat(cursor.count).isEqualTo(1)
+                    cursor.moveToFirst()
+                    assertThat(cursor.getString(0)).isEqualTo("2026-11-20T09:00")
+                    assertThat(cursor.getString(1)).isEqualTo("Europe/Lisbon")
+                    assertThat(cursor.getInt(2)).isEqualTo(0)
+                }
+            }
     }
 
     @Test

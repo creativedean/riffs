@@ -224,6 +224,107 @@ class LocalDataTest {
         stuckData.database.close()
     }
 
+    @Test
+    fun a_pending_destructive_migration_blocks_the_open_and_keeps_the_old_schema() {
+        createFileWithOneItem()
+        val pending = true
+        val migration =
+            LocalData(
+                context,
+                openDatabase = { RiffsDatabase.open(it) },
+                openMigrating = { RiffsDatabase.open(it) },
+                destructivePending = { pending },
+            )
+        try {
+            assertThat(runBlocking { migration.open() }).isEqualTo(OpenResult.MIGRATION_REQUIRED)
+            assertThat(runBlocking { migration.reopen() }).isEqualTo(OpenResult.MIGRATION_REQUIRED)
+            assertThat(runBlocking { migration.delete() }).isFalse()
+            assertThat(fileVersion()).isEqualTo(RiffsDatabase.VERSION)
+            assertThat(rawUrls()).containsExactly(URL)
+            assertThat(migration.database.awaitingMigration.value).isTrue()
+        } finally {
+            migration.database.close()
+        }
+    }
+
+    @Test
+    fun a_confirmed_destructive_migration_replaces_the_instance_and_keeps_the_data() {
+        createFileWithOneItem()
+        var pending = true
+        val migration =
+            LocalData(
+                context,
+                openDatabase = { RiffsDatabase.open(it) },
+                openMigrating = {
+                    pending = false
+                    RiffsDatabase.open(it)
+                },
+                destructivePending = { pending },
+            )
+        val before = migration.database
+        try {
+            assertThat(runBlocking { migration.open() }).isEqualTo(OpenResult.MIGRATION_REQUIRED)
+
+            assertThat(runBlocking { migration.migrate() }).isEqualTo(OpenResult.READABLE)
+
+            assertThat(migration.database).isNotSameInstanceAs(before)
+            assertThat(migration.database.awaitingMigration.value).isFalse()
+            assertThat(
+                runBlocking {
+                    migration.database
+                        .itemDao()
+                        .readLinks()
+                        .map { it.url }
+                },
+            ).containsExactly(URL)
+        } finally {
+            migration.database.close()
+        }
+    }
+
+    @Test
+    fun confirming_a_migration_when_none_is_pending_opens_normally() {
+        createFileWithOneItem()
+        val migration =
+            LocalData(
+                context,
+                openDatabase = { RiffsDatabase.open(it) },
+                destructivePending = { false },
+            )
+        val before = migration.database
+        try {
+            assertThat(runBlocking { migration.migrate() }).isEqualTo(OpenResult.READABLE)
+
+            assertThat(migration.database).isSameInstanceAs(before)
+            assertThat(
+                runBlocking {
+                    migration.database
+                        .itemDao()
+                        .readLinks()
+                        .map { it.url }
+                },
+            ).containsExactly(URL)
+        } finally {
+            migration.database.close()
+        }
+    }
+
+    private fun fileVersion(): Int =
+        SQLiteDatabase
+            .openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+            .use { it.version }
+
+    private fun rawUrls(): List<String> =
+        SQLiteDatabase
+            .openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+            .use { db ->
+                db.rawQuery("SELECT url FROM items ORDER BY id", null).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+            }
+
     private fun putADirectoryInTheDatabasePath() {
         File(file, "kept").apply { requireNotNull(parentFile).mkdirs() }.writeText("kept")
     }

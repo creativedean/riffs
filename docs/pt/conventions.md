@@ -399,7 +399,7 @@ fun get(id: ItemId): Result<Item>
 
 **Verificação.** testes de integração e revisão.
 
-**Regra.** As migrações são numeradas a partir de `1`; uma migração publicada nunca é editada. Uma migração destrutiva exporta um backup e pede confirmação primeiro; se a exportação falhar, a migração não corre. Cada migração é testada contra uma base anonimizada.
+**Regra.** As migrações são numeradas a partir de `1`; uma migração publicada nunca é editada. Cada migração é registada como aditiva (`MIGRATIONS`) ou destrutiva (`DESTRUCTIVE_MIGRATIONS`) no `RiffsDatabase`. Uma migração destrutiva exporta um backup e pede confirmação primeiro; se a exportação falhar ou for cancelada, a migração não corre. Cada migração é testada contra uma base anonimizada.
 
 **Porquê.** Uma migração publicada é história; editá-la corrompe todas as cópias instaladas.
 

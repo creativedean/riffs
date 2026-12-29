@@ -2,6 +2,8 @@
 
 package io.github.creativedean.riffs.ui.recovery
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -13,6 +15,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.creativedean.riffs.AppContainer
 import io.github.creativedean.riffs.RiffsApplication
+import io.github.creativedean.riffs.backup.Backup
+import io.github.creativedean.riffs.backup.FileLocation
 import io.github.creativedean.riffs.schedule.recover
 import io.github.creativedean.riffs.ui.ScreenStores
 
@@ -32,12 +36,17 @@ internal fun DataRecoveryGate(
                     initializer {
                         DataRecoveryViewModel(
                             data = application.localData,
+                            migrationBackup = application.migrationBackup,
                             onDeleted = { application.container.notifier.dismissAll() },
                             onRecovered = { application.container.alarms.recover() },
                         )
                     }
                 },
         )
+    val exportPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(Backup.MIME_TYPE)) {
+            viewModel.onExportDestination(it?.let { uri -> FileLocation(uri.toString()) })
+        }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val database by application.localData.instance.collectAsStateWithLifecycle()
     // The same store RiffsApp takes its screens from: both ask the activity for it by type.
@@ -60,6 +69,12 @@ internal fun DataRecoveryGate(
                     onDelete = viewModel::requestDelete,
                     onKeep = viewModel::keepData,
                     onConfirmDelete = viewModel::confirmDelete,
+                    migration =
+                        MigrationActions(
+                            onExport = { exportPicker.launch(viewModel.suggestedFileName) },
+                            onMigrate = viewModel::requestMigrate,
+                            onConfirmMigrate = viewModel::confirmMigration,
+                        ),
                 ),
         )
     }

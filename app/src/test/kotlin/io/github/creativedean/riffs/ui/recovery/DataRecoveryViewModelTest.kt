@@ -8,11 +8,21 @@ import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteFullException
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.IdGenerator
+import io.github.creativedean.riffs.backup.AndroidOldSchemaReader
+import io.github.creativedean.riffs.backup.FileGateway
+import io.github.creativedean.riffs.backup.FileLocation
+import io.github.creativedean.riffs.backup.MigrationBackup
+import io.github.creativedean.riffs.backup.OldSchemaReader
+import io.github.creativedean.riffs.backup.ReadOutcome
+import io.github.creativedean.riffs.backup.WriteOutcome
 import io.github.creativedean.riffs.database.LocalData
 import io.github.creativedean.riffs.database.OpenFailures
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.items.Items
+import io.github.creativedean.riffs.reminders.Reminders
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +40,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Clock
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,6 +56,8 @@ class DataRecoveryViewModelTest {
     private val io = HoldableDispatcher()
     private val failures = OpenFailures()
     private val data = LocalData(context, io, failures::database)
+    private val gateway = MemoryGateway()
+    private val clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZoneId.of("Europe/Lisbon"))
     private var deletions = 0
     private var recoveries = 0
     private var afterRecovery: suspend () -> Unit = {}
@@ -58,14 +73,38 @@ class DataRecoveryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() =
-        DataRecoveryViewModel(
-            data = data,
-            onDeleted = { deletions++ },
-            onRecovered = {
-                recoveries++
-                afterRecovery()
+    private fun viewModel(
+        localData: LocalData = data,
+        backup: MigrationBackup = migrationBackup(),
+    ) = DataRecoveryViewModel(
+        data = localData,
+        migrationBackup = backup,
+        onDeleted = { deletions++ },
+        onRecovered = {
+            recoveries++
+            afterRecovery()
+        },
+        dispatcher = io,
+    )
+
+    private fun migrationBackup(
+        reader: OldSchemaReader = AndroidOldSchemaReader(),
+        path: String = file.path,
+    ) = MigrationBackup(path, clock, gateway, reader)
+
+    private fun pendingData(
+        pending: () -> Boolean,
+        onMigrating: () -> Unit = {},
+    ): LocalData =
+        LocalData(
+            context,
+            io,
+            openDatabase = { RiffsDatabase.open(it) },
+            openMigrating = {
+                onMigrating()
+                RiffsDatabase.open(it)
             },
+            destructivePending = pending,
         )
 
     private fun damagedViewModel(): DataRecoveryViewModel {
@@ -132,7 +171,13 @@ class DataRecoveryViewModelTest {
                 override fun deleteDatabase(name: String?): Boolean = false
             }
         val stuckData = LocalData(stuck, io)
-        val viewModel = DataRecoveryViewModel(stuckData, onDeleted = { deletions++ }, onRecovered = {})
+        val viewModel =
+            DataRecoveryViewModel(
+                stuckData,
+                migrationBackup = migrationBackup(),
+                onDeleted = { deletions++ },
+                onRecovered = {},
+            )
         viewModel.requestDelete()
 
         viewModel.confirmDelete()
@@ -331,6 +376,139 @@ class DataRecoveryViewModelTest {
         io.release()
     }
 
+    @Test
+    fun a_pending_destructive_migration_waits_for_a_backup_and_a_confirmation() {
+        seedOldFile()
+        var pending = true
+        val local = pendingData({ pending }) { pending = false }
+        val viewModel = viewModel(local, migrationBackup())
+        try {
+            assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.MigrationRequired())
+
+            viewModel.requestMigrate()
+            viewModel.confirmMigration()
+            assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.MigrationRequired())
+            assertThat(pending).isTrue()
+
+            viewModel.onExportDestination(DESTINATION)
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(
+                        exported = true,
+                        message = MigrationMessage.EXPORT_SUCCESS,
+                    ),
+                )
+            assertThat(pending).isTrue()
+
+            viewModel.requestMigrate()
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(
+                        exported = true,
+                        confirming = true,
+                        message = MigrationMessage.EXPORT_SUCCESS,
+                    ),
+                )
+            viewModel.confirmMigration()
+
+            assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.Ready)
+            assertThat(pending).isFalse()
+            assertThat(recoveries).isEqualTo(1)
+            assertThat(savedUrls(local)).containsExactly(URL)
+        } finally {
+            local.database.close()
+        }
+    }
+
+    @Test
+    fun a_failed_backup_keeps_the_old_schema_and_shows_export_error() {
+        seedOldFile()
+        val local = pendingData({ true })
+        val viewModel =
+            viewModel(local, migrationBackup(reader = OldSchemaReader { _, _ -> null }))
+        try {
+            assertThat(viewModel.uiState.value).isEqualTo(DataRecoveryUiState.MigrationRequired())
+
+            viewModel.onExportDestination(DESTINATION)
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(message = MigrationMessage.EXPORT_ERROR),
+                )
+            viewModel.requestMigrate()
+            viewModel.confirmMigration()
+
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(message = MigrationMessage.EXPORT_ERROR),
+                )
+            assertThat(savedUrls(local)).containsExactly(URL)
+            assertThat(gateway.written).isNull()
+        } finally {
+            local.database.close()
+        }
+    }
+
+    @Test
+    fun cancelling_the_backup_picker_keeps_the_old_schema() {
+        seedOldFile()
+        val local = pendingData({ true })
+        val viewModel = viewModel(local, migrationBackup())
+        try {
+            viewModel.onExportDestination(null)
+
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(message = MigrationMessage.EXPORT_CANCELLED),
+                )
+            assertThat(savedUrls(local)).containsExactly(URL)
+        } finally {
+            local.database.close()
+        }
+    }
+
+    @Test
+    fun keeping_the_data_closes_the_migration_confirmation_without_running_it() {
+        seedOldFile()
+        val local = pendingData({ true })
+        val viewModel = viewModel(local, migrationBackup())
+        try {
+            viewModel.onExportDestination(DESTINATION)
+            viewModel.requestMigrate()
+
+            viewModel.keepData()
+            viewModel.confirmMigration()
+
+            assertThat(viewModel.uiState.value)
+                .isEqualTo(
+                    DataRecoveryUiState.MigrationRequired(
+                        exported = true,
+                        message = MigrationMessage.EXPORT_SUCCESS,
+                    ),
+                )
+            assertThat(savedUrls(local)).containsExactly(URL)
+        } finally {
+            local.database.close()
+        }
+    }
+
+    private fun seedOldFile() {
+        val database = RiffsDatabase.open(context)
+        val items = Items(database, clock, IdGenerator { "00000000-0000-4000-8000-000000000001" })
+        val reminders = Reminders(database, items, clock, IdGenerator { "00000000-0000-4000-8000-000000000002" })
+        runBlocking {
+            reminders.createWithItem(URL, LocalDateTime.parse("2026-11-20T09:00"), ZoneId.of("Europe/Lisbon"))
+        }
+        database.close()
+    }
+
+    private fun savedUrls(local: LocalData): List<String> =
+        runBlocking {
+            local.database
+                .itemDao()
+                .readLinks()
+                .map { it.url }
+        }
+
     private fun recoverOnAnotherScreenAndSave() {
         val other = viewModel()
         other.requestDelete()
@@ -388,8 +566,29 @@ class DataRecoveryViewModelTest {
 
     private companion object {
         const val URL = "https://example.com/a"
+        val DESTINATION = FileLocation("memory://backup.json")
         val GARBAGE = ByteArray(8_192) { 0x5A }
     }
+}
+
+private class MemoryGateway : FileGateway {
+    var written: ByteArray? = null
+        private set
+
+    override fun read(
+        source: FileLocation,
+        limit: Int,
+    ): ReadOutcome = ReadOutcome.Failed
+
+    override fun write(
+        destination: FileLocation,
+        bytes: ByteArray,
+    ): WriteOutcome {
+        written = bytes
+        return WriteOutcome.Written
+    }
+
+    override fun delete(destination: FileLocation): Boolean = true
 }
 
 private const val RECOVERY_TEST_SDK = 35

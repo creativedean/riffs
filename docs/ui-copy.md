@@ -261,6 +261,12 @@ Keys follow the naming table in [`conventions.md`](./conventions.md) §1.18: `sn
 | `db_delete_body` | Todos os lembretes e preferências guardados neste dispositivo serão apagados. Esta ação não pode ser desfeita. | Recovery |
 | `db_delete_confirm` | Apagar dados | Recovery |
 | `db_delete_keep` | Manter dados | Recovery (filled safe button) |
+| `db_migrate_title` | Atualização dos dados | Recovery |
+| `db_migrate_body` | Esta versão precisa de converter os dados locais e pode não conseguir manter tudo. Exporta primeiro um backup e confirma a atualização. | Recovery |
+| `db_migrate_export` | Exportar backup | Recovery |
+| `db_migrate_confirm` | Atualizar dados | Recovery |
+| `db_migrate_confirm_title` | Atualizar dados? | Recovery |
+| `db_migrate_confirm_body` | Os dados atuais serão convertidos para o novo formato. Se algo não puder ser mantido, podes importar o backup depois. Se não confirmares, os dados ficam como estão. | Recovery |
 
 ### P1 — reserved copy
 

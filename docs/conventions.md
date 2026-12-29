@@ -399,7 +399,7 @@ fun get(id: ItemId): Result<Item>
 
 **Check.** integration tests and review.
 
-**Rule.** Migrations are numbered from `1`; a published migration is never edited. A destructive migration exports a backup and asks for confirmation first; if the export fails, the migration does not run. Every migration is tested against an anonymised database.
+**Rule.** Migrations are numbered from `1`; a published migration is never edited. Each migration is registered as additive (`MIGRATIONS`) or destructive (`DESTRUCTIVE_MIGRATIONS`) in `RiffsDatabase`. A destructive migration exports a backup and asks for confirmation first; if the export fails or is cancelled, the migration does not run. Every migration is tested against an anonymised database.
 
 **Why.** A released migration is history; editing it corrupts every installed copy.
 

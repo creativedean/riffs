@@ -658,9 +658,11 @@ As boas-vindas são o que a lista de lembretes mostra enquanto não há dados: d
 3. «Tentar novamente» reabre o mesmo ficheiro.
 4. «Apagar dados locais» pede uma segunda confirmação explícita; remove a base de dados e as preferências.
 5. Depois de apagar, a aplicação volta ao primeiro arranque e o utilizador pode importar um backup exportado (P1).
+6. Uma migração destrutiva pendente é detetada antes de o ficheiro ser aberto: mostrar `db_migrate_title` e `db_migrate_body`. «Exportar backup» (`db_migrate_export`) abre o seletor do sistema e exporta o backup JSON do esquema antigo; quando termina com sucesso, «Atualizar dados» (`db_migrate_confirm`) pede uma segunda confirmação antes de a migração correr. «Manter dados» (`db_delete_keep`) fecha a confirmação e mantém o esquema antigo.
 
 **Comportamento:**
 - O ficheiro corrompido é mantido até o utilizador confirmar a eliminação.
+- Uma migração destrutiva só corre depois de uma exportação de backup bem-sucedida e de uma confirmação explícita. Uma exportação falhada ou cancelada mantém o esquema antigo e mostra `export_error` ou `export_cancelled`; o backup é restaurado com a importação JSON.
 - Uma falha temporária nunca diz que o ficheiro está danificado nem oferece apagar. Se a falha passar a temporária com a confirmação aberta, confirmar não remove nada.
 - Cancelar a confirmação volta ao ecrã de recuperação.
 - A aplicação nunca mostra uma lista vazia nem declara sucesso enquanto a base de dados não é legível. Um erro de consulta normal é mostrado como erro de operação, não como corrupção.
@@ -672,6 +674,8 @@ As boas-vindas são o que a lista de lembretes mostra enquanto não há dados: d
 - Apagar exige confirmação explícita e diz que a ação não pode ser desfeita.
 - Cancelar mantém o ficheiro e o ecrã.
 - Nenhuma mensagem de sucesso aparece depois de falhar a abertura ou a eliminação.
+- A atualização corre só depois de a exportação do backup ser bem-sucedida e o utilizador confirmar.
+- Manter o esquema antigo cancela a confirmação e não corre nenhuma migração.
 
 ### SCR-016 — Calendário: mês e dia (P1)
 
