@@ -105,7 +105,7 @@ Um alarme antigo que não corresponda a nenhuma das duas datas é ignorado.
 
 `rescheduleAll` avança cada lembrete recorrente antes de agendar, de modo que um dispositivo desligado durante várias ocorrências fica na mais recente, com a próxima agendada e sem notificação retroativa. Também corre quando a aplicação é mostrada pela primeira vez num processo.
 
-Tipos de transporte entre módulos: `ItemDraft` (`url`, `details`), `ItemDetails` (`title?`, `contentType?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) e `AgendaEntry` (`itemId`, `occurrenceLocal`, `state`, `titleOrUrl`).
+Tipos de transporte entre módulos: `ItemDraft` (`url`, `details`), `ItemDetails` (`title?`, `contentType?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) e `AgendaEntry` (`itemId`, `url`, `status`, `effectiveLocal?`, `zoneId`, `isPostponed`, `lastCompletedAt?`, `frequency?`, `title?`, `contentType?`).
 
 `capture` prefere `EXTRA_TEXT`; quando falta, usa o `EXTRA_HTML_TEXT` descodificado, retira o primeiro URL `http(s)`, remove a pontuação final `.,;:!?)]}` e rejeita entradas acima de 64 KiB com `share_too_large`. Um host fora da allow-list devolve `NeedsDomainConfirmation`; a UI pergunta e, se confirmar, chama `capture` com `allowUnknownDomain = true`. Quando não encontra um URL, devolve `Rejected(invalid_url)` e a UI preenche o campo Link com o texto recebido para o utilizador o corrigir. O mesmo limite de 64 KiB aplica-se ao campo Link manual, devolvendo `Rejected(invalid_url)` acima dele. A mesma comparação de duplicados corre quando uma edição altera o link. Um caminho de navegação devolve `Accepted` com `navigationWarning = true`; guardar continua permitido.
 

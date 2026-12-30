@@ -105,7 +105,7 @@ An old alarm that matches neither date is ignored.
 
 `rescheduleAll` advances each recurring reminder before scheduling, so a device switched off for several occurrences ends on the latest one, with the next one scheduled and no catch-up notification. It also runs when the application is first shown in a process.
 
-Transport types between modules: `ItemDraft` (`url`, `details`), `ItemDetails` (`title?`, `contentType?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) and `AgendaEntry` (`itemId`, `occurrenceLocal`, `state`, `titleOrUrl`).
+Transport types between modules: `ItemDraft` (`url`, `details`), `ItemDetails` (`title?`, `contentType?`, `notes?`), `RecurrenceDraft` (`frequency`, `interval`, `anchorLocalDate`, `anchorLocalTime`) and `AgendaEntry` (`itemId`, `url`, `status`, `effectiveLocal?`, `zoneId`, `isPostponed`, `lastCompletedAt?`, `frequency?`, `title?`, `contentType?`).
 
 `capture` prefers `EXTRA_TEXT`; when it is absent it uses the decoded `EXTRA_HTML_TEXT`, takes the first `http(s)` URL, trims trailing `.,;:!?)]}` and rejects input above 64 KiB with `share_too_large`. A host outside the allow-list returns `NeedsDomainConfirmation`; the UI asks, and a confirmed retry calls `capture` with `allowUnknownDomain = true`. When no URL is found, it returns `Rejected(invalid_url)` and the UI fills the Link field with the received text so the user can correct it. The same 64 KiB cap applies to the manual Link field, returning `Rejected(invalid_url)` above it. The same duplicate comparison runs when an edit changes the link. A navigation path returns `Accepted` with `navigationWarning = true`; saving remains allowed.
 
