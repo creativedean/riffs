@@ -32,16 +32,12 @@ internal class Backup(
     // Not a seam: the same database, so it needs no constructor parameter of its own.
     private val preferences = Preferences(database)
 
-    fun suggestedFileName(): String {
-        val local = LocalDateTime.ofInstant(clock.instant(), clock.zone)
-        return "riffs-${FILE_NAME.format(local)}.json"
-    }
+    fun suggestedFileName(): String = backupFileName(clock)
 
     suspend fun export(destination: FileLocation): ExportResult {
         val now = clock.instant()
         val document = readSnapshot(now)
-        val bytes = encode(document)
-        val result = refusal(document, bytes) ?: write(destination, bytes)
+        val result = writeBackupDocument(document, destination, fileGateway, maxDocumentBytes, clock)
         if (result == ExportResult.Success) recordBackup(now)
         return result
     }
@@ -64,7 +60,7 @@ internal class Backup(
             }
 
             else -> {
-                when (refusal(document, encode(document))) {
+                when (refusal(document, BackupCodec.encode(document).toByteArray(Charsets.UTF_8))) {
                     null -> ExportReadiness.READY
                     ExportResult.TooLarge -> ExportReadiness.TOO_LARGE
                     else -> ExportReadiness.INVALID
@@ -73,16 +69,14 @@ internal class Backup(
         }
     }
 
-    private fun encode(document: BackupDocument): ByteArray = BackupCodec.encode(document).toByteArray(Charsets.UTF_8)
-
     private fun refusal(
         document: BackupDocument,
         bytes: ByteArray,
     ): ExportResult? =
         when {
             bytes.size > maxDocumentBytes -> ExportResult.TooLarge
-            !isValid(document) -> ExportResult.Failure(partialFileMayRemain = false)
-            else -> null
+            document.isValidBackup(clock) -> null
+            else -> ExportResult.Failure(partialFileMayRemain = false)
         }
 
     /**
@@ -101,44 +95,69 @@ internal class Backup(
             )
         }
 
-    private fun write(
-        destination: FileLocation,
-        bytes: ByteArray,
-    ): ExportResult =
-        when (val outcome = fileGateway.write(destination, bytes)) {
-            WriteOutcome.Written -> {
-                ExportResult.Success
-            }
-
-            is WriteOutcome.Failed -> {
-                ExportResult.Failure(
-                    partialFileMayRemain = outcome.destinationTouched && !fileGateway.delete(destination),
-                )
-            }
-        }
-
-    /**
-     * Runs the same validator the import uses, so the export never writes a document the app would
-     * refuse to restore (docs/api.md §4).
-     */
-    private fun isValid(document: BackupDocument): Boolean =
-        BackupValidator.validate(document, clock) is ValidationResult.Valid
-
-    private fun defaultPreferences(now: Instant): BackupPreferences =
-        BackupPreferences(
-            theme = "system",
-            dateFormat = "system",
-            defaultReminderTime = "09:00:00",
-            updatedAt = BackupCodec.instant(now),
-        )
-
     companion object {
         const val MIME_TYPE = "application/json"
         const val MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
-
-        private val FILE_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm")
     }
 }
+
+internal fun backupFileName(clock: Clock): String {
+    val local = LocalDateTime.ofInstant(clock.instant(), clock.zone)
+    return "riffs-${FILE_NAME.format(local)}.json"
+}
+
+private val FILE_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm")
+
+/**
+ * Encodes, sizes, validates and writes one document, so every export — the normal one and the one
+ * taken before a destructive migration — refuses the same invalid or oversized files.
+ */
+internal fun writeBackupDocument(
+    document: BackupDocument,
+    destination: FileLocation,
+    fileGateway: FileGateway,
+    maxDocumentBytes: Int,
+    clock: Clock,
+): ExportResult {
+    val bytes = BackupCodec.encode(document).toByteArray(Charsets.UTF_8)
+    return when {
+        bytes.size > maxDocumentBytes -> ExportResult.TooLarge
+        !document.isValidBackup(clock) -> ExportResult.Failure(partialFileMayRemain = false)
+        else -> writeDocument(destination, bytes, fileGateway)
+    }
+}
+
+private fun writeDocument(
+    destination: FileLocation,
+    bytes: ByteArray,
+    fileGateway: FileGateway,
+): ExportResult =
+    when (val outcome = fileGateway.write(destination, bytes)) {
+        WriteOutcome.Written -> {
+            ExportResult.Success
+        }
+
+        is WriteOutcome.Failed -> {
+            ExportResult.Failure(
+                partialFileMayRemain = outcome.destinationTouched && !fileGateway.delete(destination),
+            )
+        }
+    }
+
+/**
+ * Runs the same validator the import uses, so the export never writes a document the app would
+ * refuse to restore (docs/api.md §4).
+ */
+private fun BackupDocument.isValidBackup(clock: Clock): Boolean =
+    BackupValidator.validate(this, clock) is ValidationResult.Valid
+
+internal fun defaultPreferences(now: Instant): BackupPreferences =
+    BackupPreferences(
+        theme = "system",
+        dateFormat = "system",
+        defaultReminderTime = "09:00:00",
+        updatedAt = BackupCodec.instant(now),
+    )
 
 internal enum class ExportReadiness { READY, NO_DATA, TOO_LARGE, INVALID }
 

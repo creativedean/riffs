@@ -261,6 +261,12 @@ As chaves seguem a tabela de nomenclatura da [`conventions.md`](./conventions.md
 | `db_delete_body` | Todos os lembretes e preferências guardados neste dispositivo serão apagados. Esta ação não pode ser desfeita. | Recuperação |
 | `db_delete_confirm` | Apagar dados | Recuperação |
 | `db_delete_keep` | Manter dados | Recuperação (botão seguro preenchido) |
+| `db_migrate_title` | Atualização dos dados | Recuperação |
+| `db_migrate_body` | Esta versão precisa de converter os dados locais e pode não conseguir manter tudo. Exporta primeiro um backup e confirma a atualização. | Recuperação |
+| `db_migrate_export` | Exportar backup | Recuperação |
+| `db_migrate_confirm` | Atualizar dados | Recuperação |
+| `db_migrate_confirm_title` | Atualizar dados? | Recuperação |
+| `db_migrate_confirm_body` | Os dados atuais serão convertidos para o novo formato. Se algo não puder ser mantido, podes importar o backup depois. Se não confirmares, os dados ficam como estão. | Recuperação |
 
 ### P1 — copy reservada
 

@@ -661,9 +661,11 @@ The welcome is what the reminders list shows while there is no data: after insta
 3. "Retry" reopens the same file.
 4. "Delete local data" asks for a second, explicit confirmation; it removes the database and the preferences.
 5. After deletion, the application returns to first launch and the user can import an exported backup (P1).
+6. A pending destructive migration is detected before the file is opened: show `db_migrate_title` and `db_migrate_body`. "Export backup" (`db_migrate_export`) opens the system picker and exports the JSON backup from the old schema; when it succeeds, "Update data" (`db_migrate_confirm`) asks for a second confirmation before the migration runs. "Keep data" (`db_delete_keep`) closes the confirmation and keeps the old schema.
 
 **Behaviour:**
 - The corrupt file is kept until the user confirms deletion.
+- A destructive migration runs only after a successful backup export and an explicit confirmation. A failed or cancelled export keeps the old schema and shows `export_error` or `export_cancelled`; the backup is restored with the JSON import.
 - A temporary failure never says the file is damaged and never offers deletion. If the failure turns temporary while the confirmation is open, confirming removes nothing.
 - Cancelling the confirmation returns to the recovery screen.
 - The application never shows an empty list or claims success while the database is unreadable. An ordinary query error is shown as an operation error, not as corruption.
@@ -675,6 +677,8 @@ The welcome is what the reminders list shows while there is no data: after insta
 - Delete requires explicit confirmation and says the action cannot be undone.
 - Cancelling leaves the file and the screen.
 - No success message appears after a failed open or delete.
+- The update runs only after the backup export succeeds and the user confirms.
+- Keeping the old schema cancels the confirmation and runs no migration.
 
 ### SCR-016 — Calendar: month and day (P1)
 

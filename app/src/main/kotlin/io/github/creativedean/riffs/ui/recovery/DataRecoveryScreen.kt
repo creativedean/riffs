@@ -25,7 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,11 @@ internal fun DataRecoveryScreen(
 
                 DataRecoveryUiState.Unavailable -> {
                     CannotOpen(R.string.db_unavailable_body, actions.onRetry)
+                }
+
+                is DataRecoveryUiState.MigrationRequired -> {
+                    MigrationRequired(state, actions)
+                    if (state.confirming) MigrationConfirmation(actions)
                 }
 
                 DataRecoveryUiState.Opening, DataRecoveryUiState.Ready -> {
@@ -107,6 +114,70 @@ private fun DeleteDataConfirmation(actions: DataRecoveryActions) {
     )
 }
 
+/** The old schema is kept until a backup has been written and the update confirmed (data-model.md §5). */
+@Composable
+private fun MigrationRequired(
+    state: DataRecoveryUiState.MigrationRequired,
+    actions: DataRecoveryActions,
+) {
+    Text(
+        text = stringResource(R.string.db_migrate_title),
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(stringResource(R.string.db_migrate_body))
+    val status =
+        if (state.exporting) {
+            stringResource(R.string.export_preparing)
+        } else {
+            state.message?.let { stringResource(it.text) }
+        }
+    status?.let {
+        Text(
+            text = it,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    OutlinedButton(
+        onClick = actions.migration.onExport,
+        enabled = !state.exporting && !state.confirming,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.db_migrate_export))
+    }
+    if (state.exported) {
+        Button(
+            onClick = actions.migration.onMigrate,
+            enabled = !state.exporting,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.db_migrate_confirm))
+        }
+    }
+}
+
+/** "Keep data" is filled and takes the first focus; back and a tap outside also keep the old schema. */
+@Composable
+private fun MigrationConfirmation(actions: DataRecoveryActions) {
+    val keepFocus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = actions.onKeep,
+        title = { Text(stringResource(R.string.db_migrate_confirm_title)) },
+        text = { Text(stringResource(R.string.db_migrate_confirm_body)) },
+        confirmButton = {
+            LaunchedEffect(Unit) { keepFocus.requestFocus() }
+            Button(onClick = actions.onKeep, modifier = Modifier.focusRequester(keepFocus)) {
+                Text(stringResource(R.string.db_delete_keep))
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = actions.migration.onConfirmMigrate) {
+                Text(stringResource(R.string.db_migrate_confirm))
+            }
+        },
+    )
+}
+
 private val PreviewActions = DataRecoveryActions({}, {}, {}, {})
 
 @Preview
@@ -131,4 +202,12 @@ private fun UnavailablePreview() {
 @Composable
 private fun ConfirmingDeletePreview() {
     MaterialTheme { DataRecoveryScreen(DataRecoveryUiState.Damaged(confirmingDelete = true), PreviewActions) }
+}
+
+@Preview
+@Composable
+private fun MigrationRequiredPreview() {
+    MaterialTheme {
+        DataRecoveryScreen(DataRecoveryUiState.MigrationRequired(exported = true), PreviewActions)
+    }
 }

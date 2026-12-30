@@ -32,8 +32,16 @@ internal class LocalData(
     private val context: Context,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val openDatabase: (Context) -> RiffsDatabase = { RiffsDatabase.open(it) },
+    private val openMigrating: (Context) -> RiffsDatabase = { RiffsDatabase.open(it, allowDestructive = true) },
+    private val destructivePending: () -> Boolean = { RiffsDatabase.hasPendingDestructiveMigration(context) },
 ) {
-    private val current = MutableStateFlow(openDatabase(context))
+    // The flag is set before any path can query the instance: the alarm paths run without a screen.
+    private val current =
+        MutableStateFlow(
+            openDatabase(context).also { instance ->
+                instance.awaitingMigration.value = destructivePending()
+            },
+        )
 
     /** Both activities act on the same file: one opening or replacement of the instance at a time. */
     private val replacing = Mutex()
@@ -54,6 +62,20 @@ internal class LocalData(
 
     /** Opens, and migrates, the file. Nothing is removed. */
     suspend fun open(): OpenResult = replacing.withLock { openCurrent() }
+
+    /**
+     * Runs a pending destructive migration, only after the caller exported a backup and the user
+     * confirmed it. Without a destructive migration pending, it opens the file as [open] does.
+     */
+    suspend fun migrate(): OpenResult =
+        replacing.withLock {
+            if (!destructivePending()) return@withLock openCurrent()
+            withContext(dispatcher) {
+                database.close()
+                current.value = openMigrating(context)
+            }
+            openCurrent(allowDestructive = true)
+        }
 
     /**
      * Closes the file and opens the same one again, only while it cannot be read: closing a readable
@@ -86,9 +108,14 @@ internal class LocalData(
             }
         }
 
-    private suspend fun openCurrent(): OpenResult =
+    private suspend fun openCurrent(allowDestructive: Boolean = false): OpenResult =
         withContext(dispatcher) {
             val database = database
+            if (!allowDestructive && destructivePending()) {
+                database.awaitingMigration.value = true
+                return@withContext OpenResult.MIGRATION_REQUIRED
+            }
+            database.awaitingMigration.value = false
             try {
                 database.openHelper.writableDatabase
                 if (database.damaged.value) OpenResult.DAMAGED else OpenResult.READABLE

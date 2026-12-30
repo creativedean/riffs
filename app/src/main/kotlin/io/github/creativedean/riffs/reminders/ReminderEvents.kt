@@ -23,7 +23,12 @@ internal class ReminderEvents(
      * it moves to, and one repeated in autumn counts only the first time (FR-NOT-007).
      */
     suspend fun nextEvent(itemId: String): LocalDateTime? {
-        val entry = database.reminderDao().findEntry(itemId)?.takeIf { it.status == ItemStatus.ACTIVE }
+        val entry =
+            if (database.awaitingMigration.value) {
+                null
+            } else {
+                database.reminderDao().findEntry(itemId)?.takeIf { it.status == ItemStatus.ACTIVE }
+            }
         val effective = entry?.effectiveLocal ?: return null
         val now = clock.instant()
         val regular = findRule(itemId)?.let { recurrence.firstAhead(it, now, clock.zone) }
@@ -38,8 +43,9 @@ internal class ReminderEvents(
      * need rebuilding.
      */
     suspend fun reinterpretInCurrentZone(): List<String> {
-        // These two writes run without a screen: a file reported as damaged waits for the user (FR-BKP-007).
-        if (database.damaged.value) return emptyList()
+        // These two writes run without a screen: a file reported as damaged, or waiting for a
+        // destructive migration, is left to the user (FR-BKP-007, data-model.md §5).
+        if (database.damaged.value || database.awaitingMigration.value) return emptyList()
         database.reminderDao().updateZone(clock.zone)
         val itemIds = database.reminderDao().readAll().map { it.itemId }
         itemIds.forEach { advance(it) }
@@ -56,7 +62,7 @@ internal class ReminderEvents(
         itemId: String,
         occurrenceLocal: LocalDateTime,
     ): AgendaEntry? {
-        if (database.damaged.value) return null
+        if (database.damaged.value || database.awaitingMigration.value) return null
         return database.guardedTransaction {
             val before = database.reminderDao().find(itemId)?.effectiveLocal
             advance(itemId)
