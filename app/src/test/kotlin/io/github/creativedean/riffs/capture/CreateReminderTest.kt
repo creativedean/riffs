@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
@@ -265,6 +267,32 @@ class CreateReminderTest {
 
             assertThat(result)
                 .isEqualTo(CreateReminderResult.Rejected(link = null, schedule = ScheduleError.PastDate))
+        }
+
+    @Test
+    fun the_name_type_and_notes_are_stored_without_surrounding_spaces() =
+        runBlocking {
+            val typed = ItemDetails("  Kind of Blue ", ContentType.ALBUM, "\nSide B first\n")
+
+            createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME, FormChoices(details = typed))
+
+            val item = requireNotNull(database.itemDao().find(ITEM_ID))
+            assertThat(item.title).isEqualTo("Kind of Blue")
+            assertThat(item.contentType).isEqualTo(ContentType.ALBUM)
+            assertThat(item.notes).isEqualTo("Side B first")
+        }
+
+    @Test
+    fun a_blank_name_and_blank_notes_are_stored_as_absent() =
+        runBlocking {
+            val typed = ItemDetails(title = "   ", notes = "\n")
+
+            createReminder.create(SPOTIFY, FUTURE_DATE, FUTURE_TIME, FormChoices(details = typed))
+
+            val item = requireNotNull(database.itemDao().find(ITEM_ID))
+            assertThat(item.title).isNull()
+            assertThat(item.contentType).isNull()
+            assertThat(item.notes).isNull()
         }
 
     private suspend fun saveExisting(url: String) {

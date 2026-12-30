@@ -157,6 +157,7 @@ Os grupos sem conteúdo podem ser omitidos. Cada cartão tem no máximo 3 linhas
 **Conteúdo de cada cartão:**
 - Capa do álbum (P3, quando disponível).
 - Título, quando existir; caso contrário, o URL.
+- Tipo de conteúdo, quando indicado, na linha abaixo do título, que passa a ocupar uma só linha.
 - Artista (P3, quando conhecido).
 - Data ou indicação temporal do lembrete.
 - Indicador discreto de recorrência, quando aplicável.
@@ -208,7 +209,7 @@ O fluxo deve funcionar tanto quando o utilizador começa dentro da aplicação c
 **A. Conteúdo**
 - Campo «Link».
 - Ação «Colar», quando existir texto na área de transferência e for apropriado.
-- Campo opcional «Nome»: P1; no MVP a lista mostra o URL.
+- Campo opcional «Nome»; sem ele a lista mostra o URL.
 - Campo opcional «Artista»: P3, metadados.
 - Pré-visualização da capa: P3, metadados.
 
@@ -217,15 +218,16 @@ O fluxo deve funcionar tanto quando o utilizador começa dentro da aplicação c
 - Seletor de data.
 - Seletor de hora, caso a hora seja configurável.
 - Opção «Repetir».
+- «Tipo» opcional: música, álbum, playlist ou outro. No máximo um; tocar de novo no selecionado deixa-o por indicar.
 
-Data e hora podem usar rótulos separados (`field_date`, `field_time`) ou o rótulo combinado `field_first_reminder`. Tipo e notas são campos P1 com os rótulos `field_type` e `field_notes`.
+Data e hora podem usar rótulos separados (`field_date`, `field_time`) ou o rótulo combinado `field_first_reminder`. O «Nome» segue o link; o «Tipo» e as «Notas» ficam depois de «Repetir», para os campos opcionais não empurrarem o agendamento para fora do ecrã. Os rótulos são `field_name`, `field_type` e `field_notes`.
 
 **C. Ação final**
 - Botão principal «Guardar lembrete», na barra de ações fixa na base do formulário (CMP-014), por isso visível sem deslizar.
 - Ação secundária para cancelar ou voltar atrás.
 
 **Comportamento esperado:**
-- O link é obrigatório no MVP. Título, tipo e notas são P1; até lá, a lista mostra o URL.
+- O link é obrigatório. Nome, tipo e notas são opcionais e nunca impedem guardar; o nome e as notas são guardados sem espaços à volta.
 - A aplicação valida o formato do link e informa o utilizador quando este não é válido.
 - A ausência de metadados não impede a criação, desde que exista um link válido.
 - A recorrência é opcional.
@@ -352,7 +354,8 @@ Em **Calendário fixo**, concluir uma ocorrência não cria uma segunda: a próx
 
 **Elementos:**
 - Capa do conteúdo, se disponível (P3).
-- Título (P1); caso contrário, o URL.
+- Título; caso contrário, o URL.
+- Tipo de conteúdo e notas, quando indicados, com os rótulos `field_type` e `field_notes`.
 - Artista ou informação adicional, quando conhecida (P3).
 - Link original.
 - Data em que o item foi guardado.
@@ -449,6 +452,8 @@ Se a ocorrência regular seguinte chegar antes de a adiada ser concluída, a reg
 **Campos editáveis:**
 - Link.
 - Nome.
+- Tipo.
+- Notas.
 - Artista, quando aplicável.
 - Data efetiva.
 - Hora.
@@ -469,7 +474,7 @@ Botão principal: «Guardar alterações».
 Após guardar, regressar ao detalhe atualizado.
 
 **Critérios de aceitação:**
-- É possível alterar o link, a data, a hora e a recorrência; título e notas são P1.
+- É possível alterar o link, a data, a hora e a recorrência; também o nome, o tipo e as notas.
 - As alterações persistem depois de sair do ecrã.
 - Alterações de recorrência são refletidas nas ocorrências futuras de forma consistente.
 - Editar para um URL equivalente mostra o aviso de duplicado e permite guardar.
@@ -991,7 +996,7 @@ A interface deve separar os dados essenciais dos dados opcionais.
 - Etiquetas.
 - Notas pessoais.
 
-Se não houver título, a interface mostra o URL truncado, acompanhado do link. O utilizador deve conseguir atribuir um nome próprio ao lembrete quando o título entrar na P1.
+Se não houver título, a interface mostra o URL truncado, acompanhado do link. O utilizador pode atribuir um nome próprio ao lembrete, que é opcional.
 
 O título, a capa e o artista nunca devem ser requisitos para o agendamento funcionar.
 

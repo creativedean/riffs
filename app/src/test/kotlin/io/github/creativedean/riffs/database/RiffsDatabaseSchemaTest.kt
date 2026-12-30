@@ -150,8 +150,27 @@ class RiffsDatabaseSchemaTest {
     }
 
     @Test
+    fun version_4_items_survive_the_optional_fields_migration_without_values() {
+        helper.createDatabase(TEST_DATABASE, 4).apply {
+            execSQL(
+                "INSERT INTO items (id, url, status, createdAt, updatedAt) " +
+                    "VALUES ('a', 'https://example.com/a', 'active', 0, 0)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(TEST_DATABASE, 5, true, Schema4To5Migration).use { db ->
+            db.query("SELECT url, title, contentType, notes FROM items").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getString(0)).isEqualTo("https://example.com/a")
+                assertThat(listOf(1, 2, 3).map(it::isNull)).containsExactly(true, true, true)
+            }
+        }
+    }
+
+    @Test
     fun the_database_declares_the_version_of_the_latest_exported_schema() {
-        assertThat(RiffsDatabase.VERSION).isEqualTo(4)
+        assertThat(RiffsDatabase.VERSION).isEqualTo(5)
     }
 
     private companion object {

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ScheduleError
 import io.github.creativedean.riffs.ui.recurrence.RecurrenceSection
@@ -88,6 +89,7 @@ internal fun CreateReminderRoute(
                 viewModel::onDateChange,
                 viewModel::onTimeChange,
                 viewModel::onRecurrenceChange,
+                viewModel::onDetailsChange,
             ),
         submit =
             SubmitCallbacks(
@@ -95,7 +97,7 @@ internal fun CreateReminderRoute(
                 viewModel::confirmUnknownHost,
                 viewModel::dismissUnknownHost,
                 onCancel,
-                viewModel::saveAnyway,
+                viewModel::save,
                 onOpenExisting,
             ),
         texts = texts,
@@ -108,6 +110,7 @@ internal class FormCallbacks(
     val onDateChange: (LocalDate?) -> Unit,
     val onTimeChange: (LocalTime) -> Unit,
     val onRecurrenceChange: (RecurrenceChoice) -> Unit,
+    val onDetailsChange: (ItemDetails) -> Unit,
 )
 
 /** What the action bar, the duplicate warning and the unknown-service dialog can ask for. */
@@ -160,6 +163,7 @@ internal fun CreateReminderScreen(
                 Text(stringResource(R.string.navigation_warning), style = MaterialTheme.typography.bodyMedium)
             }
             uiState.duplicateOf?.let { DuplicateWarning(it, submit.onOpenExisting, submit.onSaveAnyway) }
+            NameField(uiState.details, form.onDetailsChange)
             ScheduleFields(uiState, form.onDateChange, form.onTimeChange)
             RecurrenceSection(uiState.recurrence, form.onRecurrenceChange)
             texts.recurrenceNoticeRes?.let {
@@ -169,6 +173,7 @@ internal fun CreateReminderScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            TypeAndNotesFields(uiState.details, form.onDetailsChange)
         }
     }
     uiState.unknownHost?.let { UnknownHostDialog(it, submit.onConfirmUnknownHost, submit.onDismissUnknownHost) }

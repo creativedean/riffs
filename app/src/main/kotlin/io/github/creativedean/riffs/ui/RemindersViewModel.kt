@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.AgendaEntry
 import io.github.creativedean.riffs.reminders.AgendaGroup
+import io.github.creativedean.riffs.reminders.itemName
 import io.github.creativedean.riffs.reminders.toAgendaSections
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -56,11 +57,12 @@ private fun List<AgendaEntry>.toUiState(clock: Clock): RemindersUiState {
                     section.entries.map { entry ->
                         ReminderCardUi(
                             itemId = entry.itemId,
-                            title = entry.url,
+                            title = itemName(entry.title, entry.url),
                             effectiveLocal = entry.effectiveLocal,
                             isOverdue = section.group == AgendaGroup.OVERDUE,
                             isPostponed = entry.isPostponed,
                             recurrence = RecurrenceChoice.of(entry.frequency),
+                            contentType = entry.contentType,
                         )
                     },
             )

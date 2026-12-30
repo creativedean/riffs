@@ -11,6 +11,8 @@ import io.github.creativedean.riffs.capture.Capture
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
@@ -140,6 +142,23 @@ class EditReminderViewModelTest {
         }
 
     @Test
+    fun the_form_opens_with_the_stored_name_type_and_notes_and_saves_the_changes() =
+        runBlocking {
+            val details = ItemDetails("Kind of Blue", ContentType.ALBUM, "Side B")
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T18:30"), zone, details = details)
+            val model = loaded()
+            assertThat(model.uiState.value.form.details).isEqualTo(details)
+
+            model.onDetailsChange(details.copy(notes = "Side A"))
+            model.save()
+
+            model.uiState.first { it.saved }
+            val stored = requireNotNull(reminders.observeDetail(ITEM_ID).first())
+            assertThat(stored.title).isEqualTo("Kind of Blue")
+            assertThat(stored.notes).isEqualTo("Side A")
+        }
+
+    @Test
     fun an_invalid_link_keeps_the_text_shows_invalid_url_and_stores_nothing() =
         runBlocking {
             stored()
@@ -263,7 +282,7 @@ class EditReminderViewModelTest {
             assertThat(warned.saved).isFalse()
             assertThat(requireNotNull(database.itemDao().find(ITEM_ID)).url).isEqualTo(SPOTIFY)
 
-            model.saveAnyway()
+            model.save()
 
             model.uiState.first { it.saved }
             assertThat(

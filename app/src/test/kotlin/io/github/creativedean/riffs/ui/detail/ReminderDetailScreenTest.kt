@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import org.junit.Rule
@@ -287,6 +288,24 @@ class ReminderDetailScreenTest {
 
         compose.onNodeWithText("A song").assertExists()
         compose.onNodeWithText("https://open.spotify.com/track/1").assertExists()
+    }
+
+    @Test
+    fun the_type_and_the_notes_are_shown_only_when_given() {
+        show(ReminderDetailUiState.Content(detail.copy(contentType = ContentType.ALBUM, notes = "Side B first")))
+
+        compose.onNodeWithText(text(R.string.field_type)).assertExists()
+        compose.onNodeWithText(text(R.string.content_type_album)).assertExists()
+        compose.onNodeWithText(text(R.string.field_notes)).assertExists()
+        compose.onNodeWithText("Side B first").assertExists()
+    }
+
+    @Test
+    fun without_a_type_or_notes_their_labels_are_absent() {
+        show(ReminderDetailUiState.Content(detail))
+
+        compose.onNodeWithText(text(R.string.field_type)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.field_notes)).assertDoesNotExist()
     }
 
     @Test

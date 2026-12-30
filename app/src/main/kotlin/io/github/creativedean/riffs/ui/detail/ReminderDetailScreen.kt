@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
+import io.github.creativedean.riffs.ui.label
 import io.github.creativedean.riffs.ui.recurrence.summary
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -156,6 +157,8 @@ private fun Facts(
             ScheduleNotice(detail.schedule, actions.onRetrySchedule)
             detail.lastCompleted?.let { Fact(R.string.last_completed, it.format(DATE_LINE)) }
             Fact(R.string.label_saved, detail.savedAt.format(DATE_LINE))
+            detail.contentType?.let { Fact(R.string.field_type, stringResource(it.label())) }
+            detail.notes?.let { Fact(R.string.field_notes, it) }
             HorizontalDivider()
             OpenContentRow(detail.url.takeIf { it != detail.title }, actions.onOpenContent)
             if (detail.openFailed) LiveMessage(R.string.open_content_error, MaterialTheme.colorScheme.error)

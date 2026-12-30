@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ReminderDetail
+import io.github.creativedean.riffs.reminders.itemName
 import io.github.creativedean.riffs.reminders.occurrenceState
 import io.github.creativedean.riffs.ui.ITEM_ID_ARGUMENT
 import io.github.creativedean.riffs.ui.minuteTicks
@@ -170,7 +171,7 @@ internal class ReminderDetailViewModel(
         return ReminderDetailUiState.Content(
             ReminderDetailUi(
                 itemId = itemId,
-                title = url,
+                title = itemName(title, url),
                 url = url,
                 savedAt = LocalDateTime.ofInstant(savedAt, zone),
                 effectiveLocal = effectiveLocal,
@@ -180,6 +181,8 @@ internal class ReminderDetailViewModel(
                 deletion = DeletionState.IDLE,
                 schedule = ScheduleState.OK,
                 recurrence = RecurrenceChoice.of(frequency),
+                contentType = contentType,
+                notes = notes?.takeIf { it.isNotBlank() },
             ),
         )
     }

@@ -175,9 +175,9 @@ private fun ItemEntity.toBackupItem(): BackupItem =
     BackupItem(
         id = id,
         url = url,
-        title = null,
-        contentType = null,
-        notes = null,
+        title = title,
+        contentType = contentType?.stored,
+        notes = notes,
         status = status.stored,
         createdAt = BackupCodec.instant(createdAt),
         updatedAt = BackupCodec.instant(updatedAt),

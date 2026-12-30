@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
@@ -69,6 +71,25 @@ class EditReminderTest {
             assertThat(requireNotNull(reminders.find(ITEM_ID)).effectiveLocal)
                 .isEqualTo(LocalDateTime.parse("2026-12-24T21:30"))
             assertThat(database.reminderDao().readAll()).hasSize(1)
+        }
+
+    @Test
+    fun an_edit_replaces_the_name_type_and_notes_and_can_clear_them() =
+        runBlocking<Unit> {
+            val old = ItemDetails("Old", ContentType.MUSIC, "old notes")
+            reminders.createWithItem(SPOTIFY, LocalDateTime.parse("2026-11-20T09:00"), zone, details = old)
+            val date = LocalDate.parse("2026-11-20")
+            val time = LocalTime.parse("09:00")
+
+            val new = ItemDetails(" New ", ContentType.PLAYLIST, " new notes ")
+            editReminder.edit(ITEM_ID, SPOTIFY, date, time, FormChoices(details = new))
+            val changed = requireNotNull(database.itemDao().find(ITEM_ID))
+            editReminder.edit(ITEM_ID, SPOTIFY, date, time, FormChoices(details = ItemDetails(title = " ")))
+            val cleared = requireNotNull(database.itemDao().find(ITEM_ID))
+
+            assertThat(listOf(changed.title, changed.notes)).containsExactly("New", "new notes").inOrder()
+            assertThat(changed.contentType).isEqualTo(ContentType.PLAYLIST)
+            assertThat(listOf(cleared.title, cleared.contentType, cleared.notes)).containsExactly(null, null, null)
         }
 
     @Test

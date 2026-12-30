@@ -157,6 +157,7 @@ Groups without content may be omitted. Each card has at most 3 lines of text and
 **Content of each card:**
 - Album cover (P3, when available).
 - Title, when it exists; otherwise, the URL.
+- Content type, when given, on the line under the title, which then keeps to one line.
 - Artist (P3, when known).
 - Date or time indication of the reminder.
 - Discreet recurrence indicator, when applicable.
@@ -208,7 +209,7 @@ The flow must work both when the user starts inside the application and when the
 **A. Content**
 - "Link" field.
 - "Paste" action, when there is text in the clipboard and it is appropriate.
-- Optional "Name" field: P1; in the MVP the list shows the URL.
+- Optional "Name" field; without it the list shows the URL.
 - Optional "Artist" field: P3, metadata.
 - Cover preview: P3, metadata.
 
@@ -217,15 +218,16 @@ The flow must work both when the user starts inside the application and when the
 - Date picker.
 - Time picker, if the time is configurable.
 - "Repeat" option.
+- Optional "Type": song, album, playlist or other. One at most; tapping the selected one again leaves it unknown.
 
-Date and time may use separate labels (`field_date`, `field_time`) or the combined `field_first_reminder`. Type and notes are P1 fields labelled `field_type` and `field_notes`.
+Date and time may use separate labels (`field_date`, `field_time`) or the combined `field_first_reminder`. "Name" follows the link; "Type" and "Notes" come after "Repeat", so the optional fields do not push the schedule off the screen. The labels are `field_name`, `field_type` and `field_notes`.
 
 **C. Final action**
 - Primary button "Save reminder", in the fixed action bar at the bottom of the form (CMP-014), so it is visible without scrolling.
 - Secondary action to cancel or go back.
 
 **Expected behaviour:**
-- The link is mandatory in the MVP. Title, type and notes are P1; until then, the list shows the URL.
+- The link is mandatory. Name, type and notes are optional and never block saving; name and notes are saved without surrounding spaces.
 - The application validates the link format and informs the user when it is not valid.
 - The absence of metadata does not prevent creation, as long as there is a valid link.
 - Recurrence is optional.
@@ -352,7 +354,8 @@ In **Fixed calendar**, completing an occurrence does not create a second one: th
 
 **Elements:**
 - Content cover, if available (P3).
-- Title (P1); otherwise the URL.
+- Title; otherwise the URL.
+- Content type and notes, when given, labelled `field_type` and `field_notes`.
 - Artist or additional information, when known (P3).
 - Original link.
 - Date the item was saved.
@@ -450,6 +453,8 @@ If the next regular occurrence arrives before the postponed one is completed, th
 **Editable fields:**
 - Link.
 - Name.
+- Type.
+- Notes.
 - Artist, when applicable.
 - Effective date.
 - Time.
@@ -470,7 +475,7 @@ Primary button: "Save changes".
 After saving, return to the updated detail.
 
 **Acceptance criteria:**
-- It is possible to change the link, the date, the time and the recurrence; title and notes are P1.
+- It is possible to change the link, the date, the time and the recurrence; also the name, the type and the notes.
 - The changes persist after leaving the screen.
 - Recurrence changes are reflected in future occurrences consistently.
 - Editing to an equivalent URL shows the duplicate warning and still allows saving.
@@ -994,7 +999,7 @@ The interface must separate the essential data from the optional data.
 - Tags.
 - Personal notes.
 
-If there is no title, the interface shows the truncated URL, accompanied by the link. The user must be able to assign a custom name to the reminder when the title enters P1.
+If there is no title, the interface shows the truncated URL, accompanied by the link. The user can give the reminder a name of their own, which is optional.
 
 The title, the cover and the artist must never be requirements for scheduling to work.
 

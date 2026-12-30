@@ -14,6 +14,8 @@ import io.github.creativedean.riffs.capture.CreateReminderResult
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.recurrence.AdvancePolicy
 import io.github.creativedean.riffs.recurrence.Frequency
@@ -72,7 +74,7 @@ class BackupImportTest {
     @Test
     fun export_then_import_round_trips_the_items_and_reminders() =
         runBlocking {
-            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID)
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID, details = DETAILS)
             val exported = RecordingFileGateway()
             Backup(database, items, reminders, CLOCK, exported).export(DESTINATION_LOCATION)
             Items(database, CLOCK, IdGenerator { ITEM_ID_2 }).insert(SECOND_URL)
@@ -81,11 +83,10 @@ class BackupImportTest {
             val result = importFrom(requireNotNull(exported.written), reschedule)
 
             assertThat(result).isEqualTo(ImportResult.Success)
-            val restoredItems = items.readAll()
-            assertThat(restoredItems).hasSize(1)
-            val restored = restoredItems.single()
+            val restored = items.readAll().single()
             assertThat(restored.id).isEqualTo(ITEM_ID)
             assertThat(restored.url).isEqualTo(URL)
+            assertThat(ItemDetails(restored.title, restored.contentType, restored.notes)).isEqualTo(DETAILS)
             val reminder = reminders.readAll().single()
             assertThat(reminder.itemId).isEqualTo(ITEM_ID)
             assertThat(reminder.effectiveLocal).isEqualTo(FIRST_LOCAL)
@@ -835,4 +836,5 @@ private class RecordingSchedule(
     }
 }
 
+private val DETAILS = ItemDetails("Kind of Blue", ContentType.ALBUM, "Side B\nfirst")
 private const val BACKUP_TEST_SDK = 35

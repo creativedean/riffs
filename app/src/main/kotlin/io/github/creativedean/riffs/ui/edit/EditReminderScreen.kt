@@ -55,6 +55,7 @@ internal fun EditReminderRoute(
                 viewModel::onDateChange,
                 viewModel::onTimeChange,
                 viewModel::onRecurrenceChange,
+                viewModel::onDetailsChange,
             ),
         submit =
             SubmitCallbacks(
@@ -62,7 +63,7 @@ internal fun EditReminderRoute(
                 viewModel::confirmUnknownHost,
                 viewModel::dismissUnknownHost,
                 onCancel,
-                viewModel::saveAnyway,
+                viewModel::save,
                 onOpenExisting,
             ),
     )

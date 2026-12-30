@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.reminders
 
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.recurrence.Frequency
 import java.time.Instant
@@ -25,6 +26,9 @@ internal data class ReminderDetail(
     val savedAt: Instant,
     /** Null on a one-off reminder. */
     val frequency: Frequency? = null,
+    val title: String? = null,
+    val contentType: ContentType? = null,
+    val notes: String? = null,
 )
 
 /** State of the current occurrence, shown on the detail (docs/ux-specification.md, SCR-005). */

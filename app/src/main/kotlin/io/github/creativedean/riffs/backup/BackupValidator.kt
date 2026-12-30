@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.backup
 
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
@@ -57,7 +58,6 @@ private object BackupShape {
     private const val MIN_DAY_OF_MONTH = 1
     private const val MAX_DAY_OF_MONTH = 31
     private val ITEM_STATUSES = setOf("active", "completed")
-    private val CONTENT_TYPES = setOf("music", "album", "playlist", "other")
     private val FREQUENCIES = setOf("daily", "weekly")
     private val ADVANCE_POLICIES = setOf("fixed")
     private val THEMES = setOf("system", "light", "dark")
@@ -78,6 +78,9 @@ private object BackupShape {
             status = ItemStatus.fromStored(item.status),
             createdAt = requireNotNull(BackupValues.instant(item.createdAt)) { "createdAt" },
             updatedAt = requireNotNull(BackupValues.instant(item.updatedAt)) { "updatedAt" },
+            title = item.title,
+            contentType = item.contentType?.let(ContentType::fromStored),
+            notes = item.notes,
         )
 
     fun toReminderEntity(reminder: BackupReminder): ReminderEntity =
@@ -131,11 +134,7 @@ private object BackupShape {
                 ImportError.INVALID_DOCUMENT
             }
 
-            item.contentType != null && item.contentType !in CONTENT_TYPES -> {
-                ImportError.INVALID_DOCUMENT
-            }
-
-            item.title != null || item.contentType != null || item.notes != null -> {
+            item.contentType != null && ContentType.entries.none { it.stored == item.contentType } -> {
                 ImportError.INVALID_DOCUMENT
             }
 

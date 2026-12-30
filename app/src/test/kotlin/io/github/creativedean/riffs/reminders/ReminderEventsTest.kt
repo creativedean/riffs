@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ItemDraft
 import io.github.creativedean.riffs.items.Items
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -108,7 +109,7 @@ class ReminderEventsTest {
     fun an_alarm_for_an_old_date_presents_nothing() =
         runBlocking {
             reminders.createWithItem(LINK, future, zone)
-            reminders.edit(ITEM_ID, LINK, future.plusDays(1), zone, rule = null)
+            reminders.edit(ITEM_ID, ItemDraft(LINK), future.plusDays(1), zone, rule = null)
 
             assertThat(events.onAlarm(ITEM_ID, future)).isNull()
         }

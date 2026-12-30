@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.creativedean.riffs.R
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.reminders.AgendaGroup
 import io.github.creativedean.riffs.ui.recurrence.RecurrenceTag
 import java.time.LocalDateTime
@@ -147,13 +148,21 @@ private fun ReminderCard(
 ) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // At most three lines in all; the card grows with the font scale.
+            // At most three lines of name, type and date; the card grows with the font scale.
             Text(
                 text = card.title,
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
+                maxLines = if (card.contentType == null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            card.contentType?.let {
+                Text(
+                    text = stringResource(it.label()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
             card.effectiveLocal?.let { local ->
                 val postponed = if (card.isPostponed) " · " + stringResource(R.string.state_postponed) else ""
                 Text(
@@ -190,7 +199,8 @@ private val DATE_LINE: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yy
 private val PREVIEW_CARD =
     ReminderCardUi(
         itemId = "a",
-        title = "https://example.com/a",
+        title = "Kind of Blue",
+        contentType = ContentType.ALBUM,
         effectiveLocal = LocalDateTime.of(2026, 11, 20, 18, 30),
         isOverdue = false,
         isPostponed = false,

@@ -14,6 +14,12 @@ internal class ItemTypeConverters {
     fun toStatus(value: String): ItemStatus = ItemStatus.fromStored(value)
 
     @TypeConverter
+    fun fromContentType(contentType: ContentType?): String? = contentType?.stored
+
+    @TypeConverter
+    fun toContentType(value: String?): ContentType? = value?.let(ContentType::fromStored)
+
+    @TypeConverter
     fun fromInstant(instant: Instant): Long = instant.toEpochMilli()
 
     @TypeConverter

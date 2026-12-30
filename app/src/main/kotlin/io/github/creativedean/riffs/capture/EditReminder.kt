@@ -3,8 +3,8 @@
 package io.github.creativedean.riffs.capture
 
 import io.github.creativedean.riffs.database.StorageFailure
+import io.github.creativedean.riffs.items.ItemDraft
 import io.github.creativedean.riffs.items.ItemStatus
-import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -53,7 +53,7 @@ internal sealed interface EditReminderResult {
 
 /**
  * The save action of the edit screen (SCR-007): the same checks as the create form, then one
- * transaction that replaces the link and the schedule of the existing reminder, never adding one.
+ * transaction that replaces the content and the schedule of the existing reminder, never adding one.
  */
 internal class EditReminder(
     private val capture: Capture,
@@ -109,7 +109,7 @@ internal class EditReminder(
             }
 
             is FormCheck.Valid -> {
-                duplicate(itemId, checked.link.url, choices.duplicate) ?: store(itemId, checked, choices.repeat)
+                duplicate(itemId, checked.link.url, choices.duplicate) ?: store(itemId, checked, choices)
             }
         }
 
@@ -136,11 +136,12 @@ internal class EditReminder(
     private suspend fun store(
         itemId: String,
         valid: FormCheck.Valid,
-        repeat: RecurrenceChoice,
+        choices: FormChoices,
     ): EditReminderResult =
         try {
-            val rule = repeat.toRule(valid.local.toLocalDate(), valid.local.toLocalTime())
-            if (reminders.edit(itemId, valid.link.url, valid.local, clock.zone, rule)) {
+            val rule = choices.repeat.toRule(valid.local.toLocalDate(), valid.local.toLocalTime())
+            val draft = ItemDraft(valid.link.url, choices.details.trimmed())
+            if (reminders.edit(itemId, draft, valid.local, clock.zone, rule)) {
                 EditReminderResult.Saved(
                     valid.link.navigationWarning,
                     scheduleFailed = alarms.sync(itemId) == SyncResult.Failed,

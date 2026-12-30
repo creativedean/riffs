@@ -10,6 +10,7 @@ import io.github.creativedean.riffs.capture.FormChoices
 import io.github.creativedean.riffs.capture.SharedContent
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.StorageFailure
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -31,6 +32,8 @@ internal data class CreateReminderUiState(
     val time: LocalTime = LocalTime.MIDNIGHT,
     /** SCR-004: saved with the form, as a rule anchored on the date and time above. */
     val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
+    /** The optional name, content type and notes, as typed; trimmed when saved. */
+    val details: ItemDetails = ItemDetails(),
     val linkError: UrlError? = null,
     val scheduleError: ScheduleError? = null,
     /** Non-blocking: the link is a home, feed, search or results page. */
@@ -82,11 +85,15 @@ internal class CreateReminderViewModel(
 
     fun onRecurrenceChange(choice: RecurrenceChoice) = mutableUiState.update { it.copy(recurrence = choice) }
 
-    /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
-    fun save() = if (mutableUiState.value.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)
+    fun onDetailsChange(details: ItemDetails) =
+        mutableUiState.update { it.copy(details = details, storageFailed = false) }
 
-    fun saveAnyway() {
-        mutableUiState.update { it.copy(duplicateAccepted = true) }
+    /**
+     * Also the "save anyway" of the duplicate warning: saving while it is shown means the user has
+     * read it and goes on.
+     */
+    fun save() {
+        if (mutableUiState.value.duplicateOf != null) mutableUiState.update { it.copy(duplicateAccepted = true) }
         submit(allowUnknownDomain = false)
     }
 
@@ -134,7 +141,7 @@ internal class CreateReminderViewModel(
                         form.link,
                         form.date,
                         form.time,
-                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted),
+                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted, form.details),
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
