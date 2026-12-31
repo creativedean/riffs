@@ -24,6 +24,7 @@ internal enum class TextLimit(
         edited: String,
     ): String {
         if (allows(edited) || edited.codePointLength() < previous.codePointLength()) return edited
+        // Both stdlib functions back off rather than split a surrogate pair.
         val start = previous.commonPrefixWith(edited).length
         val end = previous.substring(start).commonSuffixWith(edited.substring(start)).length
         val before = edited.substring(0, start)
