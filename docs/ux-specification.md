@@ -227,7 +227,7 @@ Date and time may use separate labels (`field_date`, `field_time`) or the combin
 - Secondary action to cancel or go back.
 
 **Expected behaviour:**
-- The link is mandatory. Name, type and notes are optional and never block saving; name and notes are saved without surrounding spaces.
+- The link is mandatory. Name, type and notes are optional and never block saving; name and notes are saved without surrounding spaces. Name takes up to 200 characters and notes up to 10 000; what is typed or pasted beyond that is left out, and the text already there is kept.
 - The application validates the link format and informs the user when it is not valid.
 - The absence of metadata does not prevent creation, as long as there is a valid link.
 - Recurrence is optional.

@@ -127,6 +127,32 @@ class CreateReminderScreenTest {
     }
 
     @Test
+    fun the_name_field_takes_two_hundred_characters_and_no_more() {
+        show(filled)
+        val name = compose.onNodeWithText(text(R.string.field_name)).performScrollTo()
+
+        name.performTextInput("a".repeat(200))
+        assertThat(written.first().title).isEqualTo("a".repeat(200))
+        written.clear()
+        name.performTextInput("b".repeat(201))
+
+        assertThat(written.first().title).isEqualTo("b".repeat(200))
+    }
+
+    @Test
+    fun the_notes_field_takes_ten_thousand_characters_and_no_more() {
+        show(filled)
+        val notes = compose.onNodeWithText(text(R.string.field_notes)).performScrollTo()
+
+        notes.performTextInput("a".repeat(10_000))
+        assertThat(written.first().notes).isEqualTo("a".repeat(10_000))
+        written.clear()
+        notes.performTextInput("b".repeat(10_001))
+
+        assertThat(written.first().notes).isEqualTo("b".repeat(10_000))
+    }
+
+    @Test
     fun tapping_the_selected_type_again_leaves_the_type_unknown() {
         show(filled.copy(details = ItemDetails(contentType = ContentType.PLAYLIST)))
 

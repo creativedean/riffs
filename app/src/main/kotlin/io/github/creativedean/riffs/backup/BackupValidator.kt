@@ -5,6 +5,7 @@ package io.github.creativedean.riffs.backup
 import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
+import io.github.creativedean.riffs.items.TextLimit
 import io.github.creativedean.riffs.reminders.RecurrenceRuleEntity
 import io.github.creativedean.riffs.reminders.RecurrenceRuleTypeConverters
 import io.github.creativedean.riffs.reminders.ReminderEntity
@@ -131,6 +132,11 @@ private object BackupShape {
             }
 
             item.status !in ITEM_STATUSES -> {
+                ImportError.INVALID_DOCUMENT
+            }
+
+            !BackupValues.isWithin(TextLimit.TITLE, item.title) ||
+                !BackupValues.isWithin(TextLimit.NOTES, item.notes) -> {
                 ImportError.INVALID_DOCUMENT
             }
 
@@ -321,6 +327,11 @@ private object BackupValues {
                         uri.isAbsolute &&
                         !uri.host.isNullOrEmpty()
                 } == true
+
+    fun isWithin(
+        limit: TextLimit,
+        text: String?,
+    ): Boolean = text == null || limit.allows(text)
 
     fun isZoneId(value: String): Boolean = value in IANA_ZONES
 

@@ -783,7 +783,7 @@ class BackupImportTest {
     }
 }
 
-private class SourceFileGateway(
+internal class SourceFileGateway(
     private val bytes: ByteArray?,
 ) : FileGateway {
     override fun read(
@@ -804,7 +804,7 @@ private class SourceFileGateway(
     override fun delete(destination: FileLocation): Boolean = true
 }
 
-private class RecordingFileGateway : FileGateway {
+internal class RecordingFileGateway : FileGateway {
     var written: ByteArray? = null
         private set
 
@@ -824,7 +824,7 @@ private class RecordingFileGateway : FileGateway {
     override fun delete(destination: FileLocation): Boolean = true
 }
 
-private class RecordingSchedule(
+internal class RecordingSchedule(
     private val onReschedule: suspend () -> Unit = {},
 ) : ScheduleRebuilder {
     var calls: Int = 0

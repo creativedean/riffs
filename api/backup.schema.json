@@ -89,7 +89,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 200
         },
         "contentType": {
           "type": [
@@ -108,7 +109,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "maxLength": 10000
         },
         "status": {
           "enum": [
