@@ -227,7 +227,7 @@ Data e hora podem usar rótulos separados (`field_date`, `field_time`) ou o rót
 - Ação secundária para cancelar ou voltar atrás.
 
 **Comportamento esperado:**
-- O link é obrigatório. Nome, tipo e notas são opcionais e nunca impedem guardar; o nome e as notas são guardados sem espaços à volta.
+- O link é obrigatório. Nome, tipo e notas são opcionais e nunca impedem guardar; o nome e as notas são guardados sem espaços à volta. O nome aceita até 200 caracteres e as notas até 10 000; o que for escrito ou colado além disso fica de fora, e o texto que já lá está mantém-se.
 - A aplicação valida o formato do link e informa o utilizador quando este não é válido.
 - A ausência de metadados não impede a criação, desde que exista um link válido.
 - A recorrência é opcional.

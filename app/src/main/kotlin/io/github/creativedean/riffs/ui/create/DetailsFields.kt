@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemDetails
+import io.github.creativedean.riffs.items.TextLimit
 import io.github.creativedean.riffs.ui.label
 
 private const val NOTES_MIN_LINES = 3
@@ -31,7 +32,10 @@ internal fun NameField(
 ) {
     OutlinedTextField(
         value = details.title.orEmpty(),
-        onValueChange = { onDetailsChange(details.copy(title = it.ifEmpty { null })) },
+        onValueChange = {
+            val title = TextLimit.TITLE.limit(details.title.orEmpty(), it)
+            onDetailsChange(details.copy(title = title.ifEmpty { null }))
+        },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.field_name)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -61,7 +65,10 @@ internal fun TypeAndNotesFields(
     }
     OutlinedTextField(
         value = details.notes.orEmpty(),
-        onValueChange = { onDetailsChange(details.copy(notes = it.ifEmpty { null })) },
+        onValueChange = {
+            val notes = TextLimit.NOTES.limit(details.notes.orEmpty(), it)
+            onDetailsChange(details.copy(notes = notes.ifEmpty { null }))
+        },
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.field_notes)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
