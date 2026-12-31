@@ -6,6 +6,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import java.time.Instant
 
 /** Writes the `items` table; only the `items` module calls it (docs/ARCHITECTURE.md). */
@@ -25,12 +26,8 @@ internal interface ItemDao {
     @Query("SELECT * FROM items ORDER BY id")
     suspend fun readAll(): List<ItemEntity>
 
-    @Query("UPDATE items SET url = :url, updatedAt = :updatedAt WHERE id = :itemId")
-    suspend fun updateUrl(
-        itemId: String,
-        url: String,
-        updatedAt: Instant,
-    ): Int
+    @Update
+    suspend fun update(item: ItemEntity): Int
 
     @Query("UPDATE items SET status = :status, updatedAt = :updatedAt WHERE id = :itemId")
     suspend fun updateStatus(

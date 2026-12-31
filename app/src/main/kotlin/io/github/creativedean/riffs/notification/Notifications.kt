@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.reminders.AgendaEntry
+import io.github.creativedean.riffs.reminders.itemName
 
 /** The id of the one channel the application owns (FR-NOT-006). */
 internal const val CHANNEL_ID = "reminders"
@@ -64,7 +65,7 @@ internal class Notifications(
         return Notification
             .Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(notificationTitle(entry.url))
+            .setContentTitle(itemName(entry.title, entry.url))
             .setContentText(context.getString(R.string.notification_message))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(public)

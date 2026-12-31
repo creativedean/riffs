@@ -14,6 +14,8 @@ import io.github.creativedean.riffs.capture.CreateReminder
 import io.github.creativedean.riffs.capture.MAX_LINK_BYTES
 import io.github.creativedean.riffs.capture.UrlError
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
@@ -383,7 +385,7 @@ class CreateReminderViewModelTest {
             viewModel.save()
             viewModel.uiState.first { it.duplicateOf != null }
 
-            viewModel.saveAnyway()
+            viewModel.save()
 
             val state = viewModel.uiState.first { it.createdItemId != null }
             assertThat(state.createdItemId).isEqualTo(ITEM_ID)
@@ -429,7 +431,7 @@ class CreateReminderViewModelTest {
             viewModel.save()
             viewModel.uiState.first { it.duplicateOf != null }
 
-            viewModel.saveAnyway()
+            viewModel.save()
             viewModel.uiState.first { it.unknownHost != null }
             viewModel.confirmUnknownHost()
 
@@ -447,6 +449,21 @@ class CreateReminderViewModelTest {
 
             viewModel.uiState.first { it.createdItemId != null }
             assertThat(reminders.observeDetail(ITEM_ID).first()?.frequency).isEqualTo(Frequency.DAILY)
+        }
+
+    @Test
+    fun saving_stores_the_name_type_and_notes() =
+        runBlocking {
+            viewModel.onLinkChange(SPOTIFY)
+            viewModel.onDetailsChange(ItemDetails("Kind of Blue", ContentType.ALBUM, "Side B"))
+
+            viewModel.save()
+
+            viewModel.uiState.first { it.createdItemId != null }
+            val stored = requireNotNull(reminders.observeDetail(ITEM_ID).first())
+            assertThat(stored.title).isEqualTo("Kind of Blue")
+            assertThat(stored.contentType).isEqualTo(ContentType.ALBUM)
+            assertThat(stored.notes).isEqualTo("Side B")
         }
 
     private suspend fun saveExisting(url: String) {

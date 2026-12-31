@@ -59,12 +59,13 @@ internal abstract class RiffsDatabase : RoomDatabase() {
     abstract fun preferencesDao(): PreferencesDao
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
 
         /** The one database file of the application, in its private storage. */
         const val FILE_NAME = "riffs.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(Schema1To2Migration, Schema2To3Migration, Schema3To4Migration)
+        val MIGRATIONS: Array<Migration> =
+            arrayOf(Schema1To2Migration, Schema2To3Migration, Schema3To4Migration, Schema4To5Migration)
 
         /**
          * Migrations that do not preserve every stored row. They are registered only when the user

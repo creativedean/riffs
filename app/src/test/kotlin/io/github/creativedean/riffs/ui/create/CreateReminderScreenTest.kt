@@ -14,6 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.R
 import io.github.creativedean.riffs.capture.UrlError
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ScheduleError
 import org.junit.Rule
@@ -32,6 +34,7 @@ class CreateReminderScreenTest {
 
     private val calls = mutableListOf<String>()
     private val typed = mutableListOf<String>()
+    private val written = mutableListOf<ItemDetails>()
 
     private fun text(id: Int): String =
         ApplicationProvider.getApplicationContext<android.content.Context>().getString(id)
@@ -46,6 +49,7 @@ class CreateReminderScreenTest {
                         { calls += "date" },
                         { calls += "time" },
                         { calls += "repeat:$it" },
+                        { written += it },
                     ),
                 submit =
                     SubmitCallbacks(
@@ -103,6 +107,36 @@ class CreateReminderScreenTest {
         compose.onNodeWithText(text(R.string.field_link)).performTextInput("https://youtu.be/x")
 
         assertThat(typed.last()).isEqualTo("https://youtu.be/x")
+    }
+
+    @Test
+    fun the_name_type_and_notes_are_optional_fields_that_report_what_was_given() {
+        show(filled)
+
+        compose.onNodeWithText(text(R.string.field_name)).performScrollTo().performTextInput("Kind of Blue")
+        compose.onNodeWithText(text(R.string.content_type_album)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.field_notes)).performScrollTo().performTextInput("Side B")
+
+        // The state is fixed here, so a text field also reports when it is reset to it.
+        assertThat(written)
+            .containsAtLeast(
+                ItemDetails(title = "Kind of Blue"),
+                ItemDetails(contentType = ContentType.ALBUM),
+                ItemDetails(notes = "Side B"),
+            ).inOrder()
+    }
+
+    @Test
+    fun tapping_the_selected_type_again_leaves_the_type_unknown() {
+        show(filled.copy(details = ItemDetails(contentType = ContentType.PLAYLIST)))
+
+        compose
+            .onNodeWithText(text(R.string.content_type_playlist))
+            .performScrollTo()
+            .assertIsSelected()
+            .performClick()
+
+        assertThat(written).containsExactly(ItemDetails())
     }
 
     @Test

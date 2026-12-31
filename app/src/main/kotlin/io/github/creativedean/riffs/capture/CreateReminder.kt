@@ -3,7 +3,6 @@
 package io.github.creativedean.riffs.capture
 
 import io.github.creativedean.riffs.database.StorageFailure
-import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.Reminders
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -84,7 +83,7 @@ internal class CreateReminder(
             }
 
             is FormCheck.Valid -> {
-                duplicate(checked.link.url, choices.duplicate) ?: store(checked.link, checked.local, choices.repeat)
+                duplicate(checked.link.url, choices.duplicate) ?: store(checked.link, checked.local, choices)
             }
         }
     }
@@ -102,7 +101,7 @@ internal class CreateReminder(
     private suspend fun store(
         accepted: CaptureResult.Accepted,
         first: LocalDateTime,
-        repeat: RecurrenceChoice,
+        choices: FormChoices,
     ): CreateReminderResult =
         try {
             val firstReminder = reminders.savedLinks().isEmpty()
@@ -111,7 +110,8 @@ internal class CreateReminder(
                     accepted.url,
                     first,
                     clock.zone,
-                    repeat.toRule(first.toLocalDate(), first.toLocalTime()),
+                    choices.repeat.toRule(first.toLocalDate(), first.toLocalTime()),
+                    choices.details.trimmed(),
                 )
             CreateReminderResult.Created(
                 itemId,

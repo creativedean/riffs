@@ -2,6 +2,7 @@
 
 package io.github.creativedean.riffs.capture
 
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.FirstReminderSchedule
 import io.github.creativedean.riffs.reminders.ScheduleError
@@ -28,11 +29,12 @@ internal sealed interface FormCheck {
     ) : FormCheck
 }
 
-/** What the user decided besides the link and the date: the repeat choice and the warnings accepted. */
+/** What the user decided besides the link and the date: repeat, warnings accepted and optional fields. */
 internal data class FormChoices(
     val repeat: RecurrenceChoice = RecurrenceChoice.NONE,
     val unknownDomain: Boolean = false,
     val duplicate: Boolean = false,
+    val details: ItemDetails = ItemDetails(),
 )
 
 /** What the user typed in the create and edit forms. */

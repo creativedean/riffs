@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui
 
 import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
@@ -85,6 +86,23 @@ class RemindersViewModelTest {
                     .single()
                     .recurrence,
             ).isEqualTo(RecurrenceChoice.WEEKLY)
+        }
+
+    @Test
+    fun a_card_is_named_by_the_title_and_carries_the_content_type() =
+        runTest {
+            val named = entry("a", "2026-11-15T18:00").copy(title = "Kind of Blue", contentType = ContentType.ALBUM)
+            val model = viewModel(MutableStateFlow(listOf(named)))
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect { } }
+
+            val content = model.uiState.value as RemindersUiState.Content
+            val card =
+                content.sections
+                    .single()
+                    .cards
+                    .single()
+            assertThat(card.title).isEqualTo("Kind of Blue")
+            assertThat(card.contentType).isEqualTo(ContentType.ALBUM)
         }
 
     @Test

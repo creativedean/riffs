@@ -12,7 +12,10 @@ internal class Items(
     private val clock: Clock,
     private val ids: IdGenerator,
 ) {
-    suspend fun insert(url: String): String {
+    suspend fun insert(
+        url: String,
+        details: ItemDetails = ItemDetails(),
+    ): String {
         val now = clock.instant()
         val id = ids.newId()
         database.itemDao().insert(
@@ -22,16 +25,31 @@ internal class Items(
                 status = ItemStatus.ACTIVE,
                 createdAt = now,
                 updatedAt = now,
+                title = details.title,
+                contentType = details.contentType,
+                notes = details.notes,
             ),
         )
         return id
     }
 
-    /** Replaces the link of an existing item; its id, status and save date stay. False when it does not exist. */
-    suspend fun updateUrl(
+    /** Replaces what the user wrote about an item; its id, status and save date stay. False when it does not exist. */
+    suspend fun updateContent(
         itemId: String,
-        url: String,
-    ): Boolean = database.itemDao().updateUrl(itemId, url, clock.instant()) > 0
+        draft: ItemDraft,
+    ): Boolean {
+        val current = database.itemDao().find(itemId) ?: return false
+        val (title, contentType, notes) = draft.details
+        val changed =
+            current.copy(
+                url = draft.url,
+                title = title,
+                contentType = contentType,
+                notes = notes,
+                updatedAt = clock.instant(),
+            )
+        return database.itemDao().update(changed) > 0
+    }
 
     /** Closes a one-off item, the only domain path that writes the completed status. */
     suspend fun complete(itemId: String): Boolean =

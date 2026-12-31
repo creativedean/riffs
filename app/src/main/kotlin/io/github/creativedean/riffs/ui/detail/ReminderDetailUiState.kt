@@ -3,6 +3,7 @@
 package io.github.creativedean.riffs.ui.detail
 
 import androidx.compose.runtime.Immutable
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.OccurrenceState
 import java.time.LocalDateTime
@@ -64,7 +65,7 @@ internal enum class ScheduleState {
 @Immutable
 internal data class ReminderDetailUi(
     val itemId: String,
-    /** The link until items carry a title (P1). */
+    /** The name the user wrote, or else the link. */
     val title: String,
     val url: String,
     val savedAt: LocalDateTime,
@@ -76,4 +77,6 @@ internal data class ReminderDetailUi(
     val schedule: ScheduleState,
     val recurrence: RecurrenceChoice = RecurrenceChoice.NONE,
     val completion: CompletionState = CompletionState.IDLE,
+    val contentType: ContentType? = null,
+    val notes: String? = null,
 )

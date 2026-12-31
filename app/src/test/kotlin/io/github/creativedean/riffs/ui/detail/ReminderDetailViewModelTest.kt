@@ -4,6 +4,7 @@ package io.github.creativedean.riffs.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import io.github.creativedean.riffs.items.ContentType
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.recurrence.Frequency
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
@@ -130,7 +131,7 @@ class ReminderDetailViewModelTest {
         }
 
     @Test
-    fun the_detail_shows_the_link_as_title_until_a_title_exists() =
+    fun the_detail_shows_the_link_as_title_when_there_is_no_name() =
         runTest {
             val ui = content(viewModel(MutableStateFlow(detail())))
 
@@ -140,6 +141,19 @@ class ReminderDetailViewModelTest {
             assertThat(ui.effectiveLocal).isEqualTo(LocalDateTime.parse("2026-11-20T18:30"))
             assertThat(ui.state).isEqualTo(OccurrenceState.PENDING)
             assertThat(ui.openFailed).isFalse()
+        }
+
+    @Test
+    fun the_detail_carries_the_name_type_and_notes_of_the_item() =
+        runTest {
+            val written = detail().copy(title = "Kind of Blue", contentType = ContentType.ALBUM, notes = "Side B")
+
+            val ui = content(viewModel(MutableStateFlow(written)))
+
+            assertThat(ui.title).isEqualTo("Kind of Blue")
+            assertThat(ui.url).isEqualTo("https://open.spotify.com/track/1")
+            assertThat(ui.contentType).isEqualTo(ContentType.ALBUM)
+            assertThat(ui.notes).isEqualTo("Side B")
         }
 
     @Test

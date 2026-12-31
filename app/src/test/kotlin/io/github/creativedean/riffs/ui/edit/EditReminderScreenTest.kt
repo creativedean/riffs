@@ -46,6 +46,7 @@ class EditReminderScreenTest {
                         { calls += "date" },
                         { calls += "time" },
                         { calls += "repeat" },
+                        {},
                     ),
                 submit =
                     SubmitCallbacks(

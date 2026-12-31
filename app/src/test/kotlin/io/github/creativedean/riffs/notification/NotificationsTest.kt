@@ -67,6 +67,14 @@ class NotificationsTest {
     }
 
     @Test
+    fun the_notification_uses_the_stored_name_instead_of_the_link() {
+        notifications.post(entry().copy(title = "Morning mix"))
+
+        val posted = shadowOf(manager).allNotifications.single()
+        assertThat(posted.extras.getString(Notification.EXTRA_TITLE)).isEqualTo("Morning mix")
+    }
+
+    @Test
     fun tapping_the_notification_opens_the_detail_of_its_own_item() {
         notifications.post(entry(itemId = "item-1"))
         notifications.post(entry(itemId = "item-2"))

@@ -6,6 +6,8 @@ import androidx.room.withTransaction
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
 import io.github.creativedean.riffs.database.storageGuarded
+import io.github.creativedean.riffs.items.ItemDetails
+import io.github.creativedean.riffs.items.ItemDraft
 import io.github.creativedean.riffs.items.ItemLink
 import io.github.creativedean.riffs.items.Items
 import io.github.creativedean.riffs.recurrence.RecurrenceRule
@@ -34,11 +36,12 @@ internal class Reminders(
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
         rule: RecurrenceRule? = null,
+        details: ItemDetails = ItemDetails(),
     ): String {
         rules.requireSupported(rule)
         return database.guardedTransaction {
             val now = clock.instant()
-            val itemId = items.insert(url)
+            val itemId = items.insert(url, details)
             val savedRule = rule?.let { rules.create(it, now) }
             database.reminderDao().insert(
                 ReminderEntity(
@@ -57,16 +60,16 @@ internal class Reminders(
     }
 
     /**
-     * Replaces the link and the schedule of an existing item in one transaction, so a failure leaves
+     * Replaces the content and the schedule of an existing item in one transaction, so a failure leaves
      * both as they were and an edit never adds a second reminder. False when the item has no reminder.
      *
      * [rule] is what the form asks for, anchored on [firstLocal]; null is "do not repeat". The stored
      * rule and the postponed flag stay while neither the date nor the frequency changes, so editing
-     * only the link never moves the series.
+     * only the content never moves the series.
      */
     suspend fun edit(
         itemId: String,
-        url: String,
+        draft: ItemDraft,
         firstLocal: LocalDateTime,
         zoneId: ZoneId,
         rule: RecurrenceRule?,
@@ -74,7 +77,7 @@ internal class Reminders(
         rules.requireSupported(rule)
         return database.guardedTransaction {
             val current = database.reminderDao().find(itemId)
-            if (current == null || !items.updateUrl(itemId, url)) {
+            if (current == null || !items.updateContent(itemId, draft)) {
                 false
             } else {
                 val stored = rules.find(itemId)

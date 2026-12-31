@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import io.github.creativedean.riffs.IdGenerator
 import io.github.creativedean.riffs.database.RiffsDatabase
+import io.github.creativedean.riffs.items.ContentType
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.ItemEntity
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.items.Items
@@ -79,6 +81,26 @@ class BackupExportTest {
             assertThat(
                 parse(requireNotNull(gateway.written)),
             ).isEqualTo(parse(golden("golden/backup-1.json").toByteArray()))
+        }
+
+    @Test
+    fun export_includes_the_name_type_and_notes() =
+        runBlocking {
+            val details = ItemDetails("Kind of Blue", ContentType.ALBUM, "Side B first")
+            reminders.createWithItem(URL, FIRST_LOCAL, ZONE_ID, details = details)
+            val gateway = FakeFileGateway()
+
+            backup(gateway).export(LOCATION)
+
+            val item =
+                parse(requireNotNull(gateway.written))
+                    .jsonObject["items"]!!
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(item.getValue("title").jsonPrimitive.content).isEqualTo("Kind of Blue")
+            assertThat(item.getValue("contentType").jsonPrimitive.content).isEqualTo("album")
+            assertThat(item.getValue("notes").jsonPrimitive.content).isEqualTo("Side B first")
         }
 
     @Test

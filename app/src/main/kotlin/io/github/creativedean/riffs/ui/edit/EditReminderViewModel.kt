@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.creativedean.riffs.capture.EditReminder
 import io.github.creativedean.riffs.capture.EditReminderResult
 import io.github.creativedean.riffs.capture.FormChoices
+import io.github.creativedean.riffs.items.ItemDetails
 import io.github.creativedean.riffs.items.ItemStatus
 import io.github.creativedean.riffs.recurrence.RecurrenceChoice
 import io.github.creativedean.riffs.reminders.ReminderDetail
@@ -110,11 +111,17 @@ internal class EditReminderViewModel(
             it.copy(time = time, scheduleError = null, storageFailed = false)
         }
 
-    /** Tapping Save while the duplicate warning is shown means the user has read it and goes on. */
-    fun save() = if (mutableUiState.value.form.duplicateOf != null) saveAnyway() else submit(allowUnknownDomain = false)
+    fun onDetailsChange(details: ItemDetails) =
+        mutableUiState.updateForm { it.copy(details = details, storageFailed = false) }
 
-    fun saveAnyway() {
-        mutableUiState.updateForm { it.copy(duplicateAccepted = true) }
+    /**
+     * Also the "save anyway" of the duplicate warning: saving while it is shown means the user has
+     * read it and goes on.
+     */
+    fun save() {
+        if (mutableUiState.value.form.duplicateOf != null) {
+            mutableUiState.updateForm { it.copy(duplicateAccepted = true) }
+        }
         submit(allowUnknownDomain = false)
     }
 
@@ -146,7 +153,7 @@ internal class EditReminderViewModel(
                         form.link,
                         form.date,
                         form.time,
-                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted),
+                        FormChoices(form.recurrence, allowUnknownDomain, form.duplicateAccepted, form.details),
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -221,6 +228,7 @@ private fun ReminderDetail?.toUiState(
                         time = effectiveLocal?.toLocalTime() ?: defaultReminderTime,
                         navigationWarning = editReminder.hasNavigationWarning(url),
                         recurrence = repeat,
+                        details = ItemDetails(title, contentType, notes),
                     ),
                 postponed = isPostponed,
             )

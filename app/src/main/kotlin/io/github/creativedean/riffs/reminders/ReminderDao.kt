@@ -35,7 +35,8 @@ internal interface ReminderDao {
 
     /** Ordering is a domain rule applied in Kotlin ([toAgendaSections]); the query only joins. */
     @Query(
-        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt, " +
+        "SELECT r.itemId, i.url, i.title, i.contentType, i.status, r.effectiveLocal, r.zoneId, " +
+            "r.isPostponed, r.lastCompletedAt, " +
             "rr.frequency " +
             "FROM reminders r JOIN items i ON i.id = r.itemId " +
             "LEFT JOIN recurrence_rules rr ON rr.id = r.ruleId",
@@ -44,7 +45,8 @@ internal interface ReminderDao {
 
     /** The single entry an alarm can present; null when the item or its reminder is gone. */
     @Query(
-        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt, " +
+        "SELECT r.itemId, i.url, i.title, i.contentType, i.status, r.effectiveLocal, r.zoneId, " +
+            "r.isPostponed, r.lastCompletedAt, " +
             "rr.frequency " +
             "FROM reminders r JOIN items i ON i.id = r.itemId " +
             "LEFT JOIN recurrence_rules rr ON rr.id = r.ruleId WHERE r.itemId = :itemId",
@@ -53,8 +55,9 @@ internal interface ReminderDao {
 
     /** One item with its reminder, re-emitted on every change of either row; null once either is gone. */
     @Query(
-        "SELECT r.itemId, i.url, i.status, r.effectiveLocal, r.zoneId, r.isPostponed, r.lastCompletedAt, " +
-            "i.createdAt AS savedAt, rr.frequency " +
+        "SELECT r.itemId, i.url, i.title, i.contentType, i.status, r.effectiveLocal, r.zoneId, " +
+            "r.isPostponed, r.lastCompletedAt, " +
+            "i.createdAt AS savedAt, i.notes, rr.frequency " +
             "FROM reminders r JOIN items i ON i.id = r.itemId " +
             "LEFT JOIN recurrence_rules rr ON rr.id = r.ruleId WHERE r.itemId = :itemId",
     )

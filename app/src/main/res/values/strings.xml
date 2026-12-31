@@ -82,6 +82,13 @@
     <string name="field_link">Link</string>
     <string name="field_date">Data</string>
     <string name="field_time">Hora</string>
+    <string name="field_name">Nome</string>
+    <string name="field_type">Tipo</string>
+    <string name="field_notes">Notas</string>
+    <string name="content_type_music">Música</string>
+    <string name="content_type_album">Álbum</string>
+    <string name="content_type_playlist">Playlist</string>
+    <string name="content_type_other">Outro</string>
     <string name="invalid_url">Este link não parece ser válido. Verifica o endereço e tenta novamente.</string>
     <string name="link_required">Indica o link.</string>
     <string name="date_required">Escolhe uma data.</string>

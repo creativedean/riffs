@@ -6,12 +6,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.Instant
 
-/**
- * Row of the `items` table, owned by the `items` module (docs/data-model.md §2).
- *
- * This is the first slice of the schema: the optional P1 columns (`title`, `contentType`, `notes`)
- * arrive later through additive migrations.
- */
+/** Row of the `items` table, owned by the `items` module (docs/data-model.md §2). */
 @Entity(tableName = "items")
 internal data class ItemEntity(
     @PrimaryKey val id: String,
@@ -19,4 +14,7 @@ internal data class ItemEntity(
     val status: ItemStatus,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val title: String? = null,
+    val contentType: ContentType? = null,
+    val notes: String? = null,
 )
